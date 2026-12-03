@@ -2371,5 +2371,9 @@
       "enter": "Tryb skupienia",
       "exit": "Zakończ tryb skupienia"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "Ikona {{name}}",
+    "defaultAlt": "Ikona grupy kontaktów"
   }
 }
