@@ -12852,10 +12852,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
             "total_clients",
             "active_clients",
             "inactive_clients",
-            "clients_by_billing_cycle",
-            "clients_by_client_type",
-            "total_credit_balance",
-            "average_credit_balance"
+            "clients_by_client_type"
           ]
         },
         "meta": {
@@ -24722,6 +24719,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         },
         "isPrepayment": {
           "type": "boolean"
+        },
+        "currency_code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
         }
       },
       "required": [
