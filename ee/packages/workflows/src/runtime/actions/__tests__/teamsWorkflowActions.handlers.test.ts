@@ -11,6 +11,11 @@ vi.mock('../teamsWorkflowRuntimeSupport', async (importOriginal) => {
   };
 });
 
+// Every handler test resets modules and re-imports the workflow action registry,
+// and on a loaded CI runner that cold import alone can take longer than the
+// package's 10s default test timeout.
+const REGISTRY_LOAD_TIMEOUT_MS = 60_000;
+
 const baseCtx = {
   runId: 'run-1',
   stepPath: 'root.steps[0]',
@@ -138,7 +143,7 @@ afterEach(() => {
 });
 
 describe('Teams workflow action handlers (T011)', () => {
-  it('notify_user sends an activity-feed notification through the Graph path', async () => {
+  it('notify_user sends an activity-feed notification through the Graph path', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     const action = await loadActionById('teams.notify_user');
     const mocks = await getSupportMocks();
     mocks.fetchGraphAppToken.mockResolvedValue('graph-token');
@@ -161,7 +166,7 @@ describe('Teams workflow action handlers (T011)', () => {
     expect(result).toEqual({ delivered: true, user_id: USER_ID, activity_type: 'workEscalated' });
   });
 
-  it('notify_user errors actionably when the user has no linked Microsoft account', async () => {
+  it('notify_user errors actionably when the user has no linked Microsoft account', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     const action = await loadActionById('teams.notify_user');
     await expect(
       action.handler(
@@ -174,7 +179,7 @@ describe('Teams workflow action handlers (T011)', () => {
     });
   });
 
-  it('send_dm uses the stored personal conversation reference and errors when none exists', async () => {
+  it('send_dm uses the stored personal conversation reference and errors when none exists', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     const action = await loadActionById('teams.send_dm');
     const mocks = await getSupportMocks();
     mocks.sendConversationMessage.mockResolvedValue({ activityId: 'act-1' });
@@ -205,7 +210,7 @@ describe('Teams workflow action handlers (T011)', () => {
     });
   });
 
-  it('post_to_channel resolves the tenant service URL and maps app-not-in-team failures', async () => {
+  it('post_to_channel resolves the tenant service URL and maps app-not-in-team failures', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     const action = await loadActionById('teams.post_to_channel');
     const mocks = await getSupportMocks();
     mocks.createChannelConversation.mockResolvedValue({ conversationId: '19:abc;messageid=1', activityId: 'act-9' });
@@ -244,7 +249,7 @@ describe('Teams workflow action handlers (T011)', () => {
     });
   });
 
-  it('post_to_channel does not expose service_url in its input schema', async () => {
+  it('post_to_channel does not expose service_url in its input schema', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     const action = await loadActionById('teams.post_to_channel');
 
     const parsed = action.inputSchema.safeParse({
@@ -273,7 +278,7 @@ describe('Teams workflow action handlers (T011)', () => {
     });
   });
 
-  it('all three actions refuse to run when the integration is not active', async () => {
+  it('all three actions refuse to run when the integration is not active', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     for (const [actionId, input] of [
       ['teams.notify_user', { user_id: USER_ID, title: 'x', category: 'assignment' }],
       ['teams.send_dm', { user_id: USER_ID, message: 'x' }],
@@ -303,7 +308,7 @@ describe('Teams availability resolver (T012)', () => {
     return teamsIntegrationAvailability;
   };
 
-  it('is available only when the integration is installed', async () => {
+  it('is available only when the integration is installed', { timeout: REGISTRY_LOAD_TIMEOUT_MS }, async () => {
     const resolver = await loadResolver();
     await expect(resolver(buildKnex(), 'tenant-1')).resolves.toBe(true);
 
