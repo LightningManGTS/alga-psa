@@ -38,12 +38,13 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 654 unique ordered names, including catalog price books, contact groups, and board notification rule escalations', () => {
+  it('has 654 unique ordered names, including catalog price books, contact groups, board notification rule escalations, and ticket email event deliveries', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     expect(order).toHaveLength(654);
     expect(new Set(order).size).toBe(654);
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('contact_groups');
+    expect(order).toContain('ticket_email_event_deliveries');
     expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
