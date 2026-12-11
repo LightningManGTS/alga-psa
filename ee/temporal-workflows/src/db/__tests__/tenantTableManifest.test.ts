@@ -38,10 +38,15 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 649 unique ordered names', () => {
+  it('has 654 unique ordered names, including catalog price books, contact groups, and board notification rule escalations', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(649);
-    expect(new Set(order).size).toBe(649);
+    expect(order).toHaveLength(654);
+    expect(new Set(order).size).toBe(654);
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('contact_groups');
+    expect(order).toContain('catalog_price_book_staged_prices');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
   });
 
   it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {

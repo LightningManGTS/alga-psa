@@ -31,11 +31,16 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 648 unique ordered names, including comment attachment drafts', () => {
+  it('has 654 unique ordered names, including catalog price books, comment attachment drafts, contact groups, and board notification rule escalations', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(648);
-    expect(new Set(order).size).toBe(648);
+    expect(order).toHaveLength(654);
+    expect(new Set(order).size).toBe(654);
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('contact_groups');
+    expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('comment_attachment_drafts');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
   });
 
   it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {

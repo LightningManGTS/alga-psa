@@ -17,7 +17,7 @@ import { isEnterprise } from '@alga-psa/core/features';
 import { TenantProvider } from '@alga-psa/ui/components/providers/TenantProvider';
 import { DynamicExtensionProvider } from '@alga-psa/ui/components/providers/DynamicExtensionProvider';
 import { PostHogProvider } from '@/components/providers/PostHogProvider';
-import { resolveCapabilityBootstrap } from '@/lib/capability/bootstrap';
+import { resolveRootFeatureFlagBootstrap } from '@/lib/feature-flags/rootFeatureFlagBootstrap';
 // Side effect: the render-wide billing catalog scope (one catalog context load per server render).
 import '@/lib/co-managed/billingCatalogRenderScope';
 import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
@@ -188,13 +188,13 @@ export default async function RootLayout({
     : Promise.resolve(DEFAULT_TENANT_THEME);
   // Drives screen-reader pronunciation, browser translation prompts and CSS
   // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
-  // Server-evaluated release flag + capability decisions, so gated UI renders on
-  // first paint and follows the server even when posthog-js is blocked.
+  // Server-evaluated capability decisions, so gated UI renders on first paint and
+  // follows the server even when posthog-js is blocked.
   // The three reads are independent once the tenant is known, so they overlap.
   const [theme, locale, initialFeatureFlags] = await Promise.all([
     themeRequest,
     localeRequest,
-    resolveCapabilityBootstrap(tenant ?? null),
+    resolveRootFeatureFlagBootstrap(tenant ?? null),
   ]);
 
   // Always derived from the stored tokens, never from the CSS cached beside them:
