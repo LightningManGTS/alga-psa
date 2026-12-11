@@ -4316,7 +4316,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       }
     }
 
-        return { reachedEmails, unresolvedEmails };
+    return { reachedEmails, unresolvedEmails };
   } catch (error) {
     logger.error('Error handling ticket comment added event:', {
       error,

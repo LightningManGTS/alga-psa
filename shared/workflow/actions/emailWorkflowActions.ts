@@ -27,7 +27,6 @@ import {
   parseTicketWatchListAttributes,
   type TicketWatchListRecipientInput,
 } from '../../lib/tickets/watchList';
-import { findValidClientDefaultContactId } from '../../models/clientDefaultContact';
 
 const COMMENT_RESPONSE_SOURCES = {
   USER: 'user',

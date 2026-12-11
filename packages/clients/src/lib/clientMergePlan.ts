@@ -637,6 +637,7 @@ export const CLIENT_KEYED_TABLES_HANDLED_EXPLICITLY = [
   'client_portal_visibility_groups',
   'contact_groups',
   'checkouts',
+  'contact_groups',
 ] as const;
 
 /**
