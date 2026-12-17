@@ -44,11 +44,13 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 679 unique ordered names, including the ticket email event ledger', () => {
+  it('has 681 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, contact groups, tenant payment terms, task description upload sessions and template task images', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(679);
-    expect(new Set(order).size).toBe(679);
+    expect(order).toHaveLength(681);
+    expect(new Set(order).size).toBe(681);
     expect(order).toContain('ticket_email_event_deliveries');
+    expect(order).toContain('contact_groups');
+    expect(order).toContain('contact_group_members');
     expect(order).toContain('algapay_fee_records');
     expect(order).toContain('algapay_payouts');
     expect(order).toContain('algapay_disputes');
@@ -67,6 +69,20 @@ describe('tenant table manifest golden order', () => {
     // A restricted article's client rows go before the article they belong to.
     expect(order).toContain('kb_article_clients');
     expect(order.indexOf('kb_article_clients')).toBeLessThan(order.indexOf('kb_articles'));
+  });
+
+  it('deletes ticket and member references before contact groups, and groups before their clients', () => {
+    const order = tenantDeletionOrder();
+    for (const [child, parent] of [
+      ['tickets', 'contact_groups'],
+      ['contact_group_members', 'contact_groups'],
+      ['contact_group_members', 'contacts'],
+      ['contact_groups', 'clients'],
+    ]) {
+      expect(order).toContain(child);
+      expect(order).toContain(parent);
+      expect(order.indexOf(child), `${child} before ${parent}`).toBeLessThan(order.indexOf(parent));
+    }
   });
 
   it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {
