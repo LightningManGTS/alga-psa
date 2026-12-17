@@ -215,8 +215,10 @@ describe("email template variable registry", () => {
       ]) {
         expect(replaceTemplateSampleVariables(source, sampleData, show)).toContain(sampleData[descriptionKey]);
       }
-      const emailOrigin = (condition: string) => condition === "ticket.fromEmail";
-      expect(replaceTemplateSampleVariables(source, sampleData, emailOrigin)).not.toContain(sampleData[descriptionKey]);
+      // Upstream answers {{#unless}} from the sample data itself, so an
+      // email-originated ticket is previewed by flipping the flag, not the predicate.
+      const fromEmailData = { ...sampleData, "ticket.fromEmail": "true" };
+      expect(replaceTemplateSampleVariables(source, fromEmailData, previewConditionPredicate(templateName))).not.toContain(sampleData[descriptionKey]);
     }
   });
 });
