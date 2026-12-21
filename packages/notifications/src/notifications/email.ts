@@ -20,6 +20,7 @@ import { TenantEmailService, TenantEmailOutboundAdapter } from '@alga-psa/email'
 import type { OutboundMailPort } from '@alga-psa/email';
 import type { TenantEmailSettings } from '@alga-psa/types';
 import { resolveEmailPreferenceEnabled } from './emailPreferenceState';
+import { RETIRED_TICKET_CLOSED_EMAIL_SUBTYPE_NAMES } from './retiredTicketClosedEmailTemplates';
 import { resolveEmailLocale } from './emailLocaleResolver';
 import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 
@@ -284,6 +285,7 @@ export class EmailNotificationService implements NotificationService {
         knex.raw('COALESCE(tss.is_default_enabled, true) as is_default_enabled')
       )
       .where('ns.category_id', categoryId)
+      .whereNotIn('ns.name', RETIRED_TICKET_CLOSED_EMAIL_SUBTYPE_NAMES)
       .orderBy('ns.name');
 
     return { ...category, subtypes };

@@ -16,6 +16,8 @@ describe('notification actions tenant-scoped query contract', () => {
     expect(source).toContain('tenantScopedTable(trx, "system_email_templates", tenant)');
     expect(source).toContain('db.tenantJoin(systemTemplatesQuery, "notification_subtypes as s"');
     expect(source).toContain('db.tenantJoin(systemTemplatesQuery, "notification_categories as c"');
+    expect(source).toContain('whereNotIn("t.name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)');
+    expect(source).toContain("whereNotIn('ns.name', RETIRED_TICKET_CLOSED_EMAIL_SUBTYPE_NAMES)");
     expect(source).toContain("const query = db.table('notification_categories as nc')");
     expect(source).toContain("db.tenantJoin(query, 'tenant_notification_category_settings as tcs'");
     expect(source).toContain("db.tenantJoin(categoryQuery, 'tenant_notification_category_settings as tcs'");

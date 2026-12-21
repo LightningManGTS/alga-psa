@@ -11,6 +11,8 @@ describe('email branding actions contract', () => {
     expect(source).toContain("tenantScopedTable(trx, 'tenant_settings', tenant)");
     expect(source).toContain('tenantScopedTable(trx, "system_email_templates as t", tenant)');
     expect(source).toContain('tenantScopedTable(trx, "tenant_email_templates", tenant)');
+    expect(source).toContain('whereNotIn("t.name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)');
+    expect(source).toContain('whereNotIn("name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)');
     expect(source).toContain('tenantScopedTable(trx, "system_email_templates", tenant).where({ name })');
 
     // No raw table access that could reach another tenant's rows.

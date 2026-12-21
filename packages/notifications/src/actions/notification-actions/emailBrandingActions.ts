@@ -40,6 +40,10 @@ import {
   type TenantSettingsBlob,
 } from '../../lib/emailBranding';
 import { TICKET_EMAIL_TEMPLATES_COPIED_FROM } from '../../lib/templateVariables/ticketEmailAudience';
+import {
+  isRetiredTicketClosedEmailTemplate,
+  RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES,
+} from '../../notifications/retiredTicketClosedEmailTemplates';
 
 function tenantScopedTable(conn: Knex | Knex.Transaction, table: string, tenant: string) {
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder<any, any>;
@@ -111,8 +115,12 @@ async function loadTemplateRows(trx: Knex.Transaction, tenant: string): Promise<
   systemQuery = db.tenantJoin(systemQuery, "notification_subtypes as s", "t.notification_subtype_id", "s.id");
   systemQuery = db.tenantJoin(systemQuery, "notification_categories as c", "s.category_id", "c.id");
 
-  const systemTemplates = await systemQuery.orderBy(["c.name", "t.name"]);
-  const tenantTemplates = await tenantScopedTable(trx, "tenant_email_templates", tenant).orderBy("name");
+  const systemTemplates = await systemQuery
+    .whereNotIn("t.name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)
+    .orderBy(["c.name", "t.name"]);
+  const tenantTemplates = await tenantScopedTable(trx, "tenant_email_templates", tenant)
+    .whereNotIn("name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)
+    .orderBy("name");
 
   return { systemTemplates, tenantTemplates };
 }
@@ -123,6 +131,10 @@ async function loadTemplateRowsForName(
   tenant: string,
   name: string,
 ): Promise<{ systemTemplates: TemplateRowShape[]; tenantTemplates: TemplateRowShape[] }> {
+  if (isRetiredTicketClosedEmailTemplate(name)) {
+    return { systemTemplates: [], tenantTemplates: [] };
+  }
+
   const systemTemplates = await tenantScopedTable(trx, "system_email_templates", tenant).where({ name });
   const tenantTemplates = await tenantScopedTable(trx, "tenant_email_templates", tenant).where({ name });
 

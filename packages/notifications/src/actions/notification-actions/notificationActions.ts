@@ -1,6 +1,12 @@
 "use server"
 
 import { readUserEmailPreferenceState, saveUserEmailPreferences } from '../../notifications/userEmailPreferences';
+import {
+  isRetiredTicketClosedEmailSubtype,
+  isRetiredTicketClosedEmailTemplate,
+  RETIRED_TICKET_CLOSED_EMAIL_SUBTYPE_NAMES,
+  RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES,
+} from '../../notifications/retiredTicketClosedEmailTemplates';
 import { getEmailNotificationService } from "../../notifications/email";
 import { readDontNotifyCustomerDefault } from "../../notifications/notificationPolicy";
 import { revalidatePath } from "next/cache";
@@ -137,9 +143,12 @@ export const getTemplatesAction = withAuth(async (
       );
     systemTemplatesQuery = db.tenantJoin(systemTemplatesQuery, "notification_subtypes as s", "t.notification_subtype_id", "s.id");
     systemTemplatesQuery = db.tenantJoin(systemTemplatesQuery, "notification_categories as c", "s.category_id", "c.id");
-    const systemTemplates = await systemTemplatesQuery.orderBy(["c.name", "t.name"]);
+    const systemTemplates = await systemTemplatesQuery
+      .whereNotIn("t.name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)
+      .orderBy(["c.name", "t.name"]);
       
     const tenantTemplates = await tenantScopedTable(trx, "tenant_email_templates", tenant)
+      .whereNotIn("name", RETIRED_TICKET_CLOSED_EMAIL_TEMPLATE_NAMES)
       .orderBy("name");
       
     return { systemTemplates, tenantTemplates };
@@ -317,6 +326,7 @@ export const getCategoryWithSubtypesAction = withAuth(async (
           trx.raw('COALESCE(tss.is_default_enabled, true) as is_default_enabled')
         )
         .where('ns.category_id', categoryId)
+        .whereNotIn('ns.name', RETIRED_TICKET_CLOSED_EMAIL_SUBTYPE_NAMES)
         .orderBy('ns.name');
 
       return { ...category, subtypes };
@@ -450,6 +460,9 @@ export const updateSubtypeAction = withAuth(async (
 
     if (!exists) {
       throw new Error("Subtype not found");
+    }
+    if (isRetiredTicketClosedEmailSubtype(exists.name)) {
+      throw new Error('This notification preference is no longer available');
     }
 
     // Get existing tenant settings (if any) to preserve values not being updated

@@ -21,6 +21,7 @@ describe('email notification service tenant-scoped query contract', () => {
     expect(source).toContain("db.tenantJoin(query, 'tenant_notification_category_settings as tcs'");
     expect(source).toContain("db.tenantJoin(categoryQuery, 'tenant_notification_category_settings as tcs'");
     expect(source).toContain("db.tenantJoin(subtypesQuery, 'tenant_notification_subtype_settings as tss'");
+    expect(source).toContain("whereNotIn('ns.name', RETIRED_TICKET_CLOSED_EMAIL_SUBTYPE_NAMES)");
     expect(source).toContain("tenantPredicate: 'literal'");
 
     expect(source).not.toContain('createTenantScopedQuery');
