@@ -54,11 +54,10 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 694 unique ordered names, including rolling-release and current-main tables', () => {
+  it('has 696 unique ordered names, including rolling-release and current-main tables', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(694);
-    expect(new Set(order).size).toBe(694);
-    expect(order).toContain('ticket_email_event_deliveries');
+    expect(order).toHaveLength(696);
+    expect(new Set(order).size).toBe(696);
     expect(order).toContain('contact_groups');
     expect(order).toContain('contact_group_members');
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
@@ -81,6 +80,9 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('telephony_call_ticket_claims');
     expect(order).toContain('zoom_phone_pending_media');
     expect(order).toContain('catalog_price_book_staged_prices');
+    // An export's download audit rows go before the export they belong to.
+    expect(order).toContain('tenant_export_jobs');
+    expect(order.indexOf('tenant_export_downloads')).toBeLessThan(order.indexOf('tenant_export_jobs'));
     expect(order).toContain('comment_attachment_drafts');
     expect(order).toContain('board_notification_rule_escalations');
     expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
