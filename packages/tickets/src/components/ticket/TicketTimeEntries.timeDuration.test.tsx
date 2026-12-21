@@ -116,4 +116,19 @@ describe('TicketTimeEntries worked duration and billability', () => {
     expect(screen.getAllByRole('button', { name: 'Delete time entry' })).toHaveLength(1);
     expect(onDelete).not.toHaveBeenCalled();
   });
+
+  it('links an entry back to the comment it was logged with, and only such an entry', async () => {
+    const onOpenSourceComment = vi.fn();
+    fetchTimeEntriesForTicket.mockResolvedValue({
+      ...summary,
+      entries: summary.entries.map((entry) => entry.is_own ? { ...entry, source_comment_id: 'comment-1' } : entry),
+    });
+    render(
+      <TicketTimeEntries id="time" ticketId="ticket-1" currentUserId="user-me" onOpenSourceComment={onOpenSourceComment} />,
+    );
+    fireEvent.click(await screen.findByTestId('time-time-entries-others-toggle'));
+    expect(screen.getAllByText('From comment')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'From comment' }));
+    expect(onOpenSourceComment).toHaveBeenCalledWith('comment-1');
+  });
 });

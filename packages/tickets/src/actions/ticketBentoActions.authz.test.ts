@@ -37,6 +37,8 @@ vi.mock('@alga-psa/db', () => {
         return query;
       },
       andWhere: () => query,
+      whereRaw: () => query,
+      whereNotExists: () => query,
       whereNotNull: () => query,
       orderBy: () => query,
       orderByRaw: () => query,

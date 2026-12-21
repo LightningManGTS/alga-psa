@@ -79,6 +79,7 @@ export interface DocumentUploadTarget {
   projectTaskId?: string;
   contractId?: string;
   opportunityId?: string;
+  productId?: string;
   parentDocumentId?: string;
 }
 
@@ -92,6 +93,7 @@ export function getDocumentUploadTargets(target: DocumentUploadTarget): Array<{ 
     { entityType: 'project_task', entityId: target.projectTaskId },
     { entityType: 'contract', entityId: target.contractId },
     { entityType: 'opportunity', entityId: target.opportunityId },
+    { entityType: 'product', entityId: target.productId },
     { entityType: 'document', entityId: target.parentDocumentId },
   ];
   return targets.filter((target): target is { entityType: string; entityId: string } => Boolean(target.entityId));

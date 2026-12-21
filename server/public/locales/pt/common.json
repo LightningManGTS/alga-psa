@@ -1058,6 +1058,12 @@
       "message": "Tem certeza de que deseja cancelar? Todas as alterações não salvas serão perdidas.",
       "confirm": "Descartar alterações",
       "cancel": "Continuar editando"
+    },
+    "productImage": {
+      "current": "Imagem do produto",
+      "deleteMessage": "Tem certeza de que deseja excluir \"{{name}}\"? Esta ação não pode ser desfeita. As cotações que já usam esta imagem continuarão a mostrá-la.",
+      "use": "Usar como imagem do produto",
+      "setFailed": "Falha ao definir a imagem do produto"
     }
   },
   "surveys": {
@@ -1957,13 +1963,16 @@
   },
   "callLink": {
     "teamsCall": "Ligar no Microsoft Teams",
+    "zoomPhoneCall": "Ligar via Zoom Phone",
     "threecxCall": "Ligar via 3CX",
     "threecxDialing": "Discando a partir do seu ramal 3CX",
     "threecxFailed": "O PBX não conseguiu fazer a chamada",
     "yeastarCall": "Ligar via Yeastar",
     "yeastarDialing": "Discando a partir do seu ramal Yeastar",
     "yeastarFailed": "O PBX não conseguiu fazer a chamada",
-    "callMenu": "Ligar para este número"
+    "callMenu": "Ligar para este número",
+    "notFiled": "Esta chamada não será adicionada ao ticket",
+    "notFiledOtherClient": "O número pertence a outro cliente."
   },
   "unsavedChangesGuard": {
     "title": "Descartar alterações não guardadas?",
@@ -2032,7 +2041,17 @@
       "visibilityLabel": "Quem pode vê-la",
       "privateHint": "Somente você pode ver esta visualização.",
       "sharedHint": "Todos que podem abrir esta lista podem vê-la e aplicá-la.",
-      "sharedDisabledHint": "Você não tem permissão para compartilhar visualizações."
+      "sharedDisabledHint": "Você não tem permissão para compartilhar visualizações.",
+      "keepsTitle": "Esta visualização mantém",
+      "keeps": {
+        "filters": "Filtros",
+        "sort": "Ordem de classificação",
+        "pageSize": "Tamanho da página",
+        "columnWidths": "Larguras das colunas",
+        "columns": "Colunas exibidas e sua ordem",
+        "density": "Densidade das linhas"
+      },
+      "searchNotSaved": "Sua pesquisa \"{{search}}\" não é salva. As visualizações nunca mantêm o texto de pesquisa; use um filtro para manter esta seleção."
     },
     "deleteDialog": {
       "title": "Excluir visualização",
@@ -2062,7 +2081,8 @@
       "deleteFailed": "Não foi possível excluir a visualização.",
       "defaultFailed": "Não foi possível alterar sua visualização padrão.",
       "copyFailed": "Não foi possível copiar o link."
-    }
+    },
+    "searchNotSavedNote": "As visualizações não mantêm seu texto de pesquisa."
   },
   "unitOfMeasure": {
     "labels": {

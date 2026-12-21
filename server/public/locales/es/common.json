@@ -998,6 +998,12 @@
       "message": "¿Está seguro de que desea cancelar? Se perderán los cambios sin guardar.",
       "confirm": "Descartar cambios",
       "cancel": "Continuar editando"
+    },
+    "productImage": {
+      "current": "Imagen del producto",
+      "deleteMessage": "¿Seguro que desea eliminar \"{{name}}\"? Esta acción no se puede deshacer. Las cotizaciones que ya usan esta imagen la seguirán mostrando.",
+      "use": "Usar como imagen del producto",
+      "setFailed": "No se pudo establecer la imagen del producto"
     }
   },
   "surveys": {
@@ -1957,13 +1963,16 @@
   },
   "callLink": {
     "teamsCall": "Llamar en Microsoft Teams",
+    "zoomPhoneCall": "Llamar mediante Zoom Phone",
     "threecxCall": "Llamar mediante 3CX",
     "threecxDialing": "Marcando desde su extensión de 3CX",
     "threecxFailed": "La centralita no pudo realizar la llamada",
     "yeastarCall": "Llamar mediante Yeastar",
     "yeastarDialing": "Marcando desde su extensión de Yeastar",
     "yeastarFailed": "La centralita no pudo realizar la llamada",
-    "callMenu": "Llamar a este número"
+    "callMenu": "Llamar a este número",
+    "notFiled": "Esta llamada no se añadirá al ticket",
+    "notFiledOtherClient": "El número pertenece a otro cliente."
   },
   "unsavedChangesGuard": {
     "title": "¿Descartar los cambios sin guardar?",
@@ -2032,7 +2041,17 @@
       "visibilityLabel": "Quién puede verla",
       "privateHint": "Solo usted puede ver esta vista.",
       "sharedHint": "Todas las personas que pueden abrir esta lista pueden verla y aplicarla.",
-      "sharedDisabledHint": "No tiene permiso para compartir vistas."
+      "sharedDisabledHint": "No tiene permiso para compartir vistas.",
+      "keepsTitle": "Esta vista conserva",
+      "keeps": {
+        "filters": "Filtros",
+        "sort": "Orden de clasificación",
+        "pageSize": "Tamaño de página",
+        "columnWidths": "Anchos de columna",
+        "columns": "Columnas visibles y su orden",
+        "density": "Densidad de filas"
+      },
+      "searchNotSaved": "Su búsqueda \"{{search}}\" no se guarda. Las vistas nunca conservan el texto de búsqueda; use un filtro para mantener esta selección."
     },
     "deleteDialog": {
       "title": "Eliminar vista",
@@ -2062,7 +2081,8 @@
       "deleteFailed": "No se pudo eliminar la vista.",
       "defaultFailed": "No se pudo cambiar su vista predeterminada.",
       "copyFailed": "No se pudo copiar el enlace."
-    }
+    },
+    "searchNotSavedNote": "Las vistas no conservan su texto de búsqueda."
   },
   "unitOfMeasure": {
     "labels": {
