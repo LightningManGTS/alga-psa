@@ -64,6 +64,7 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('comment_time_entries');
+    expect(order).toContain('ticket_email_event_deliveries');
     expect(order).toContain('algapay_fee_records');
     expect(order).toContain('algapay_payouts');
     expect(order).toContain('algapay_disputes');

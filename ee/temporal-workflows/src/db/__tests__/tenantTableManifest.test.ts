@@ -183,6 +183,7 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('marketplace_reconciliation_issues');
     expect(order).toContain('marketplace_reconciliation_issue_history');
     expect(order).toContain('zoom_phone_pending_media');
+    expect(order).toContain('ticket_email_event_deliveries');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order.indexOf('comment_time_entries')).toBeLessThan(order.indexOf('time_entries'));
     expect(order.indexOf('comment_time_entries')).toBeLessThan(order.indexOf('comments'));
