@@ -653,7 +653,6 @@
         "down": "Abaixo",
         "remove": "Remover",
         "addStatus": "Adicionar status",
-        "back": "Voltar para Quadros",
         "changeBoardType": "Alterar o tipo de quadro"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Voltar para migrações",
         "upload": "Enviar pacote",
         "close": "Fechar",
         "cancel": "Cancelar"
@@ -4338,6 +4336,7 @@
     "loading": {
       "payments": "Carregando configurações de pagamento...",
       "hudu": "Carregando configurações da integração com o Hudu...",
+      "salesbuildr": "Carregando as configurações do Salesbuildr...",
       "marketplace": "Carregando saúde de sincronização do Marketplace..."
     },
     "categories": {
@@ -4375,6 +4374,10 @@
       "payments": {
         "label": "Pagamentos",
         "description": "Aceite pagamentos online para faturas"
+      },
+      "salesQuoting": {
+        "label": "Vendas e cotações",
+        "description": "Conecte ferramentas de cotação e loja virtual aos seus clientes, produtos e estoque."
       },
       "marketplace": {
         "label": "Mercado",
@@ -4433,6 +4436,10 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Registre chamadas como interações, reconheça quem liga e transforme uma chamada em chamado"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Mantenha empresas, contatos, produtos e estoque do Salesbuildr atualizados a partir do AlgaPSA."
       },
       "marketplace": {
         "name": "Integrações do Marketplace",
@@ -5364,6 +5371,7 @@
       "missingFieldNamed": "Falta um campo obrigatório da função do usuário: {{field}}.",
       "nameRequired": "O nome da função é obrigatório.",
       "builtInRename": "Funções integradas não podem ser renomeadas.",
+      "builtInReserved": "Nomes de funções integradas são reservados.",
       "duplicateName": "Já existe uma função chamada \"{{name}}\" para este portal.",
       "lastMspAdmin": "Um tenant deve manter pelo menos um usuário MSP Admin ativo.",
       "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta.",
@@ -5823,7 +5831,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Voltar às configurações de email",
       "title": "Provedores de email e identidade",
       "description": "Registre seu próprio aplicativo do Google ou da Microsoft para emails recebidos e login da equipe. Essas credenciais pertencem ao seu espaço de trabalho."
     }

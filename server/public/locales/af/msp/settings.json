@@ -653,7 +653,6 @@
         "down": "Af",
         "remove": "Verwyder",
         "addStatus": "Voeg status by",
-        "back": "Terug na borde",
         "changeBoardType": "Verander bordtipe"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Terug na migrasies",
         "upload": "Laai pakket op",
         "close": "Sluit",
         "cancel": "Kanselleer"
@@ -4338,6 +4336,7 @@
     "loading": {
       "payments": "Laai betalingsinstellings…",
       "hudu": "Laai instellings vir Hudu-integrasie…",
+      "salesbuildr": "Laai tans Salesbuildr-instellings...",
       "marketplace": "Laai tans markplek-sinkronisasiegesondheid..."
     },
     "categories": {
@@ -4375,6 +4374,10 @@
       "payments": {
         "label": "Betalings",
         "description": "Aanvaar aanlynbetalings vir fakture"
+      },
+      "salesQuoting": {
+        "label": "Verkope en kwotasies",
+        "description": "Koppel kwotasie- en aanlynwinkelgereedskap aan u kliënte, produkte en voorraad."
       },
       "marketplace": {
         "label": "Markplek",
@@ -4433,6 +4436,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Teken oproepe as interaksies aan, herken bellers en skep ’n ondersteuningskaartjie uit ’n oproep"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Hou maatskappye, kontakpersone, produkte en voorraad in Salesbuildr op datum vanuit AlgaPSA."
       },
       "marketplace": {
         "name": "Markplek-integrasies",
@@ -5364,6 +5371,7 @@
       "missingFieldNamed": "’n Verpligte veld vir die gebruikersrol ontbreek: {{field}}.",
       "nameRequired": "’n Rolnaam word vereis.",
       "builtInRename": "Ingeboude rolle kan nie hernoem word nie.",
+      "builtInReserved": "Name van ingeboude rolle is voorbehou.",
       "duplicateName": "’n Rol met die naam “{{name}}” bestaan reeds vir hierdie portaal.",
       "lastMspAdmin": "’n Huurder moet minstens een aktiewe MSP-administrateur behou.",
       "lastRole": "’n Gebruiker moet minstens een rol behou. Wys eers ’n ander rol toe en verwyder dan hierdie een.",
@@ -5823,7 +5831,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Terug na e-posinstellings",
       "title": "E-pos- en identiteitsverskaffers",
       "description": "Registreer u eie Google- of Microsoft-toepassing vir inkomende e-pos en personeelaanmelding. Hierdie aanmeldbesonderhede behoort aan u werkruimte."
     }

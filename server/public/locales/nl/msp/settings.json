@@ -653,7 +653,6 @@
         "down": "Omlaag",
         "remove": "Verwijderen",
         "addStatus": "Status toevoegen",
-        "back": "Terug naar Borden",
         "changeBoardType": "Bordtype wijzigen"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Terug naar migraties",
         "upload": "Pakket uploaden",
         "close": "Sluiten",
         "cancel": "Annuleren"
@@ -4338,6 +4336,7 @@
     "loading": {
       "payments": "Betalingsinstellingen laden...",
       "hudu": "Instellingen voor de Hudu-integratie laden...",
+      "salesbuildr": "Salesbuildr-instellingen laden...",
       "marketplace": "Synchronisatiestatus van Marketplace laden..."
     },
     "categories": {
@@ -4375,6 +4374,10 @@
       "payments": {
         "label": "Betalingen",
         "description": "Accepteer online betalingen voor facturen"
+      },
+      "salesQuoting": {
+        "label": "Verkoop en offertes",
+        "description": "Verbind offerte- en webshoptools met uw klanten, producten en voorraad."
       },
       "marketplace": {
         "label": "Marktplaats",
@@ -4433,6 +4436,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Leg gesprekken vast als interacties, herken de beller en maak van een gesprek een ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Houd bedrijven, contacten, producten en voorraad in Salesbuildr actueel vanuit AlgaPSA."
       },
       "marketplace": {
         "name": "Marketplace-integraties",
@@ -5364,6 +5371,7 @@
       "missingFieldNamed": "Er ontbreekt een verplicht veld van de gebruikersrol: {{field}}.",
       "nameRequired": "Rolnaam is verplicht.",
       "builtInRename": "Ingebouwde rollen kunnen niet worden hernoemd.",
+      "builtInReserved": "Namen van ingebouwde rollen zijn gereserveerd.",
       "duplicateName": "Er bestaat al een rol met de naam \"{{name}}\" voor dit portaal.",
       "lastMspAdmin": "Een tenant moet ten minste één actieve MSP-Admin-gebruiker houden.",
       "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze.",
@@ -5823,7 +5831,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Terug naar e-mailinstellingen",
       "title": "E-mail- en identiteitsproviders",
       "description": "Registreer uw eigen Google- of Microsoft-applicatie voor inkomende e-mail en aanmelding door medewerkers. Deze inloggegevens horen bij uw werkruimte."
     }

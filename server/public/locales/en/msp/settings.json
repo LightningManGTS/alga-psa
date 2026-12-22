@@ -653,7 +653,6 @@
         "down": "Down",
         "remove": "Remove",
         "addStatus": "Add Status",
-        "back": "Back to Boards",
         "changeBoardType": "Change board type"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Back to migrations",
         "upload": "Upload package",
         "close": "Close",
         "cancel": "Cancel"
@@ -4338,6 +4336,7 @@
     "loading": {
       "payments": "Loading payment settings...",
       "hudu": "Loading Hudu integration settings...",
+      "salesbuildr": "Loading Salesbuildr settings...",
       "marketplace": "Loading marketplace sync health..."
     },
     "categories": {
@@ -4375,6 +4374,10 @@
       "payments": {
         "label": "Payments",
         "description": "Accept online payments for invoices"
+      },
+      "salesQuoting": {
+        "label": "Sales & quoting",
+        "description": "Connect quoting and storefront tools to your clients, products and stock."
       },
       "marketplace": {
         "label": "Marketplace",
@@ -4433,6 +4436,10 @@
       "telephony": {
         "name": "Telephony",
         "description": "Journal calls as interactions, recognise callers, and turn a call into a ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Keep Salesbuildr's companies, contacts, products and stock up to date from AlgaPSA."
       },
       "marketplace": {
         "name": "Marketplace Source Sync Health",
@@ -5364,6 +5371,7 @@
       "missingFieldNamed": "Missing required user role field: {{field}}.",
       "nameRequired": "Role name is required.",
       "builtInRename": "Built-in roles cannot be renamed.",
+      "builtInReserved": "Built-in role names are reserved.",
       "duplicateName": "A role named \"{{name}}\" already exists for this portal.",
       "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
       "lastRole": "A user must keep at least one role. Assign another role first, then remove this one.",
@@ -5823,7 +5831,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Back to Email settings",
       "title": "Email and identity providers",
       "description": "Register your own Google or Microsoft application for inbound email, and staff sign-in. These credentials belong to your workspace."
     }

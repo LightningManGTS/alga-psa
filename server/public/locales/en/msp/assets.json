@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Asset Detail Header",
     "description": "Header chrome for the asset detail experience including identity, badges, and refresh actions",
-    "backToAssets": "Back to Assets",
     "assetTag": "Asset Tag: {{tag}}",
     "actions": {
       "createTicket": "Create Ticket",
@@ -2614,8 +2613,7 @@
   },
   "fullIntake": {
     "title": "Add asset",
-    "description": "Choose a tenant number or keep an existing printed tag.",
-    "back": "Back to assets"
+    "description": "Choose a tenant number or keep an existing printed tag."
   },
   "labelFirstIntake": {
     "start": "Label-first intake",
@@ -2835,7 +2833,6 @@
     "sheet": {
       "title": "Equipment Held — {{name}}",
       "fallbackTitle": "Equipment Held",
-      "back": "Back",
       "previewCaption": "Printable equipment-held summary",
       "direct": "Direct",
       "holderKinds": {
@@ -2885,7 +2882,6 @@
     "title": "Licenses",
     "mspInternal": "MSP-internal",
     "loading": "Loading license...",
-    "backToList": "All licenses",
     "search": "Search licenses",
     "empty": "No licenses found.",
     "noExpiry": "No expiry",

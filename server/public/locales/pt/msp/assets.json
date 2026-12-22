@@ -516,7 +516,6 @@
   "assetDetailHeader": {
     "title": "Cabeçalho de detalhes do ativo",
     "description": "Cabeçalho cromado para a experiência de detalhes de ativos, incluindo identidade, emblemas e ações de atualização",
-    "backToAssets": "Voltar para Ativos",
     "assetTag": "Etiqueta de ativo: {{tag}}",
     "actions": {
       "createTicket": "Criar ticket",
@@ -2614,8 +2613,7 @@
   },
   "fullIntake": {
     "title": "Adicionar ativo",
-    "description": "Escolha um número do locatário ou mantenha uma etiqueta já impressa.",
-    "back": "Voltar aos ativos"
+    "description": "Escolha um número do locatário ou mantenha uma etiqueta já impressa."
   },
   "labelFirstIntake": {
     "start": "Recebimento com etiqueta prévia",
@@ -2835,7 +2833,6 @@
     "sheet": {
       "title": "Equipamento em posse — {{name}}",
       "fallbackTitle": "Equipamento em posse",
-      "back": "Voltar",
       "previewCaption": "Resumo imprimível de equipamento em posse",
       "direct": "Direto",
       "holderKinds": {
@@ -2885,7 +2882,6 @@
     "title": "Licenças",
     "mspInternal": "Interna do MSP",
     "loading": "A carregar licença...",
-    "backToList": "Todas as licenças",
     "search": "Pesquisar licenças",
     "empty": "Nenhuma licença encontrada.",
     "noExpiry": "Sem validade",

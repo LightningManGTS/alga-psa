@@ -35,6 +35,13 @@ import {
   fetchTimeEntryServiceScopeFlags
 } from './timeEntryServices';
 import { resolveDefaultTicketTimeEntryService } from './timeEntryServiceDefaults';
+import {
+  bootstrapWorkItemTimeEntry,
+  type BootstrapWorkItemTimeEntryInput,
+  type BootstrapWorkItemTimeEntryResult,
+  type TimeEntryBootstrapCommercialData,
+  type TimeEntryBootstrapEligibleContractLine,
+} from './timeEntryBootstrapActions';
 
 export {
   getClientIdForWorkItem,
@@ -61,7 +68,15 @@ export {
   fetchScheduleEntryForWorkItem,
   fetchDefaultClientTaxRateInfoForWorkItem, // Added export
   resolveDefaultTicketTimeEntryService,
-  fetchTimeEntryServiceScopeFlags
+  fetchTimeEntryServiceScopeFlags,
+  bootstrapWorkItemTimeEntry,
+};
+
+export type {
+  BootstrapWorkItemTimeEntryInput,
+  BootstrapWorkItemTimeEntryResult,
+  TimeEntryBootstrapCommercialData,
+  TimeEntryBootstrapEligibleContractLine,
 };
 
 // Note: Types and schemas previously re-exported from here must now be imported

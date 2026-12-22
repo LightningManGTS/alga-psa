@@ -653,7 +653,6 @@
         "down": "Descendre",
         "remove": "Supprimer",
         "addStatus": "Ajouter un statut",
-        "back": "Retour aux Tableaux",
         "changeBoardType": "Changer le type de tableau"
       },
       "fields": {
@@ -2891,7 +2890,6 @@
         }
       },
       "actions": {
-        "back": "Retour aux migrations",
         "upload": "Téléverser le paquet",
         "close": "Fermer",
         "cancel": "Annuler"
@@ -4338,6 +4336,7 @@
     "loading": {
       "payments": "Chargement des paramètres de paiement...",
       "hudu": "Chargement des paramètres de l’intégration Hudu...",
+      "salesbuildr": "Chargement des paramètres Salesbuildr...",
       "marketplace": "Chargement de l’état de synchronisation Marketplace..."
     },
     "categories": {
@@ -4375,6 +4374,10 @@
       "payments": {
         "label": "Paiements",
         "description": "Acceptez les paiements en ligne pour les factures"
+      },
+      "salesQuoting": {
+        "label": "Ventes et devis",
+        "description": "Connectez vos outils de devis et de boutique en ligne à vos clients, produits et stocks."
       },
       "marketplace": {
         "label": "Place de marché",
@@ -4433,6 +4436,10 @@
       "telephony": {
         "name": "Téléphonie",
         "description": "Journalisez les appels comme interactions, identifiez l'appelant et transformez un appel en ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Gardez à jour dans Salesbuildr les entreprises, contacts, produits et stocks à partir d’AlgaPSA."
       },
       "marketplace": {
         "name": "Intégrations Marketplace",
@@ -5364,6 +5371,7 @@
       "missingFieldNamed": "Un champ obligatoire du rôle utilisateur est manquant : {{field}}.",
       "nameRequired": "Le nom du rôle est obligatoire.",
       "builtInRename": "Les rôles intégrés ne peuvent pas être renommés.",
+      "builtInReserved": "Les noms des rôles intégrés sont réservés.",
       "duplicateName": "Un rôle nommé « {{name}} » existe déjà pour ce portail.",
       "lastMspAdmin": "Un locataire doit conserver au moins un utilisateur MSP Admin actif.",
       "lastRole": "Un utilisateur doit conserver au moins un rôle. Affectez d’abord un autre rôle, puis supprimez celui-ci.",
@@ -5823,7 +5831,6 @@
   },
   "coManaged": {
     "providers": {
-      "backToEmail": "Retour aux paramètres e-mail",
       "title": "Fournisseurs d'e-mail et d'identité",
       "description": "Enregistrez votre propre application Google ou Microsoft pour les e-mails entrants et la connexion du personnel. Ces identifiants appartiennent à votre espace de travail."
     }

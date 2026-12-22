@@ -175,7 +175,6 @@
       "internalHelper": "Überspringt auch deren E-Mails und In-App-Benachrichtigungen"
     }
   },
-  "backToTickets": "Zurück zu den Tickets",
   "createNew": "Neues Ticket erstellen",
   "createButton": "Support-Ticket erstellen",
   "viewAll": "Alle Tickets anzeigen",
@@ -580,8 +579,7 @@
         "audienceUnresolved": "Wählen Sie, wer diesen Kommentar sehen kann, bevor Sie ihn veröffentlichen.",
         "unknownOutcome": "Wir konnten nicht bestätigen, dass der Kommentar veröffentlicht wurde. Prüfen Sie die Unterhaltung, bevor Sie ihn erneut senden."
       },
-      "unavailable": "Dieses Ticket ist nicht verfügbar.",
-      "back": "Zurück zu Kundentickets"
+      "unavailable": "Dieses Ticket ist nicht verfügbar."
     },
     "opener": {
       "openedBy": "Per E-Mail eröffnet von {{sender}}",
@@ -1638,8 +1636,7 @@
   "navigation": {
     "previousTicket": "Vorheriges Ticket",
     "nextTicket": "Nächstes Ticket",
-    "backTo": "Zurück zu",
-    "tickets": "Tickets"
+    "backTo": "Zurück zu"
   },
   "debug": {
     "commentMetadata": "Kommentarmetadaten",
@@ -2661,7 +2658,6 @@
     "editor": {
       "created": "Wiederkehrendes Ticket erstellt. Fügen Sie die Kunden hinzu, für die es ausgeführt werden soll.",
       "saved": "Wiederkehrendes Ticket gespeichert",
-      "back": "Wiederkehrende Tickets",
       "newTitle": "Neues wiederkehrendes Ticket",
       "archivedNotice": "Dieses wiederkehrende Ticket ist archiviert und kann nicht mehr geändert werden.",
       "clientsAfterSave": "Speichern Sie zuerst das wiederkehrende Ticket und fügen Sie dann die Kunden hinzu, für die es ausgeführt werden soll.",
@@ -2987,7 +2983,6 @@
       "add": "Feld hinzufügen"
     },
     "editor": {
-      "back": "Ticket-Vorlagen",
       "newTitle": "Neue Ticket-Vorlage",
       "created": "Vorlage erstellt",
       "saved": "Vorlage gespeichert",
@@ -3138,7 +3133,6 @@
     },
     "loading": "Wird geladen…",
     "editor": {
-      "back": "Textbausteine",
       "newTitle": "Neuer Textbaustein",
       "save": "Speichern",
       "saving": "Wird gespeichert…",
