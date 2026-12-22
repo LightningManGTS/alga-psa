@@ -31,6 +31,29 @@ capability probe and the browser bootstrap) and by the `FeatureFlags` runtime
 separate from the in-process `FeatureFlags.setOverride`, which is untenanted,
 set from code and cannot be configured by an operator.
 
+#### Bootstrapping client-side flags at runtime
+
+Browser-only flags (`useFeatureFlag`) see tenant targeting only when the server
+bootstraps them. Built in are `asset-checkout`, `alga-pay`, `marketplace-core`
+and `marketplace-subscriptions`. Operators can add more with:
+
+```
+FEATURE_FLAG_BOOTSTRAP_KEYS=<flag-key>[,<flag-key>...]
+```
+
+Each listed key is evaluated on the server per request (targeting first, then
+PostHog) and passed to the browser as decided, so it no longer depends on the
+browser reaching PostHog. A key the server cannot evaluate is left to the
+browser. Any malformed entry (keys are lowercase letters, digits, `-`, `_`, `.`)
+rejects the whole value. For example, to turn on delegated time entry and SCIM
+settings for one tenant:
+
+```
+FEATURE_FLAG_BOOTSTRAP_KEYS=delegated-time-entry,skim-support-feature
+FEATURE_FLAG_TENANTS__DELEGATED_TIME_ENTRY=<tenant-uuid>
+FEATURE_FLAG_TENANTS__SKIM_SUPPORT_FEATURE=<tenant-uuid>
+```
+
 #### Co-managed review: no flag is needed
 
 Co-managed shipped with 2.0 and reads no release flag. It admits on a durable
