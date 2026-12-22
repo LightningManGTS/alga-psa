@@ -6,6 +6,33 @@ export const ALGA_PAY_FEATURE_FLAG = 'alga-pay' as const;
 export const MARKETPLACE_CORE_FEATURE_FLAG = 'marketplace-core' as const;
 export const MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG = 'marketplace-subscriptions' as const;
 
+const BUILT_IN_BOOTSTRAP_FLAGS: readonly string[] = [
+  ASSET_CHECKOUT_FEATURE_FLAG,
+  ALGA_PAY_FEATURE_FLAG,
+  MARKETPLACE_CORE_FEATURE_FLAG,
+  MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG,
+];
+
+const FLAG_KEY_PATTERN = /^[a-z0-9][a-z0-9_.-]*$/;
+
+/**
+ * Extra flag keys an operator asks the server to evaluate and bootstrap, from
+ * `FEATURE_FLAG_BOOTSTRAP_KEYS=<flag-key>[,<flag-key>...]`. Paired with
+ * `FEATURE_FLAG_TENANTS__<KEY>`, this makes any client-side flag configurable at
+ * runtime without PostHog in the browser. A malformed entry rejects the whole
+ * value; capability keys are never accepted here.
+ */
+export function readOperatorBootstrapFlagKeys(raw = process.env.FEATURE_FLAG_BOOTSTRAP_KEYS): string[] {
+  if (typeof raw !== 'string' || raw.trim().length === 0) return [];
+  const keys = raw.split(',').map((key) => key.trim()).filter((key) => key.length > 0);
+  const invalid = keys.filter((key) => !FLAG_KEY_PATTERN.test(key));
+  if (invalid.length > 0) {
+    console.error(`feature flag bootstrap: FEATURE_FLAG_BOOTSTRAP_KEYS rejected; invalid keys: ${invalid.join(', ')}`);
+    return [];
+  }
+  return [...new Set(keys)].filter((key) => !BUILT_IN_BOOTSTRAP_FLAGS.includes(key));
+}
+
 /**
  * Combines the capability bootstrap with server-evaluated rollout flags passed to
  * `PostHogProvider initialFeatureFlags` in the root layout.
@@ -23,6 +50,16 @@ export async function resolveRootFeatureFlagBootstrap(
   if (!tenantId) {
     return resolveCapabilityBootstrap(null);
   }
+
+  const operatorKeys = readOperatorBootstrapFlagKeys();
+  const operatorFlagsPromise = Promise.all(
+    operatorKeys.map((key) =>
+      evaluateFeatureFlag(key, { tenantId }).catch((error) => {
+        console.error(`feature flag bootstrap: ${key} unavailable`, error);
+        return { status: 'unavailable' as const, enabled: false };
+      }),
+    ),
+  );
 
   const [capabilityFlags, assetCheckout, algaPay, marketplaceCore, marketplaceSubscriptions] = await Promise.all([
     resolveCapabilityBootstrap(tenantId),
@@ -57,6 +94,13 @@ export async function resolveRootFeatureFlagBootstrap(
   if (marketplaceSubscriptions.status === 'evaluated') {
     bootstrapped[MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG] = marketplaceSubscriptions.enabled;
   }
+
+  const operatorFlags = await operatorFlagsPromise;
+  operatorKeys.forEach((key, index) => {
+    if (operatorFlags[index].status === 'evaluated') {
+      bootstrapped[key] = operatorFlags[index].enabled;
+    }
+  });
 
   return bootstrapped;
 }

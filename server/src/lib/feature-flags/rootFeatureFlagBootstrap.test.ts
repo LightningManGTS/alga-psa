@@ -7,6 +7,7 @@ import {
   ASSET_CHECKOUT_FEATURE_FLAG,
   MARKETPLACE_CORE_FEATURE_FLAG,
   MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG,
+  readOperatorBootstrapFlagKeys,
   resolveRootFeatureFlagBootstrap,
 } from './rootFeatureFlagBootstrap';
 
@@ -210,7 +211,44 @@ describe('resolveRootFeatureFlagBootstrap (asset-checkout, alga-pay & marketplac
     expect(checker).not.toHaveBeenCalledWith(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, expect.anything());
   });
 
+  it('bootstraps operator-listed flags from FEATURE_FLAG_BOOTSTRAP_KEYS with tenant targeting', async () => {
+    vi.stubEnv('FEATURE_FLAG_BOOTSTRAP_KEYS', 'delegated-time-entry, skim-support-feature,alga-pay');
+    vi.stubEnv('FEATURE_FLAG_TENANTS__DELEGATED_TIME_ENTRY', TENANT_A);
+    checker.mockResolvedValue({ status: 'evaluated', enabled: false });
+    registerFeatureFlagChecker(checker);
+
+    expect(await resolveRootFeatureFlagBootstrap(TENANT_A)).toMatchObject({
+      'delegated-time-entry': true,
+      'skim-support-feature': false,
+    });
+    expect(await resolveRootFeatureFlagBootstrap(TENANT_B)).toMatchObject({
+      'delegated-time-entry': false,
+    });
+    expect(checker).not.toHaveBeenCalledWith('delegated-time-entry', expect.anything());
+    expect(checker).toHaveBeenCalledWith('skim-support-feature', { tenantId: TENANT_A });
+    expect(checker.mock.calls.filter(([key]) => key === ALGA_PAY_FEATURE_FLAG)).toHaveLength(2);
+  });
+
+  it('omits operator-listed flags that PostHog cannot evaluate', async () => {
+    vi.stubEnv('FEATURE_FLAG_BOOTSTRAP_KEYS', 'skim-support-feature');
+    checker.mockResolvedValue({ status: 'unavailable', enabled: false });
+    registerFeatureFlagChecker(checker);
+
+    const combined = await resolveRootFeatureFlagBootstrap(TENANT_A);
+    expect(Object.prototype.hasOwnProperty.call(combined, 'skim-support-feature')).toBe(false);
+  });
+
+  it('rejects the whole FEATURE_FLAG_BOOTSTRAP_KEYS value when any key is malformed', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(readOperatorBootstrapFlagKeys('delegated-time-entry,capability:co-managed')).toEqual([]);
+    expect(readOperatorBootstrapFlagKeys('Bad Key')).toEqual([]);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(readOperatorBootstrapFlagKeys('delegated-time-entry,delegated-time-entry')).toEqual(['delegated-time-entry']);
+    error.mockRestore();
+  });
+
   it('bootstraps nothing for anonymous requests (tenantId = null)', async () => {
+    vi.stubEnv('FEATURE_FLAG_BOOTSTRAP_KEYS', 'delegated-time-entry');
     vi.stubEnv('FEATURE_FLAG_TENANTS__ASSET_CHECKOUT', TENANT_A);
     vi.stubEnv('FEATURE_FLAG_TENANTS__ALGA_PAY', TENANT_A);
     vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', TENANT_A);
