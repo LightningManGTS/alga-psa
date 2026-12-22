@@ -31,7 +31,6 @@ vi.mock("@alga-psa/db/admin.js", async () => import("@alga-psa/db/admin"));
 
 interface RoleGrantModule {
   ALL_MSP: string;
-  PSA_EXPLICIT_GRANT_KEYS: string[];
   psa: {
     msp: Record<string, readonly string[] | string>;
     client: Record<string, readonly string[] | string>;
@@ -246,8 +245,7 @@ async function expectedGrantKeys(
     return new Set(
       permissions
         .filter((permission) => permission.msp)
-        .map((permission) => permissionKey(permission, "msp"))
-        .filter((key) => !roleGrants.PSA_EXPLICIT_GRANT_KEYS.includes(key)),
+        .map((permission) => permissionKey(permission, "msp")),
     );
   }
   const available = new Set(

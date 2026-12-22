@@ -27,7 +27,7 @@ interface TicketTimeEntriesProps {
    */
   refreshKey?: number;
   /**
-   * Other users' entries can offer audited corrections, never deletion.
+   * Edit/delete are only ever exposed for entries owned by the current user.
    */
   onEditEntry?: (entry: TicketTimeEntrySummaryEntry) => void;
   onDeleteEntry?: (entry: TicketTimeEntrySummaryEntry) => void;
@@ -287,7 +287,6 @@ const TicketTimeEntries: React.FC<TicketTimeEntriesProps> = ({
                   timeZone={userTimeZone}
                   showUserName
                   durationLabels={durationLabels}
-                  onEdit={onEditEntry}
                   onOpenSourceComment={onOpenSourceComment}
                 />
               ))}
@@ -356,10 +355,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
     APPROVAL_STATUS_LABEL_KEYS[statusKey] ?? 'timeEntries.statusUnknown',
     APPROVAL_STATUS_FALLBACK[statusKey] ?? statusKey,
   );
-  const canEdit = Boolean(onEdit) && (entry.is_own
-    ? statusKey === 'DRAFT' || statusKey === 'CHANGES_REQUESTED'
-    : entry.can_correct === true);
-  const editLabel = entry.is_own ? t('timeEntries.edit', 'Edit time entry') : t('timeEntries.correct', 'Correct time entry');
+  const canEdit = entry.is_own && Boolean(onEdit) && (statusKey === 'DRAFT' || statusKey === 'CHANGES_REQUESTED');
   const canDelete = entry.is_own && Boolean(onDelete) && (statusKey === 'DRAFT' || statusKey === 'CHANGES_REQUESTED');
   // Billability is the persisted billing value, independent of worked duration.
   const isBillable = entry.billable_duration > 0;
@@ -391,8 +387,8 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
                 onEdit?.(entry);
               }}
               className="p-1 rounded hover:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]"
-              aria-label={editLabel}
-              title={editLabel}
+              aria-label={t('timeEntries.edit', 'Edit time entry')}
+              title={t('timeEntries.edit', 'Edit time entry')}
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>

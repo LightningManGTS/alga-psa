@@ -4565,7 +4565,6 @@
       "specialActions": "Acciones especiales"
     },
     "actions": {
-      "editOthersEntries": "Editar registros de tiempo de otros usuarios",
       "cancel": "Cancelar",
       "saveChanges": "Guardar cambios",
       "saving": "Guardando..."

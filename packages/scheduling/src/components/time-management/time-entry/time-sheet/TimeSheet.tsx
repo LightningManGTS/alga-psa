@@ -1103,8 +1103,7 @@ export function TimeSheet({
                         ...entry,
                     }))}
                     timePeriod={timeSheet.time_period}
-                    isEditable={effectiveIsEditable && !(isDelegated && selectedCell.entries.length > 0)}
-                    canDeleteEntry={effectiveIsEditable}
+                    isEditable={effectiveIsEditable}
                     defaultEndTime={selectedCell.defaultEndTime ? parseISO(selectedCell.defaultEndTime) : undefined}
                     defaultStartTime={selectedCell.defaultStartTime ? parseISO(selectedCell.defaultStartTime) : undefined}
                     timeSheetId={timeSheet.id}

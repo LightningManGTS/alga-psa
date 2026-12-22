@@ -2124,7 +2124,6 @@
   },
   "invalidTicketData": "Nieprawidłowe dane zgłoszenia",
   "timeEntries": {
-    "correct": "Popraw wpis czasu",
     "title": "Zarejestrowany czas",
     "titleShort": "Zarejestrowano",
     "loading": "Ładowanie wpisów czasu…",

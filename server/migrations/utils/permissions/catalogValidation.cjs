@@ -55,9 +55,6 @@ function collectCatalogErrors(entries = ACTIVE_PERMISSIONS) {
     }
 
     for (const [product, roleKeys] of Object.entries(entry.defaultGrants || {})) {
-      if (entry.explicitGrantOnly && roleKeys.length > 0) {
-        errors.push(`${identity}: opt-in permissions cannot have default grants`);
-      }
       if (!entry.products.includes(product)) {
         errors.push(`${identity}: default grants for product "${product}" outside its membership`);
         continue;
@@ -88,7 +85,7 @@ function collectCatalogErrors(entries = ACTIVE_PERMISSIONS) {
       }
       for (const grant of role.grants) {
         const matches = entries.filter((entry) => `${entry.resource}:${entry.action}` === grant
-            && !entry.explicitGrantOnly && entry.products.includes(product) && entry.msp === role.msp && entry.client === role.client);
+          && entry.products.includes(product) && entry.msp === role.msp && entry.client === role.client);
         if (matches.length !== 1) {
           errors.push(`${role.key}: grant "${grant}" does not resolve to one ${product} permission in the role's scope`);
         }

@@ -92,10 +92,6 @@ export interface PersistTimeEntryInput {
   viaPrincipalUserId?: string | null;
   /** Already validated with saveTimeEntryParamsSchema. */
   entry: SaveTimeEntryParams;
-  /** Manual self-service edits cannot be used to bypass the audited correction action. */
-  requireOwnEntry?: boolean;
-  /** Only the audited correction path supplies this, after locking and authorizing the persisted target. */
-  auditedCorrection?: true;
   /**
    * Contract-line linkage the caller already decided (the REST time-entry API
    * validates an explicit line, preserves a still-eligible one on update and
@@ -282,7 +278,7 @@ export async function persistTimeEntry(
   const authContext: TimeEntryWriteAuthorizationContext = input.authorizationContext ?? { kind: 'user', user: actor };
   const requestCache = input.requestCache ?? new RequestLocalAuthorizationCache();
   // Time-source seam: a registered non-native source may own this write; native falls through (0 statements).
-  const delegated = input.auditedCorrection ? null : await delegateToTimeSource(
+  const delegated = await delegateToTimeSource(
     {
       tenant,
       userId: actor.user_id,
@@ -291,7 +287,7 @@ export async function persistTimeEntry(
     },
     (source, ctx) => source.entries.persist(trx, ctx, input),
   );
-  if (delegated?.handled) return delegated.value;
+  if (delegated.handled) return delegated.value;
   const tenantScopedDb = tenantDb(trx, tenant) as any;
   const isOperational = input.mode === 'operational';
 
@@ -315,10 +311,6 @@ export async function persistTimeEntry(
 
     if (!existing) {
       throw new Error(`Original time entry with ID ${validatedTimeEntry.entry_id} not found for update.`);
-    }
-
-    if (input.requireOwnEntry && existing.user_id !== actorUserId) {
-      throw new Error('Permission denied: Use an audited correction to edit another user’s time entry');
     }
 
     if (existing.invoiced) {
@@ -356,10 +348,9 @@ export async function persistTimeEntry(
       });
     }
   } else {
-    const requestedWorkItemId = input.auditedCorrection ? validatedTimeEntry.work_item_id || null : validatedTimeEntry.work_item_id ?? null;
     const destinationChanged =
       (validatedTimeEntry.work_item_type ?? null) !== (existingRow?.work_item_type ?? null) ||
-      requestedWorkItemId !== (existingRow?.work_item_id ?? null);
+      (validatedTimeEntry.work_item_id ?? null) !== (existingRow?.work_item_id ?? null);
     if (destinationChanged && authContext.kind === 'user') {
       const destDecision = await authorizeTimeEntryMutation(trx, {
         tenant,
@@ -519,14 +510,13 @@ export async function persistTimeEntry(
 
   console.log('Starting transaction for time entry');
 
-  // Ordinary writes require DRAFT or CHANGES_REQUESTED. An authorized, audited
-  // correction may also edit SUBMITTED. Lock the target sheet (and, on an update, the sheet the
+  // Status is the editability gate: only DRAFT and CHANGES_REQUESTED sheets
+  // accept writes. Lock the target sheet (and, on an update, the sheet the
   // entry is currently attached to) before any entry or billing write so a
   // concurrent submission cannot slip through and a caller cannot bypass a
   // locked original by pointing the entry at another sheet. Locking in
   // sorted id order keeps the lock order stable against other writers.
   const editableStatuses = new Set(['DRAFT', 'CHANGES_REQUESTED']);
-  if (input.auditedCorrection) editableStatuses.add('SUBMITTED');
   const sheetIdsToLock = new Set<string>();
   if (cleanedEntry.time_sheet_id) {
     sheetIdsToLock.add(cleanedEntry.time_sheet_id);
@@ -583,9 +573,7 @@ export async function persistTimeEntry(
     const { tenant: _tenant, user_id: _user_id, ...updateData } = cleanedEntry;
     const [updated] = await tenantScopedDb.table('time_entries')
       .where({ entry_id })
-      .update(input.auditedCorrection
-        ? { ...updateData, work_item_id: undefined, work_item_type: undefined, time_sheet_id: undefined }
-        : updateData)
+      .update(updateData)
       .returning('*');
 
     if (!updated) {
@@ -595,7 +583,7 @@ export async function persistTimeEntry(
     resultingEntry = updated;
     console.log('Updated entry:', resultingEntry);
 
-    if (updated.time_sheet_id && !input.auditedCorrection) {
+    if (updated.time_sheet_id) {
       const timeSheetStatus = await tenantScopedDb.table('time_sheets')
         .where({
           id: updated.time_sheet_id,
