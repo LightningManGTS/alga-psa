@@ -896,27 +896,6 @@ function tenantNotificationCategorySettingsTableBuilder() {
   return builder;
 }
 
-function deliveryLedgerBuilder() {
-  // Each scenario dispatches a fresh event id, so reconciliation reads no prior deliveries and
-  // every per-recipient claim inserts cleanly (returning a row means "claim acquired").
-  const builder: any = {
-    where: () => builder,
-    whereIn: () => builder,
-    select: () => builder,
-    first: () => Promise.resolve(undefined),
-    update: () => Promise.resolve(1),
-    insert: () => ({
-      onConflict: () => ({
-        ignore: () => ({
-          returning: () => Promise.resolve(['claimed']),
-        }),
-      }),
-    }),
-    then: (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject),
-  };
-  return builder;
-}
-
 function createMockKnex() {
   const knexFn: any = (tableName: string) => {
     switch (tableName) {
@@ -960,8 +939,6 @@ function createMockKnex() {
         return userNotificationPreferencesTableBuilder();
       case 'notification_logs':
         return notificationLogsTableBuilder();
-      case 'ticket_email_event_deliveries':
-        return deliveryLedgerBuilder();
       default:
         throw new Error(`Unhandled table: ${tableName}`);
     }
@@ -971,9 +948,6 @@ function createMockKnex() {
   };
   knexFn.client = { config: { connection: { database: 'mock-db' } } };
   knexFn.raw = (value: any) => value;
-  // The delivery-ledger claim runs in its own transaction; the mock stores are in-memory,
-  // so the callback simply runs against the same mock connection.
-  knexFn.transaction = async (callback: (trx: any) => Promise<any>) => callback(knexFn);
   return knexFn;
 }
 
@@ -1219,7 +1193,7 @@ describe('sendEventEmail reply markers', () => {
           conversationToken,
         },
       }),
-    ).resolves.toEqual(['user@example.com']);
+    ).resolves.toBeUndefined();
 
     expect(sendEmailMock).toHaveBeenCalledOnce();
     const [{ templateProcessor }] = sendEmailMock.mock.calls[0];
@@ -1250,7 +1224,7 @@ describe('sendEventEmail reply markers', () => {
           ticketId,
         },
       }),
-    ).resolves.toEqual(['user@example.com']);
+    ).resolves.toBeUndefined();
 
     expect(sendEmailMock).toHaveBeenCalledOnce();
     const [{ templateProcessor }] = sendEmailMock.mock.calls[0];
@@ -1285,7 +1259,7 @@ describe('sendEventEmail reply markers', () => {
           conversationToken,
         },
       }),
-    ).resolves.toEqual(['user@example.com']);
+    ).resolves.toBeUndefined();
 
     expect(sendEmailMock).toHaveBeenCalledOnce();
     const [{ templateProcessor }] = sendEmailMock.mock.calls[0];

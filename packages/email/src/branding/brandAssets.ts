@@ -198,7 +198,6 @@ export function pickBrandLogoVariant(
  */
 const ATTRIBUTION_PREFIXES = [
   'Powered by',
-  'Aangedryf deur',
   'Drivs av',
   'Propulsé par',
   'Mogelijk gemaakt door',

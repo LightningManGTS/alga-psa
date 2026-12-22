@@ -164,7 +164,6 @@ vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
       template: params.template,
       subject: params.subject,
     });
-    return [params.to];
   }),
 }));
 

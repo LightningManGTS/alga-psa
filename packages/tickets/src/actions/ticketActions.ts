@@ -3092,21 +3092,12 @@ export const bulkUpdateTicketStatus = withAuth(async (
         let closingCommentIds: string[] | undefined;
         if (resolutionContent) {
           phase = 'resolution';
-          const currentTicket = await tenantScopedTable(trx, 'tickets', tenant)
-            .where({ ticket_id: ticketId }).forUpdate().first('status_id');
-          if (!currentTicket) throw new Error('Ticket not found');
-          const currentStatus = currentTicket.status_id
-            ? await tenantScopedTable(trx, 'statuses', tenant)
-              .where({ status_id: currentTicket.status_id }).first('is_closed')
-            : null;
-          // A ticket already closed has no new close event to carry the comment.
-          const closesTicket = !currentStatus?.is_closed;
           const resolution = await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
             ticketId,
             content: resolutionContent,
             isInternal: resolutionComment?.isInternal === true,
             isResolution: true,
-            closesTicket,
+            closesTicket: true,
             notificationSuppression: {
               suppressContactNotifications: statusOptions.suppressContactNotifications,
               suppressInternalNotifications: statusOptions.suppressInternalNotifications,
@@ -3114,10 +3105,7 @@ export const bulkUpdateTicketStatus = withAuth(async (
           });
           // This bulk close wrote that resolution and suppressed its comment email, so the close
           // email is the message that carries it — named on the event, per ticket.
-          if (closesTicket) {
-            if (!resolution?.comment_id) throw new Error('Resolution comment was saved without an ID');
-            closingCommentIds = [resolution.comment_id];
-          }
+          if (resolution?.comment_id) closingCommentIds = [resolution.comment_id];
           phase = 'status';
         }
 

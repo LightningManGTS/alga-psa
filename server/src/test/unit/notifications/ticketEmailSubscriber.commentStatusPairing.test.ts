@@ -145,7 +145,7 @@ vi.mock('../../../lib/db', async (importOriginal) => ({
 vi.mock('../../../lib/notifications/sendEventEmail', () => ({
   sendEventEmail: vi.fn(async (params: SendEmailParams) => {
     state.sends.push(params);
-    return [params.to, ...(params.cc ?? []).map(address => address.email), ...(params.bcc ?? []).map(address => address.email)];
+    return true;
   }),
   resolveEventEmailLocale: vi.fn(async () => 'en'),
 }));
@@ -162,16 +162,6 @@ vi.mock('@alga-psa/notifications/actions', () => ({
   createNotificationFromTemplateInternal: vi.fn(async (_db: unknown, params: unknown) => {
     state.alerts.push(params);
   }),
-}));
-vi.mock('@alga-psa/scheduling/actions', () => ({
-  formatDate: vi.fn(),
-  formatTime: vi.fn(),
-}));
-vi.mock('../../../lib/notifications/mentionEmailDelivery', () => ({
-  deliverUserMentionEmail: vi.fn(),
-  lazyMentionRecipients: vi.fn(),
-  prefetchMentionRecipients: vi.fn(),
-  renderMentionComment: vi.fn(),
 }));
 vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => {
   const boardAgent = { userId: 'board-agent', email: 'board-agent@example.com', displayName: 'Board Agent' };

@@ -14,7 +14,6 @@
  */
 
 const TENANT_TABLE_METADATA = {
-  ticket_email_event_deliveries: { scope: 'tenant' },
   assets: { scope: 'tenant' },
   asset_tag_audit: { scope: 'tenant' },
   asset_tag_activation: { scope: 'tenant' },

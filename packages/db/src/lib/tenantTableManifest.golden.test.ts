@@ -54,16 +54,15 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 696 unique ordered names, including rolling-release and current-main tables', () => {
+  it('has 695 unique ordered names, including rolling-release and current-main tables', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(696);
-    expect(new Set(order).size).toBe(696);
+    expect(order).toHaveLength(695);
+    expect(new Set(order).size).toBe(695);
     expect(order).toContain('contact_groups');
     expect(order).toContain('contact_group_members');
     expect(order).toContain('contract_assignment_unit_pricing_revisions');
     expect(order).toContain('contract_recurring_unit_adjustment_segments');
     expect(order).toContain('comment_time_entries');
-    expect(order).toContain('ticket_email_event_deliveries');
     expect(order).toContain('algapay_fee_records');
     expect(order).toContain('algapay_payouts');
     expect(order).toContain('algapay_disputes');
