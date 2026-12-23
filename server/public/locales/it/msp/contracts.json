@@ -11,10 +11,6 @@
       "refresh": "Aggiorna",
       "remove": "Rimuovere",
       "retry": "Riprova",
-      "save": "Salva",
-      "saveChanges": "Salva modifiche",
-      "saveChangesDirty": "Salva modifiche *",
-      "saving": "Salvataggio...",
       "view": "Visualizzazione",
       "openMenu": "Apri menu"
     },
@@ -213,7 +209,6 @@
     },
     "dialogs": {
       "delete": {
-        "cancel": "Annulla",
         "confirm": "Elimina contratto",
         "deleting": "Eliminazione in corso…",
         "description": "Sei sicuro di voler eliminare questo contratto? Questa azione non può essere annullata.",
@@ -573,10 +568,6 @@
     }
   },
   "contractForm": {
-    "actions": {
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToUpdateContract": "Impossibile aggiornare il contratto"
     },
@@ -814,11 +805,6 @@
     }
   },
   "contractLineEdit": {
-    "actions": {
-      "cancel": "Annulla",
-      "saveChanges": "Salva modifiche",
-      "saving": "Salvataggio..."
-    },
     "errors": {
       "failedToSaveChanges": "Impossibile salvare le modifiche"
     },
@@ -1086,7 +1072,6 @@
       "actions": {
         "addSchedule": "Aggiungi pianificazione",
         "cancel": "Annulla",
-        "saving": "Salvataggio...",
         "updateSchedule": "Aggiorna pianificazione"
       },
       "durationUnits": {
@@ -1715,7 +1700,6 @@
       "skip": "Salta",
       "finish": "Completa configurazione",
       "saveDraft": "Salva come bozza",
-      "saving": "Salvataggio...",
       "completing": "Completamento..."
     },
     "simulation": {
@@ -3073,9 +3057,7 @@
       "detach": "Scollega da questo contratto",
       "toggleActive": "Modifica lo stato dello sconto",
       "add": "Aggiungi sconto",
-      "cancel": "Annulla",
-      "save": "Salva",
-      "saving": "Salvataggio…"
+      "cancel": "Annulla"
     },
     "attachment": {
       "shared": "Associazione al contratto",
@@ -3156,8 +3138,6 @@
     "actions": {
       "edit": "Modifica",
       "remove": "Rimuovi configurazione del blocco",
-      "cancel": "Annulla",
-      "save": "Salva",
       "issueNext": "Emetti il blocco successivo"
     },
     "warnings": {

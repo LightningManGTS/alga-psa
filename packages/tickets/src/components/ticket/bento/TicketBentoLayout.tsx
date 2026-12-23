@@ -740,7 +740,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                   size="sm"
                   onClick={saveContactEditor}
                 >
-                  {t('bento.tiles.save', 'Save')}
+                  {t('common:actions.save')}
                 </Button>
               </div>
             </div>
@@ -879,7 +879,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                           setClientPickerOpen(false);
                         }}
                       >
-                        {t('bento.tiles.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>
@@ -965,7 +965,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
                           setLocationPickerOpen(false);
                         }}
                       >
-                        {t('bento.tiles.save', 'Save')}
+                        {t('common:actions.save')}
                       </Button>
                     </div>
                   </div>

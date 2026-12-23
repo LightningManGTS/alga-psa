@@ -78,6 +78,7 @@ import {
 } from './watcherRecipients';
 import { readCommentClosesTicket, readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
 import { resolveActiveContactGroupRecipients } from '@shared/models/contactGroups';
+import { mailboxOwnerReplyReachedAddresses, readMailboxOwnerReply, type MailboxOwnerReplyMetadata } from '@shared/lib/tickets/mailboxOwnerReply';
 import {
   NOTIFICATION_AUDIENCE_TOKEN_KEY,
   TICKET_FACTS_AUDIENCE,
@@ -3344,6 +3345,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     // strips unknown keys and both the scheduled-publication handler and the
     // recovery republish rebuild the payload from the row.
     let commentEmailRecipients: CommentEmailRecipients | null = null;
+    let mailboxOwnerReply: MailboxOwnerReplyMetadata | null = null;
 
     if (payload.comment?.id) {
       const scopedDb = tenantDb(db, tenantId);
@@ -3375,6 +3377,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           safeString(commentAuthor.comment_contact_email);
         commentClosesTicket = commentAuthor.comment_metadata?.closes_ticket === true;
         commentEmailRecipients = readCommentEmailRecipients(commentAuthor.comment_metadata);
+        mailboxOwnerReply = readMailboxOwnerReply(commentAuthor.comment_metadata);
       }
     }
 
@@ -3572,7 +3575,8 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
       ? { quotedComment: { ticketId: payload.ticketId, commentId: payload.comment.id, contextTarget: 'comment' as const } }
       : {};
 
-    const sentEmails = new Set<string>();
+    // A reply the mailbox owner sent from their mail client already reached these people as an email.
+    const sentEmails = new Set<string>(mailboxOwnerReplyReachedAddresses(mailboxOwnerReply).map(normalizeRecipientEmail));
     // Unlike `sentEmails`, only addresses a message really went out to (or was queued for).
     const reachedEmails = new Set<string>();
     const sendIfUnique = async (
@@ -3649,6 +3653,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         .where({ user_id: commentAuthorUserId })
         .first();
       isFromAgent = author?.user_type === 'internal';
+    } else if (mailboxOwnerReply) {
+      // A shared mailbox's reply has no user, but it is still an answer from our side.
+      isFromAgent = true;
     }
 
     const isPrimaryContactAuthor = Boolean(

@@ -388,7 +388,6 @@
     "uploadFile": "Prześlij plik",
     "changeStatus": "Zmień status",
     "confirmStatusChange": "Czy na pewno chcesz zmienić status tego zgłoszenia?",
-    "save": "Zapisz",
     "cancel": "Anuluj",
     "delete": "Usuń",
     "confirm": "Potwierdź",
@@ -549,7 +548,6 @@
     "typeComment": "Wpisz komentarz...",
     "submit": "Wyślij",
     "cancel": "Anuluj",
-    "save": "Zapisz",
     "edit": "Edytuj",
     "delete": "Usuń",
     "reply": "Odpowiedz",
@@ -600,6 +598,7 @@
     "ccBcc": "Dw/Udw",
     "cc": "Dw",
     "bcc": "Udw",
+    "sentTo": "Wysłano do",
     "ccBccInvalid": "Popraw wyróżnione adresy przed wysłaniem.",
     "ccBccTooMany": "W jednym komentarzu można skopiować maksymalnie {{max}} odbiorców Dw i Udw.",
     "ccBccNotSentOnInternal": "Dw i Udw nie są wysyłane z notatką wewnętrzną. Wyłącz opcję Wewnętrzna, aby ich użyć.",
@@ -1325,8 +1324,6 @@
   "info": {
     "saveTitle": "Zapisz tytuł",
     "editTitle": "Edytuj tytuł",
-    "saveChanges": "Zapisz zmiany",
-    "saving": "Zapisywanie...",
     "unsavedChanges": "Masz niezapisane zmiany. Kliknij „Zapisz zmiany”, aby je zastosować.",
     "saveSuccess": "Zmiany zapisane pomyślnie!",
     "discardChangesTitle": "Odrzuć zmiany",
@@ -1563,7 +1560,6 @@
       "displayInSeparateColumn": "Wyświetl w osobnej kolumnie",
       "saveSuccess": "Ustawienia wyświetlania zgłoszeń zapisane",
       "saveFailed": "Nie udało się zapisać ustawień wyświetlania",
-      "saving": "Zapisywanie…",
       "preferencesTitle": "Preferencje wyświetlania zgłoszeń",
       "preferencesDescription": "Skonfiguruj sposób wyświetlania kolumn i znaczników czasu na pulpicie zgłoszeń dla swojego zespołu.",
       "columnsTitle": "Kolumny listy zgłoszeń",
@@ -2436,7 +2432,6 @@
       "clearContact": "Wyczyść kontakt",
       "clearContactGroup": "Wyczyść grupę kontaktów",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "addContact": "Dodaj kontakt",
       "setClientToAddContact": "Najpierw wybierz klienta, aby dodać kontakt",
       "logInteraction": "Zarejestruj rozmowę lub e-mail",
@@ -2588,7 +2583,6 @@
       "edit": "Edytuj",
       "remove": "Usuń",
       "cancel": "Anuluj",
-      "save": "Zapisz",
       "menu": "Działania łącza",
       "openRecord": "Otwórz rekord zewnętrzny"
     },
@@ -2691,8 +2685,6 @@
     "actions": {
       "done": "Gotowe",
       "cancel": "Anuluj",
-      "saving": "Zapisywanie…",
-      "save": "Zapisz",
       "pause": "Wstrzymaj",
       "resume": "Wznów",
       "archive": "Archiwizuj"
@@ -3142,8 +3134,6 @@
       "newTitle": "Nowy szablon zgłoszenia",
       "created": "Szablon utworzony",
       "saved": "Szablon zapisany",
-      "saving": "Zapisywanie…",
-      "save": "Zapisz",
       "fromTicket": "Wstępnie wypełniono ze zgłoszenia #{{number}}. Nic nie zostanie zapisane, dopóki nie klikniesz Zapisz.",
       "inlineImages": "Opis zawiera obrazy należące do zgłoszenia źródłowego. Mogą przestać się wyświetlać po usunięciu tego zgłoszenia. Usuń je lub wgraj ponownie, jeśli szablon ma przetrwać zgłoszenie.",
       "viewOnly": "Możesz wyświetlić ten szablon, ale nie możesz go zmieniać.",
@@ -3290,8 +3280,6 @@
     "loading": "Ładowanie…",
     "editor": {
       "newTitle": "Nowa gotowa odpowiedź",
-      "save": "Zapisz",
-      "saving": "Zapisywanie…",
       "saved": "Gotowa odpowiedź zapisana",
       "created": "Gotowa odpowiedź utworzona",
       "viewOnly": "Możesz wyświetlić tę gotową odpowiedź, ale nie możesz jej zmieniać."
@@ -3679,7 +3667,6 @@
   },
   "chargeEdit": {
     "title": "Edytuj opłatę w zgłoszeniu",
-    "save": "Zapisz zmiany",
     "edit": "Edytuj opłatę",
     "errors": {
       "save": "Nie można zapisać tej opłaty. Spróbuj ponownie.",
