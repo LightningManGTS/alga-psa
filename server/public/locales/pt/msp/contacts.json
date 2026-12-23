@@ -1168,7 +1168,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Voltar para grupos",
     "memberCount_one": "{{count}} membro",
     "memberCount_other": "{{count}} membros",
     "clientFallback": "Cliente",

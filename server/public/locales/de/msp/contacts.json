@@ -1162,7 +1162,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Zurück zu Gruppen",
     "memberCount_one": "{{count}} Mitglied",
     "memberCount_other": "{{count}} Mitglieder",
     "clientFallback": "Kunde",

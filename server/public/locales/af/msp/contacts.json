@@ -1162,7 +1162,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Terug na groepe",
     "memberCount_one": "{{count}} lid",
     "memberCount_other": "{{count}} lede",
     "clientFallback": "Kliënt",

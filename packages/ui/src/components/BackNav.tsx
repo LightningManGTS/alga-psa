@@ -21,6 +21,7 @@ export const BACK_TO_KEYS = [
   'boards',
   'clients',
   'contacts',
+  'contactGroups',
   'assets',
   'siteAudits',
   'licenses',

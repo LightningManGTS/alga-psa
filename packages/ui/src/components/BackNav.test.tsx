@@ -76,12 +76,13 @@ describe('BackNav', () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('Back to Tickets');
   });
 
-  it('pushes the href through the unsaved-changes guard', () => {
-    render(withGuard(<BackNav id="own-id" href="/msp/clients" backTo="clients" />));
-    fireEvent.click(screen.getByRole('button'));
-    expect(screen.getByRole('button').id).toBe('own-id');
+  it('returns to contact groups through the unsaved-changes guard', () => {
+    render(withGuard(<BackNav id="group-detail-back" href="/msp/contacts/groups" backTo="contactGroups" />));
+    const button = screen.getByRole('button', { name: 'Back to Groups' });
+    expect(button.id).toBe('group-detail-back');
+    fireEvent.click(button);
     expect(confirmNavigation).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith('/msp/clients');
+    expect(push).toHaveBeenCalledWith('/msp/contacts/groups');
   });
 
   it('restores the ticket list filters from returnFilters', () => {

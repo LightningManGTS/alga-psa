@@ -1162,7 +1162,6 @@
     }
   },
   "contactGroupDetail": {
-    "backToGroups": "Terug naar groepen",
     "memberCount_one": "{{count}} lid",
     "memberCount_other": "{{count}} leden",
     "clientFallback": "Klant",
