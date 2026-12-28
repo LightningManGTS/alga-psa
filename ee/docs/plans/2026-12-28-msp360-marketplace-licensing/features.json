@@ -1,0 +1,85 @@
+[
+  {
+    "id": "F001",
+    "description": "Phase 0: on a live MSP360 tenant, confirm billing field units, invoice reconciliation per company, the license-type enum vocabulary, the licenses payload shape, whether RMM endpoint licenses appear in GET /api/Licenses, and the scope of the PUT /api/Billing filter mutation; record answers in SCRATCHPAD.md",
+    "implemented": false,
+    "prdRefs": ["Section 2", "Open items"]
+  },
+  {
+    "id": "F002",
+    "slice": "S1",
+    "description": "Register provider msp360 against marketplace contract 1.0 with procurement and consumption readers, capability metadata only at discovery, zero I/O and zero registration on module import, and credentials declared as tenant_secret_ref reusing the RMM card's Backup API secrets",
+    "implemented": false,
+    "prdRefs": ["Section 2", "Decisions"]
+  },
+  {
+    "id": "F003",
+    "slice": "S1",
+    "description": "Connection bridging: the marketplace runner consumes the msp360 connection and tenant secrets created by the RMM card through the existing rmm_integrations row, with no second credential copy and no second HTTP layer",
+    "implemented": false,
+    "prdRefs": ["Section 2"]
+  },
+  {
+    "id": "F004",
+    "slice": "S2",
+    "description": "Procurement reader: license-type and storage-quota offers with stable namespaced identities, reconciliation-cycle subscription terms with postpayment floor semantics, and dated per-month statements from the Billing endpoints with company filtering applied immediately before each read",
+    "implemented": false,
+    "prdRefs": ["Section 2", "Section 3"]
+  },
+  {
+    "id": "F005",
+    "slice": "S3",
+    "description": "Consumption reader: integer seat pools aggregated per license type with trial rows separated as their own labelled observation, assignments attributed only through existing company mappings, gb_month storage usage keeping daily and monthly measures with distinct date bases, and removal inferred only under explicitly complete authoritative scopes",
+    "implemented": false,
+    "prdRefs": ["Section 2", "Decisions"]
+  },
+  {
+    "id": "F006",
+    "slice": "S4",
+    "description": "Measure vocabulary handling: explicit units, value types and currency requirements per measure, unknown license types become row-level rejections rather than silent zeros, and MarketplaceReaderError classification for retryable, invalid-credentials and unsupported-measure failures",
+    "implemented": false,
+    "prdRefs": ["Section 2"]
+  },
+  {
+    "id": "F007",
+    "slice": "S5",
+    "description": "Emulator extension on the shared msp360 package: licenses, packages, per-company billing statistics and billing-month state wire surface, controls for license counts, storage usage, month advance and cost, and faults for mid-walk auth expiry, billing-filter clobber and licenses payload shape drift",
+    "implemented": false,
+    "prdRefs": ["Section 6 S5", "Emulator plan"]
+  },
+  {
+    "id": "F008",
+    "slice": "S5",
+    "description": "Conformance in CI: the adapter passes npm run marketplace:conformance in procurement, consumption and combined modes, and the msp360-license-lifecycle scenario runs green, both wired into existing lanes with no new workflow",
+    "implemented": false,
+    "prdRefs": ["Section 6 S5", "Section 7"]
+  },
+  {
+    "id": "F009",
+    "slice": "S6",
+    "description": "End-to-end proof against the emulator through real application and database paths: sync runs commit evidence, pools form with residuals visible exactly once, a scripted operator binding drives one dated contract quantity change, and an invoice evidence snapshot segment appears with company attribution",
+    "implemented": false,
+    "prdRefs": ["Section 6 S6", "Section 7"]
+  },
+  {
+    "id": "F010",
+    "slice": "S6",
+    "description": "Reconciliation behaviour: an unmapped company's licenses open exactly one issue across repeated syncs and produce no charge, and identical re-syncs advance no checkpoint twice and create no new revisions",
+    "implemented": false,
+    "prdRefs": ["Section 5", "Section 7"]
+  },
+  {
+    "id": "F011",
+    "slice": "S7",
+    "description": "Operator documentation at docs/integrations/msp360-marketplace.md covering the credential reuse, what syncs and what does not, trial and unattributed handling, and the assumed-list naming measures that are emulator-verified only",
+    "implemented": false,
+    "prdRefs": ["Section 6 S7", "Section 7"]
+  },
+  {
+    "id": "F012",
+    "slice": "S1",
+    "description": "Adapter author guide update naming msp360 as the first live provider with its capability matrix and sample normalized records",
+    "implemented": false,
+    "prdRefs": ["Section 7"]
+  }
+]

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "T001",
+    "slice": "S1",
+    "description": "Registration contract: importing the adapter module performs no I/O and leaves the default provider registry empty; discovery returns frozen capabilities naming both reader kinds without touching readers or secrets; contract version is 1.0; credential requirements carry storageMode tenant_secret_ref with no raw values",
+    "implemented": false,
+    "featureIds": ["F002", "F003"]
+  },
+  {
+    "id": "T002",
+    "slice": "S1",
+    "description": "Connection bridging: with the RMM card's connection configured, the marketplace runner resolves the same tenant secrets and marks the same connection; disconnecting disconnects both surfaces; CE builds register nothing and answer edition_unavailable",
+    "implemented": false,
+    "featureIds": ["F003", "F002"]
+  },
+  {
+    "id": "T003",
+    "slice": "S2",
+    "description": "Procurement pages against the emulator: offers carry stable namespaced ids across syncs; terms are reconciliation-cycle for monthly postpayment with the documented minimums as floor evidence; each statement is dated to its reporting month and company-filtered, with the Billing filter set immediately before every read",
+    "implemented": false,
+    "featureIds": ["F004"]
+  },
+  {
+    "id": "T004",
+    "slice": "S3",
+    "description": "Consumption pages against the emulator: a 40-seat pool with 36 taken forms one integer pool with the residual visible at pool scope; five trial rows never join the billable pool; a mid-month release produces exactly one dated change; assignments resolve only through existing company mappings and unattributed shares remain at pool scope",
+    "implemented": false,
+    "featureIds": ["F005"]
+  },
+  {
+    "id": "T005",
+    "slice": "S3",
+    "description": "Storage measures: CurrentSpaceUsed and AverageSpaceUsed land as distinct measures with distinct effective-date bases and declared units; TotalRestore carries its own measure; nothing is backdated to the invoice-period start on a first poll",
+    "implemented": false,
+    "featureIds": ["F005", "F006"]
+  },
+  {
+    "id": "T006",
+    "slice": "S4",
+    "description": "Vocabulary and error handling: an unknown license type yields a structured row rejection with evidence reference and no pool mutation; a 429 or timeout classifies retryable and the runner resumes from the last checkpoint; an auth failure mid-walk re-logs in once and resumes at the offset rather than restarting",
+    "implemented": false,
+    "featureIds": ["F006", "F007"]
+  },
+  {
+    "id": "T007",
+    "slice": "S5",
+    "description": "Conformance: npm run marketplace:conformance exits 0 for the adapter in procurement, consumption and combined modes, and the msp360-license-lifecycle scenario replays green against a host serving only the msp360 emulator",
+    "implemented": false,
+    "featureIds": ["F008", "F007"]
+  },
+  {
+    "id": "T008",
+    "slice": "S6",
+    "description": "Idempotency and checkpoints: re-running an identical sync creates no new revisions and advances no checkpoint twice; a late-arriving older observation is admitted without clobbering the newer value; dedup keys survive a provider identity collision across tenants",
+    "implemented": false,
+    "featureIds": ["F009"]
+  },
+  {
+    "id": "T009",
+    "slice": "S6",
+    "description": "Binding and billing proof: a scripted binding of a seats-follow-allocated contract line to the license pool turns a mid-period release into dated quantity segments with correct true-up; a storage line priced by a markup policy bills from statement cost; both invoice evidence snapshot segments carry company attribution and sell-side-safe fields",
+    "implemented": false,
+    "featureIds": ["F009"]
+  },
+  {
+    "id": "T010",
+    "slice": "S6",
+    "description": "Issue queue: licenses for an unmapped company open exactly one reconciliation issue across repeated syncs, produce no charge, and resolve cleanly once the company is mapped and evidence re-flows",
+    "implemented": false,
+    "featureIds": ["F010"]
+  },
+  {
+    "id": "T011",
+    "slice": "S6",
+    "description": "Flag posture: with marketplace-core off, no surface this card lights up is present in Community Edition or inert-but-absent in Enterprise, and the runner performs zero MSP360 requests",
+    "implemented": false,
+    "featureIds": ["F002", "F003"]
+  },
+  {
+    "id": "T012",
+    "slice": "S5",
+    "description": "Emulator wire contract: licenses payload shape variants (plain array versus keyed map) are served and faulted, the billing filter clobber fault reproduces the stateful-filter hazard, and month advance plus cost controls change only what their descriptions claim",
+    "implemented": false,
+    "featureIds": ["F007"]
+  },
+  {
+    "id": "T013",
+    "slice": "S7",
+    "description": "Guard and typecheck gates: the ee-import counterpart guard, server typecheck, ee/server typecheck and translation validation all pass with the adapter and docs added",
+    "implemented": false,
+    "featureIds": ["F011", "F012"]
+  }
+]
