@@ -31,6 +31,37 @@ records with exact coverage; fingerprints via
 invoice rendering; conformance command exits 0; the ee-import counterpart guard
 and both typechecks pass.
 
+## Upstream state check (2026-12-28, rebased onto `origin/main` `fc4bfb24c5`)
+
+Re-checked after 33 commits landed since first scoping (`dc7b7dbb2d`):
+
+- **Contract unchanged:** `MARKETPLACE_PROVIDER_CONTRACT_VERSION = '1.0'` in
+  `ee/server/src/lib/integrations/marketplace/contracts.ts`; still no live
+  provider registered on main — MSP360 remains the first. No marketplace core
+  file changed in the delta (`git log` over the marketplace paths is empty).
+  **The plan's shape is intact.**
+- **Open PR #5164 (AMP 2.13):** tenant export/import gains the marketplace
+  pricing tables. Until it merges,
+  `packages/jobs/src/lib/migrations/uncarriedRecords.ts` lists
+  `marketplace_pricing` as uncarried (policies, versions, assignments,
+  decisions, publications, review issues, contract_item_bindings,
+  quantity_applications, reconciliation issues, invoice evidence
+  snapshots/segments). Consequence for this card: acceptance re-check against
+  the AMP version current at implementation time, and the operator doc states
+  the tenant-transfer posture (PRD § 7 "Tenant portability").
+- **Capability keys** (`packages/core/src/lib/capability.ts`,
+  `capabilityKeys.ts` — currently `co-managed`, `co-managed-seat`,
+  `ticket-conversations`): marketplace is not a capability. We keep release
+  flags as the gate (PRD § 8, last decision).
+- **Worker touchpoints:** `ee/temporal-workflows/src/activities/job-activities.ts`
+  already carries `marketplace-reader-ingest` and
+  `marketplace-renewal-window-scan` job activities — the runner side is wired;
+  this card only registers the provider so those jobs find an adapter.
+- Related but non-blocking for this card: RMM settings moved to the shared
+  settings layout on main, and open PRs #5166 (settings lint widening) and
+  #5142 (RMM authz hardening) touch the RMM card's surface, not the
+  marketplace adapter's.
+
 ## Decisions and dependencies
 
 - **Dependencies:** RMM card S1 (connection, secrets, company mapping table,

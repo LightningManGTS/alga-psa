@@ -12,6 +12,15 @@
   ([`../2026-12-18-marketplace-subscription-core/PRD.md`](../2026-12-18-marketplace-subscription-core/PRD.md),
   slices S1–S9 shipped; the adapter contract is documented in
   [`ee/docs/guides/marketplace-adapter-author-guide.md`](../../../docs/guides/marketplace-adapter-author-guide.md)).
+- **Upstream state at plan date:** verified against `origin/main` `fc4bfb24c5`
+  (re-checked 2026-12-28 after a 33-commit delta since first scoping). The
+  contract is still `1.0`, no live provider is registered, and no marketplace
+  core file changed — the plan's shape is unaffected. Two additive facts to
+  track: open PR #5164 (AMP 2.13) adds the marketplace tables to tenant
+  export/import, and main's
+  [`packages/jobs/src/lib/migrations/uncarriedRecords.ts`](../../../../packages/jobs/src/lib/migrations/uncarriedRecords.ts)
+  currently lists `marketplace_pricing` as an **uncarried** record family —
+  see § 7 "Tenant portability".
 
 ## 1. Outcome and release boundary
 
@@ -186,6 +195,18 @@ Against the emulator, with two mapped companies sharing one license-type pool:
 - With `marketplace-core` off, every surface this card lights up is absent in
   CE and inert in EE, and the runner performs zero MSP360 requests.
 
+**Tenant portability (AMP).** Marketplace records now interact with tenant
+export/import: open PR #5164 (AMP 2.13) extends export to the marketplace
+pricing tables, and while it is unmerged main treats `marketplace_pricing`
+(policies, versions, assignments, decisions, publications, review issues,
+contract item bindings, quantity applications, reconciliation issues, invoice
+evidence snapshots/segments) as **uncarried** — an operator moving tenants gets
+a labelled warning, not silently-stale pricing. This card changes no AMP
+behaviour, but its acceptance must be re-checked against whichever AMP version
+is current at implementation time, and the operator doc must state which
+MSP360 marketplace records survive a tenant transfer (connection secrets never
+do; synced evidence re-derives from the vendor on next sync).
+
 Handoff: the adapter ships the capability matrix for `msp360`, sample
 normalized input/output per record family, the credential requirements, and the
 updated adapter-author guide line that names MSP360 as the first live provider.
@@ -209,3 +230,9 @@ labels the affected measures emulator-verified only.
 - License grant/release/revoke stay out of v1. When writes come, they follow the
   core's follow-on ordering/provisioning cards, not an adapter-specific
   mutation path.
+- No new `CAPABILITY_KEY` is claimed for marketplace or for `msp360`. The
+  capability kernel (`packages/core/src/lib/capability.ts`) is the durable
+  entitlement axis and marketplace is not on it yet; this card keeps the
+  existing `marketplace-core` / `marketplace-subscriptions` release flags as
+  the gate. If the platform later promotes marketplace to a capability key,
+  that migration belongs to the core, not to this adapter.
