@@ -4,118 +4,180 @@
     "description": "Emulator wire contract over HTTP: token grant on both hosts, Bearer and Token header modes, pageNumber/pageSize paging with stable total, the item header/data envelope with hid, per-device stat routes, software and update stats, and every registered fault (429 with Retry-After, total drift, duplicate ids, malformed page, slow stat, Windows-only backup listing, hid-shape mismatch)",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F020", "F006"]
+    "featureIds": [
+      "F020",
+      "F006"
+    ]
   },
   {
     "id": "T002",
     "description": "Connection lifecycle against the emulator: saving credentials issues no request, settings never return a secret, activation requires both hosts to pass, a Backup-only failure leaves the RMM half usable but blocks attribution and says so, and a persistent 401 surfaces as regenerate-the-credential rather than a stack trace",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F005", "F006"]
+    "featureIds": [
+      "F005",
+      "F006"
+    ]
   },
   {
     "id": "T003",
     "description": "Company discovery and mapping: discovery lists companies with their MSP360 ids and creates no clients and enables no sync; rediscovery after a vendor rename updates names and preserves mappings; removing a company leaves its assets alone; re-mapping a company to another client routes through the existing move-assets confirmation",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F007"]
+    "featureIds": [
+      "F007"
+    ]
   },
   {
     "id": "T004",
     "description": "Device sync against the emulator with a real migrated database: mapped companies produce assets with every mapped field; hosts of unmapped companies are never written; hosts with no Backup company appear in the Unmapped report; a braces/case-different hid still joins; a second sync creates no duplicates and updates changed fields only",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F008", "F009", "F010", "F011"]
+    "featureIds": [
+      "F008",
+      "F009",
+      "F010",
+      "F011"
+    ]
   },
   {
     "id": "T005",
     "description": "Sync safety: a partial or failed walk writes nothing at all; duplicate hids across pages are rejected before ingest; a mapping whose client changed mid-run is re-checked under lock and that company's ingest is skipped; a host absent from a listing is left alone",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F009", "F011"]
+    "featureIds": [
+      "F009",
+      "F011"
+    ]
   },
   {
     "id": "T006",
     "description": "Rate limiting and budget: a 429 is retried after Retry-After without failing the sync; the throttle is shared across both hosts and across sync, alert poll and interactive refresh; a manual sync's inline software calls never exceed the configured inline cap",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F006", "F013", "F014"]
+    "featureIds": [
+      "F006",
+      "F013",
+      "F014"
+    ]
   },
   {
     "id": "T007",
     "description": "Software inventory: refreshing a single asset always returns software; a scheduled run pulls software for at most the configured number of devices, oldest softwareSyncedAt first, with new assets picked first; a failed software call is counted and retried later without failing the device sync",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F013"]
+    "featureIds": [
+      "F013"
+    ]
   },
   {
     "id": "T008",
     "description": "Scheduled sync registration: enabling the shared device-sync schedule refreshes MSP360 assets with no manual action, and the provider appears in the shared sync settings for Enterprise tenants only",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F012", "F004"]
+    "featureIds": [
+      "F012",
+      "F004"
+    ]
   },
   {
     "id": "T009",
     "description": "Remote Access links: an MSP360 asset offers the RMM console entry, and additionally the Backup console entry only when the host is present in the Backup listing; both URLs are https on an allow-listed origin; a non-allow-listed origin is refused rather than opened; remoteControlTypes resolves from local state with zero network calls",
     "implemented": false,
     "slice": "S2",
-    "featureIds": ["F015", "F016"]
+    "featureIds": [
+      "F015",
+      "F016"
+    ]
   },
   {
     "id": "T010",
     "description": "Remote Access UI: operator template links render alongside provider links in the same dropdown; an asset with neither source shows the existing none-available state rather than a broken button; launch requires asset update plus the rmm execute-command permission",
     "implemented": false,
     "slice": "S2",
-    "featureIds": ["F017", "F015"]
+    "featureIds": [
+      "F017",
+      "F015"
+    ]
   },
   {
     "id": "T011",
     "description": "Alert lifecycle against the emulator: a host taken offline past the grace period opens exactly one ticket across repeated polls; recovery closes it; pending-reboot, active-alert and critical-SMART signals each trigger and recover; a partial or failed stat page produces uncertain evidence and opens nothing",
     "implemented": false,
     "slice": "S3",
-    "featureIds": ["F018"]
+    "featureIds": [
+      "F018"
+    ]
   },
   {
     "id": "T012",
     "description": "Alert scheduling and rules UI: enabling any signal creates the polling schedule and clearing the last one retires it; signals are opt-in per integration; the rule editor hides the reset-when-ticket-closes switch for msp360; unmapped companies produce no observations",
     "implemented": false,
     "slice": "S3",
-    "featureIds": ["F019", "F018"]
+    "featureIds": [
+      "F019",
+      "F018"
+    ]
   },
   {
     "id": "T013",
     "description": "Edition and CE stub coverage: the Community Edition build contains no MSP360 provider code, the tile is absent, the strategy and settings actions resolve to inert stubs, and the EE-import counterpart guard passes",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F004"]
+    "featureIds": [
+      "F004"
+    ]
   },
   {
     "id": "T014",
     "description": "Secret hygiene: neither the RMM bearer nor the Backup password nor a console URL appears in logs, error messages, settings responses or asset metadata, asserted by scanning captured output of an emulator-driven sync",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F006", "F010", "F015"]
+    "featureIds": [
+      "F006",
+      "F010",
+      "F015"
+    ]
   },
   {
     "id": "T015",
     "description": "Translation and label coverage: every new string resolves in the en namespace, the pseudo-locale renders 11111 for all of them, and the translation validator reports no missing keys across the translated locales",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F023"]
+    "featureIds": [
+      "F023"
+    ]
   },
   {
     "id": "T016",
     "description": "CI wiring: the emulator suite test asserts msp360 is present with defaultPort 4160 and a unique port, the e2e workflow's emulator test list and image pin include it, and the lifecycle scenario runs green against a host started with only the msp360 emulator",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F021", "F020"]
+    "featureIds": [
+      "F021",
+      "F020"
+    ]
   },
   {
     "id": "T017",
     "description": "Documentation accuracy: docs/integrations/msp360.md names every behaviour that is emulator-verified only, and PROTOCOL_PARITY.md's MSP360 section distinguishes documented facts from emulator choices, cross-checked against the OpenAPI snapshots in evidence/",
     "implemented": false,
     "slice": "S1",
-    "featureIds": ["F022", "F021"]
+    "featureIds": [
+      "F022",
+      "F021"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Authorization and entitlement: settings actions deny a user without system_settings and a tenant without ADVANCED_ASSETS, presenting as not-found; the sessionless device-sync strategy and the alert fetcher refuse to call the vendor for a non-entitled tenant; remote launch requires rmm:execute_command, and a user without it gets no launch even though the entries still render",
+    "implemented": false,
+    "slice": "S3",
+    "featureIds": [
+      "F005",
+      "F018",
+      "F012",
+      "F015"
+    ]
   }
 ]

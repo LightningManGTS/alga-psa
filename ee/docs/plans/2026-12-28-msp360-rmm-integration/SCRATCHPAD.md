@@ -329,7 +329,7 @@ Verified while scoping (do not re-litigate):
   Action1, Level.io, Xcitium, UniFi, Huntress are EE.
 - Tier gating is a separate axis: `assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS)`
   in provider settings actions (`server/src/lib/tier-gating/assertTierAccess.ts`).
-  "EE" ≠ "licensed to this tenant". Per Robert: do not invent a new entitlement
+  "EE" ≠ "licensed to this tenant". Per Ryan: do not invent a new entitlement
   mechanism; keep tier exactly as the neighbours do.
 - Marketplace is EE twice over: inert stubs at
   `packages/ee/src/lib/integrations/marketplace/` (registration throws
@@ -368,6 +368,43 @@ Verified while scoping (do not re-litigate):
 - Env override naming precedent: `ACTION1_API_BASE_URL`,
   `LEVELIO_API_BASE_URL`, `HUNTRESS_API_BASE_URL`.
 
+## Upstream state check (2026-12-28, rebased onto `origin/main` `fc4bfb24c5`)
+
+The plan was first scoped against `dc7b7dbb2d`; 33 commits landed since then.
+Nothing invalidates the approach, but three upstream efforts change details, and
+this plan now targets them:
+
+- **Settings layout (already on main).** `0cedeb07d9`/`ff5097a010` moved
+  integration screens onto the shared layout, `c9f06913e6` restored provider
+  marks, `7bf94cd233` added the "Reconnect required" provider state.
+  `RmmIntegrationsSetup.tsx` is now `ProviderList`/`ProviderMark`/
+  `ProviderState`/`SettingsSection` based. Consequences: the MSP360 settings
+  component renders inside a provider row (no bare `h4`–`h6` headings — the
+  `ui-settings-group` lint rule in `eslint-plugin-custom-rules/` fails them,
+  and open PR #5166 widens the rule), and auth rejections must flow through the
+  standard integration-status signal so the row's "Reconnect required" state
+  lights up.
+- **Open PR #5142 — RMM/docs authz hardening.** Makes `rmm:execute_command`
+  mandatory for reboot/script/remote-control for *every* provider (MSP360's
+  console links obey it), and requires sessionless strategies and alert
+  fetchers to call `assertTenantTierAccess(tenantId, TIER_FEATURES.
+  ADVANCED_ASSETS)` directly. On main, five providers already carry the
+  `withAdvancedAssetsAccess(...)` wrapper pattern (`uniFiActions.ts`,
+  `levelIoActions.ts`, `dattoRmmActions.ts`, `taniumActions.ts`,
+  `ninjaoneActions.ts`) — MSP360's `msp360Actions.ts` copies it from day one,
+  so the plan does not depend on the PR merging. Denials present as not-found.
+- **Open PR #5164 — AMP 2.13 tenant export.** Adds marketplace tables to
+  tenant export/import; `packages/jobs/src/lib/migrations/uncarriedRecords.ts`
+  lists `marketplace_pricing` as an uncarried record type. `rmm_integrations`
+  and `rmm_organization_mappings` are not on the uncarried list, i.e. AMP
+  transfer carries them — no plan change, but worth knowing for migration
+  testing.
+- **Capability keys** (`packages/core/src/lib/capability.ts`,
+  `capabilityKeys.ts`) are a durable-entitlement concept distinct from release
+  flags; marketplace is not (yet) one. Plan 2's gating discussion references
+  it; plan 1 stays with tier + edition as before.
+- Rebase onto `fc4bfb24c5` was clean (docs-only diff).
+
 ## Decisions
 
 | # | Decision | Why |
@@ -379,8 +416,8 @@ Verified while scoping (do not re-litigate):
 | D5 | Alerts come from polled `summary/latest` through `reconcileConditionObservations` | No webhooks. Same shape as UniFi/Action1; no provider-emitted alert seam |
 | D6 | Unmapped hosts are reported, never guessed | Fail fast over silent fallback; a name heuristic can come later behind a setting |
 | D7 | Store the **normalized** `hid` as `externalDeviceId` | The join needs normalization anyway; normalizing once in the mapper keeps core's template renderer honest. Revisit if the console requires raw braces |
-| D8 | No new gating mechanism; `ee/` placement + `requiresEnterprise` + `ADVANCED_ASSETS` | Per Robert; matches every neighbour provider and avoids touching the tier roadmap |
-| D9 | Backup visibility out of scope; Backup API used only for company attribution and `isBackupAgent` | Per Robert; upstream backup-handling fixtures are not ready |
+| D8 | No new gating mechanism; `ee/` placement + `requiresEnterprise` + `ADVANCED_ASSETS` | Per Ryan; matches every neighbour provider and avoids touching the tier roadmap |
+| D9 | Backup visibility out of scope; Backup API used only for company attribution and `isBackupAgent` | Per Ryan; upstream backup-handling fixtures are not ready |
 | D10 | Plan 2 builds on the Marketplace provider contract (`'1.0'`), not on a bespoke MSP360 billing model | The core already owns checkpoints, evidence, pools, pricing policies, bindings and workflow triggers; an adapter is the only new code |
 
 ## Phase 0 checklist (needs a demo or live MSP360 tenant)

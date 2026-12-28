@@ -3,158 +3,219 @@
     "id": "F001",
     "description": "Phase 0: on a live or demo MSP360 tenant, capture the real fleet item envelope and confirm hid/ownerId placement, stat-time timezone, and the max pageSize and 429 behaviour of both hosts; save scrubbed responses as evidence/live-*.json",
     "implemented": false,
-    "prdRefs": ["Phasing", "Open questions", "Risks"]
+    "prdRefs": [
+      "Phasing",
+      "Open questions",
+      "Risks"
+    ]
   },
   {
     "id": "F002",
     "description": "Phase 0: settle the Backup API auth contract (Token header vs Authorization Bearer), token lifetimes, and whether the computers listing is Windows-only; record answers in SCRATCHPAD.md",
     "implemented": false,
-    "prdRefs": ["Open questions", "Risks"]
+    "prdRefs": [
+      "Open questions",
+      "Risks"
+    ]
   },
   {
     "id": "F003",
     "description": "Phase 0: record the computerState enum meanings and the alert type/state vocabulary including what happens on recovery, and the verified console URL formats",
     "implemented": false,
-    "prdRefs": ["Open questions", "What MSP360 exposes"]
+    "prdRefs": [
+      "Open questions",
+      "What MSP360 exposes"
+    ]
   },
   {
     "id": "F004",
-    "description": "Register the msp360 provider in the RMM provider registry, provider unions and all per-provider lists, with requiresEnterprise true, so the tile exists in Enterprise and is absent in Community Edition",
+    "description": "Register the msp360 provider in the RMM provider registry, provider unions and all per-provider lists, with requiresEnterprise true, so the tile exists in Enterprise and is absent in Community Edition. The settings screen renders on the shared provider-list layout: PROVIDER_MARKS entry, dynamic @enterprise import, component map, no bare h4-h6 headings outside dialogs (ui-settings-group lint), and auth rejections surface through the integration-status signal so the row shows Reconnect required.",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Requirements / Provider registration checklist", "Edition and gating"]
+    "prdRefs": [
+      "Requirements / Provider registration checklist",
+      "Edition and gating"
+    ]
   },
   {
     "id": "F005",
-    "description": "Enterprise settings card and server actions: RMM API token plus Backup API username/password, presence-only reads, save makes no request, and activation only after connection tests pass on both hosts",
+    "description": "Enterprise settings card and server actions: RMM API token plus Backup API username/password, presence-only reads, save makes no request, and activation only after connection tests pass on both hosts. Every action is wrapped in the withAdvancedAssetsAccess pattern (system_settings permission plus assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS), denials presented as not-found) as the hardened providers on main do.",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Connection and credentials", "Users and primary flows"]
+    "prdRefs": [
+      "Design / Connection and credentials",
+      "Users and primary flows"
+    ]
   },
   {
     "id": "F006",
     "description": "Two-host client under ee/: deployment-level base-URL overrides, both credential models, per-tenant cached clients, one shared throttle with clamped configurable rate, 429/401 handling, sanitized errors that never leak secrets",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Connection and credentials", "Design / Rate limiting", "Requirements / Non-functional"]
+    "prdRefs": [
+      "Design / Connection and credentials",
+      "Design / Rate limiting",
+      "Requirements / Non-functional"
+    ]
   },
   {
     "id": "F007",
     "description": "Company discovery from the Managed Backup API into rmm_organization_mappings keyed on the MSP360 company id, with rediscovery preserving mappings and never creating clients or enabling sync implicitly",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Company mapping"]
+    "prdRefs": [
+      "Design / Company mapping"
+    ]
   },
   {
     "id": "F008",
     "description": "Host-to-company attribution by normalized hid join against the Backup computer listing, producing a per-run attribution map and an Unmapped report that names every unattributed host without writing it",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Company mapping", "Risks"]
+    "prdRefs": [
+      "Design / Company mapping",
+      "Risks"
+    ]
   },
   {
     "id": "F009",
     "description": "Device sync: host, hdd and Backup walks with pre-write validation (stable total, no duplicate hid, every page parsed), per-company transactions re-checking the mapping under lock, and hid normalization in the mapper",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Device sync"]
+    "prdRefs": [
+      "Design / Device sync"
+    ]
   },
   {
     "id": "F010",
     "description": "Map host and disk stats into the normalized asset snapshot: serial, model, manufacturer, OS, IPs, MAC, current user, CPU, RAM, disks, last boot and isBackupAgent, with defensive parsing that leaves unparseable values unset",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Device sync / Endpoint mapping"]
+    "prdRefs": [
+      "Design / Device sync / Endpoint mapping"
+    ]
   },
   {
     "id": "F011",
     "description": "Incremental sync: skip ingest when the stat timestamp and stored sync hash are unchanged; a host missing from a listing is left alone and never treated as deleted",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Device sync"]
+    "prdRefs": [
+      "Design / Device sync"
+    ]
   },
   {
     "id": "F012",
-    "description": "Shared scheduled device sync support: strategy module plus the two registration lists, so the shared schedule refreshes MSP360 assets without manual action",
+    "description": "Shared scheduled device sync support: strategy module plus the two registration lists, so the shared schedule refreshes MSP360 assets without manual action. The sessionless strategy calls assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS) before touching the vendor.",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Goals", "Requirements / Provider registration checklist"]
+    "prdRefs": [
+      "Goals",
+      "Requirements / Provider registration checklist"
+    ]
   },
   {
     "id": "F013",
     "description": "Software inventory: always on single-asset refresh, budgeted oldest-first rotation on scheduled runs, and a bounded inline cap so a manual sync cannot consume the whole request budget",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Software inventory", "Design / Rate limiting"]
+    "prdRefs": [
+      "Design / Software inventory",
+      "Design / Rate limiting"
+    ]
   },
   {
     "id": "F014",
     "description": "Settings for requests-per-minute, software-per-run, and whether the expensive patch and alert stats are requested, each clamped and labelled with its cost",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Design / Rate limiting", "Design / Device sync"]
+    "prdRefs": [
+      "Design / Rate limiting",
+      "Design / Device sync"
+    ]
   },
   {
     "id": "F015",
     "description": "Remote Access provider links: remoteControlTypes reports the MSP360 console entry always and the Backup console entry only when the device is a backup agent; remoteControlUrl builds https links from local state on an allow-listed origin, gated like other providers",
     "implemented": false,
     "slice": "S2",
-    "prdRefs": ["Design / Remote access", "Users and primary flows / Technician"]
+    "prdRefs": [
+      "Design / Remote access",
+      "Users and primary flows / Technician"
+    ]
   },
   {
     "id": "F016",
     "description": "Console and backup-console ordering hint in the core connection-type registry, relying on the open type space for presentation so the known-type tuple is untouched",
     "implemented": false,
     "slice": "S2",
-    "prdRefs": ["Design / Remote access"]
+    "prdRefs": [
+      "Design / Remote access"
+    ]
   },
   {
     "id": "F017",
     "description": "Operator-authored template links continue to render for MSP360 assets alongside provider links, using rmm_device_id and client name, with the hid brace-encoding caveat documented",
     "implemented": false,
     "slice": "S2",
-    "prdRefs": ["Design / Remote access", "Alga codebase notes / Remote access UI"]
+    "prdRefs": [
+      "Design / Remote access",
+      "Alga codebase notes / Remote access UI"
+    ]
   },
   {
     "id": "F018",
-    "description": "Alert reconciliation fetcher building condition observations for host-offline, pending-reboot, active-alert and critical-SMART from polled summary stats, with uncertain evidence on partial pages and no outbound reset adapter",
+    "description": "Alert reconciliation fetcher building condition observations for host-offline, pending-reboot, active-alert and critical-SMART from polled summary stats, with uncertain evidence on partial pages and no outbound reset adapter. Because it runs sessionless it calls assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS) itself, as open PR #5142 requires.",
     "implemented": false,
     "slice": "S3",
-    "prdRefs": ["Design / Alert tickets"]
+    "prdRefs": [
+      "Design / Alert tickets"
+    ]
   },
   {
     "id": "F019",
     "description": "Opt-in alert signal settings that derive the polling schedule: enabling any signal creates it, clearing the last retires it, and the rule editor hides the reset-when-closed switch for msp360",
     "implemented": false,
     "slice": "S3",
-    "prdRefs": ["Design / Alert tickets"]
+    "prdRefs": [
+      "Design / Alert tickets"
+    ]
   },
   {
     "id": "F020",
     "description": "MSP360 emulator package serving both API surfaces on one port with deterministic seed data, configure/seed/state-change controls, and faults for rate limiting, paging drift, malformed pages, Windows-only backup listing and hid-shape mismatch",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["CI: the MSP360 emulator"]
+    "prdRefs": [
+      "CI: the MSP360 emulator"
+    ]
   },
   {
     "id": "F021",
     "description": "Emulator CI registration: suite catalog entry with matching e2e workflow pin and emulator test list, a PROTOCOL_PARITY.md section stating documented versus assumed behaviour, a lifecycle scenario, and a package README with credentials and run command",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["CI: the MSP360 emulator"]
+    "prdRefs": [
+      "CI: the MSP360 emulator"
+    ]
   },
   {
     "id": "F022",
     "description": "docs/integrations/msp360.md covering credential scopes, the two-host requirement, unmapped-host triage, and an explicit list of behaviours that are emulator-verified only",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Security and permissions", "Phasing"]
+    "prdRefs": [
+      "Security and permissions",
+      "Phasing"
+    ]
   },
   {
     "id": "F023",
     "description": "Locale keys for the settings card, alert signals and remote-access labels across the msp/integrations and msp/assets namespaces, including translated and pseudo locales and glossary entries",
     "implemented": false,
     "slice": "S1",
-    "prdRefs": ["Requirements / Provider registration checklist"]
+    "prdRefs": [
+      "Requirements / Provider registration checklist"
+    ]
   }
 ]

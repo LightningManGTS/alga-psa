@@ -8,6 +8,14 @@
 - **Depends on:** nothing new. Reuses the shared RMM plumbing that Action1,
   Xcitium, Datto, Level.io and UniFi already sit on, and the remote connection
   type registry from PR #4409.
+- **Interacts with (upstream state at plan date):** main already carries the
+  shared settings layout (provider list with provider marks and a "Reconnect
+  required" state — commits `0cedeb07d9`…`7bf94cd233`); open PR #5166 widens the
+  settings lint guard, open PR #5142 hardens RMM action authorization and
+  entitlement, and open PR #5164 adds marketplace tables to tenant export
+  (relevant to the follow-up plan). This plan is written against all three —
+  see "Edition and gating", the registration checklist, and
+  [`SCRATCHPAD.md`](./SCRATCHPAD.md) § "Upstream state check".
 - **Follow-up plan:** [`../2026-12-28-msp360-marketplace-licensing/PRD.md`](../2026-12-28-msp360-marketplace-licensing/PRD.md)
   (licensing and data-usage sync through the Marketplace & Subscription Core).
 
@@ -423,13 +431,23 @@ provider-owned alternative.
   `ee/server/src/interfaces/rmm.interfaces.ts`, plus the typecheck test
 - `packages/integrations/src/lib/rmm/providerRegistry.ts` (metadata,
   `requiresEnterprise: true`, icon union)
-- `RmmIntegrationsSetup.tsx` (icon style, dynamic `@enterprise` import,
-  component map)
+- `RmmIntegrationsSetup.tsx` (entry in `PROVIDER_MARKS` for the tile badge,
+  dynamic `@enterprise` import, component map). The screen is on the shared
+  settings layout on main (`ProviderList`/`ProviderMark`/`SettingsSection`
+  components): the settings component renders inside the provider list row, so
+  it must not open its own `h4`–`h6` headings outside dialogs/drawers (the
+  `ui-settings-group` lint rule, widened by open PR #5166, fails them) and any
+  `SettingsSection` it introduces needs a description. The row above it already
+  renders the "Reconnect required" state when auth is rejected — the MSP360
+  actions must surface rejections through the standard integration-status
+  signal so that state lights up.
 - `packages/integrations/src/lib/rmm/assetDeviceActions.ts` (resolver case)
 - `assetRmmActions.ts` (`canExecuteCommands`)
 - `RemoteAccessButton.tsx` (`providerTypes`)
 - `packages/types/src/lib/connectionTypes.ts` (`PROVIDER_CONNECTION_ORDER`
-  entry for `console` / `backup_console`)
+  entry for `console` / `backup_console`); `packages/integrations/src/lib/rmm/
+  connectionTypes.ts` is a shim re-export off it, so import from
+  `@alga-psa/types`
 - `rmmProviderDisplay.ts`, `inboundActions.ts` (`KNOWN_RMM_PROVIDERS`),
   `reservedIntegrationTypes.ts`, `ticketCreator.ts` (`PROVIDER_LABELS`)
 - `rmmAlertPollingHandlers.ts` (`RMM_DEVICE_SYNC_PROVIDERS`, strategy
@@ -466,9 +484,15 @@ Action1 and Xcitium.
   introduced.
 - **Tier follows the existing RMM convention.** Settings actions call
   `assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS)` and require
-  `system_settings` read/update, exactly as Action1 and Xcitium do; alert and
-  sync paths inherit the same gate. Remote launch requires asset update plus
-  `rmm:execute_command`.
+  `system_settings` read/update, exactly as Action1 and Xcitium do. PR #5142
+  (open at plan date) pins two rules this plan adopts from the start:
+  sessionless paths — the `deviceSyncStrategy` and the alert fetcher run with no
+  user session, so they must call `assertTenantTierAccess(tenantId,
+  TIER_FEATURES.ADVANCED_ASSETS)` themselves (pattern: `withAdvancedAssetsAccess`
+  in the hardened providers), and denials should present as not-found to
+  non-entitled tenants. Remote launch requires asset update plus
+  `rmm:execute_command`, and #5142 makes that permission mandatory for every
+  provider's remote-control action — MSP360's console links obey it.
 - The provider registry entry sets `requiresEnterprise: true`, so the provider
   chooser hides MSP360 in CE.
 - No per-integration license entitlement is invented here. The follow-up
