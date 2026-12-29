@@ -168,3 +168,4 @@ State views:
   that every control it needs is discoverable.
 - Full lifecycle scenario:
   [`../suite/scenarios/msp360-host-lifecycle.yaml`](../suite/scenarios/msp360-host-lifecycle.yaml).
+- Run emulator tests with `npm test --workspace=@alga-psa/emulator-msp360`.
