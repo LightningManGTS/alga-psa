@@ -108,11 +108,12 @@ export function parseRmmConnectionType(raw: unknown): RmmRemoteConnectionType | 
 }
 
 /** Display order hints for providers whose adapters publish a fixed set; types not listed sort after them. */
-const PROVIDER_CONNECTION_ORDER: Readonly<Record<string, readonly KnownRmmRemoteConnectionType[]>> = {
+const PROVIDER_CONNECTION_ORDER: Readonly<Record<string, readonly RmmRemoteConnectionType[]>> = {
   tacticalrmm: ['splashtop', 'shell'], // Tactical's `control` URL is its desktop session.
   datto: ['splashtop'], // Datto Web Remote, shown as Remote Desktop.
   xcitium: ['splashtop'], // Opens the installed Xcitium desktop client.
   action1: ['splashtop'], // Action1 browser remote desktop, Windows endpoints only.
+  msp360: ['console', 'backup_console'], // MSP360 management and backup console links.
 };
 
 /**

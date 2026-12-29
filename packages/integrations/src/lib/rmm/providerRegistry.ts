@@ -17,7 +17,7 @@ export interface RmmProviderMetadata {
   id: RmmProvider;
   title: string;
   description: string;
-  icon: 'tacticalrmm' | 'xcitium' | 'datto' | 'ninjaone' | 'tanium' | 'levelio' | 'unifi' | 'huntress' | 'action1';
+  icon: 'tacticalrmm' | 'xcitium' | 'datto' | 'ninjaone' | 'tanium' | 'levelio' | 'unifi' | 'huntress' | 'action1' | 'msp360';
   badge?: RmmProviderBadge;
   capabilities: RmmProviderCapabilityFlags;
   requiresEnterprise: boolean;
@@ -28,6 +28,15 @@ export interface RmmProviderAvailabilityContext {
 }
 
 const RMM_PROVIDER_REGISTRY: RmmProviderMetadata[] = [
+  {
+    id: 'msp360',
+    title: 'MSP360',
+    description: 'Map MSP360 companies to clients, sync their hosts and installed software, and open tickets for offline, pending-reboot, live-alert and critical SMART conditions derived by polling.',
+    icon: 'msp360',
+    badge: { label: 'Enterprise', variant: 'secondary' },
+    capabilities: { connection: true, scopeSync: true, deviceSync: true, events: true, remoteActions: true },
+    requiresEnterprise: true,
+  },
   {
     id: 'action1',
     title: 'Action1',

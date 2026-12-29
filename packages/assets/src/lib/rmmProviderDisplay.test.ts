@@ -14,6 +14,10 @@ describe('getRmmProviderDisplayName', () => {
     expect(getRmmProviderDisplayName('action1')).toBe('Action1');
   });
 
+  it('renders msp360 as MSP360', () => {
+    expect(getRmmProviderDisplayName('msp360')).toBe('MSP360');
+  });
+
   it('renders tanium as Tanium', () => {
     expect(getRmmProviderDisplayName('tanium')).toBe('Tanium');
   });

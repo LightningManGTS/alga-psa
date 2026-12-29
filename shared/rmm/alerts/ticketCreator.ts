@@ -322,6 +322,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   tacticalrmm: 'Tactical RMM',
   xcitium: 'Xcitium',
   action1: 'Action1',
+  msp360: 'MSP360',
   datto: 'Datto RMM',
   levelio: 'Level',
   unifi: 'UniFi',
