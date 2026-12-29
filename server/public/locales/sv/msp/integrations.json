@@ -6181,6 +6181,27 @@
       "configure": "Konfigurera",
       "overview": "Översikt",
       "connection": "Anslutning"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Dölj autentiseringsuppgifter",
+        "showSecrets": "Visa autentiseringsuppgifter",
+        "sharedNote": "Dessa MSP360-uppgifter delas av alla MSP360-integrationer i Alga. Om du ändrar dem här ändras de överallt.",
+        "inUseBy": "Används även av {{integrations}}. När du har ändrat en uppgift testar du varje integration igen från dess egna inställningar.",
+        "rmmToken": "RMM-API-token",
+        "tokenStored": "En token är sparad. Lämna tomt för att behålla den.",
+        "backupUsername": "Användarnamn för backup-API:t",
+        "usernameStored": "Ett användarnamn är sparat. Lämna tomt för att behålla det.",
+        "backupPassword": "Lösenord för backup-API:t",
+        "passwordStored": "Ett lösenord är sparat. Lämna tomt för att behålla det.",
+        "backupAuthHeader": "Tokenrubrik för backup-API:t",
+        "requestsPerMinute": "Förfrågningar per minut",
+        "requestsPerMinuteHelp": "En gemensam kvot för alla MSP360-integrationer i den här organisationen.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Marknadsplatslicensiering"
+        }
+      }
     }
   },
   "errors": {

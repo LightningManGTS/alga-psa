@@ -6181,6 +6181,27 @@
       "configure": "Konfigurieren",
       "overview": "Übersicht",
       "connection": "Verbindung"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Anmeldedaten ausblenden",
+        "showSecrets": "Anmeldedaten anzeigen",
+        "sharedNote": "Diese MSP360-Anmeldedaten werden von allen MSP360-Integrationen in Alga gemeinsam genutzt. Wenn Sie sie hier ändern, ändern sie sich überall.",
+        "inUseBy": "Wird auch von {{integrations}} verwendet. Testen Sie nach dem Ändern einer Anmeldeinformation jede dieser Integrationen erneut in ihren eigenen Einstellungen.",
+        "rmmToken": "RMM-API-Token",
+        "tokenStored": "Ein Token ist gespeichert. Leer lassen, um es beizubehalten.",
+        "backupUsername": "Backup-API-Benutzername",
+        "usernameStored": "Ein Benutzername ist gespeichert. Leer lassen, um ihn beizubehalten.",
+        "backupPassword": "Backup-API-Passwort",
+        "passwordStored": "Ein Passwort ist gespeichert. Leer lassen, um es beizubehalten.",
+        "backupAuthHeader": "Backup-API-Token-Header",
+        "requestsPerMinute": "Anfragen pro Minute",
+        "requestsPerMinuteHelp": "Ein Kontingent, das alle MSP360-Integrationen dieses Mandanten gemeinsam nutzen.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Marktplatz-Lizenzierung"
+        }
+      }
     }
   },
   "errors": {

@@ -6181,6 +6181,27 @@
       "configure": "Configure",
       "overview": "Overview",
       "connection": "Connection"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Hide credentials",
+        "showSecrets": "Show credentials",
+        "sharedNote": "These MSP360 credentials are shared by every MSP360 integration in Alga. Changing them here changes them everywhere.",
+        "inUseBy": "Also in use by {{integrations}}. After changing a credential, test each of them again from its own settings.",
+        "rmmToken": "RMM API token",
+        "tokenStored": "A token is saved. Leave blank to keep it.",
+        "backupUsername": "Backup API username",
+        "usernameStored": "A username is saved. Leave blank to keep it.",
+        "backupPassword": "Backup API password",
+        "passwordStored": "A password is saved. Leave blank to keep it.",
+        "backupAuthHeader": "Backup API token header",
+        "requestsPerMinute": "Requests per minute",
+        "requestsPerMinuteHelp": "One budget shared by every MSP360 integration for this tenant.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Marketplace licensing"
+        }
+      }
     }
   },
   "errors": {

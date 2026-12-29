@@ -6181,6 +6181,27 @@
       "configure": "Configureren",
       "overview": "Overzicht",
       "connection": "Verbinding"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Inloggegevens verbergen",
+        "showSecrets": "Inloggegevens tonen",
+        "sharedNote": "Deze MSP360-inloggegevens worden gedeeld door alle MSP360-integraties in Alga. Als u ze hier wijzigt, wijzigen ze overal.",
+        "inUseBy": "Ook in gebruik door {{integrations}}. Test na het wijzigen van een inloggegeven elk daarvan opnieuw via de eigen instellingen.",
+        "rmmToken": "RMM-API-token",
+        "tokenStored": "Er is een token opgeslagen. Laat leeg om het te behouden.",
+        "backupUsername": "Gebruikersnaam voor de backup-API",
+        "usernameStored": "Er is een gebruikersnaam opgeslagen. Laat leeg om die te behouden.",
+        "backupPassword": "Wachtwoord voor de backup-API",
+        "passwordStored": "Er is een wachtwoord opgeslagen. Laat leeg om het te behouden.",
+        "backupAuthHeader": "Tokenheader voor de backup-API",
+        "requestsPerMinute": "Verzoeken per minuut",
+        "requestsPerMinuteHelp": "Eén budget dat wordt gedeeld door alle MSP360-integraties van deze tenant.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Marktplaatslicenties"
+        }
+      }
     }
   },
   "errors": {

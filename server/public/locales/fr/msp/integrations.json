@@ -6181,6 +6181,27 @@
       "configure": "Configurer",
       "overview": "Aperçu",
       "connection": "Connexion"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Masquer les identifiants",
+        "showSecrets": "Afficher les identifiants",
+        "sharedNote": "Ces identifiants MSP360 sont partagés par toutes les intégrations MSP360 dans Alga. Les modifier ici les modifie partout.",
+        "inUseBy": "Également utilisés par {{integrations}}. Après avoir modifié un identifiant, testez de nouveau chacune de ces intégrations depuis ses propres paramètres.",
+        "rmmToken": "Jeton API RMM",
+        "tokenStored": "Un jeton est enregistré. Laissez vide pour le conserver.",
+        "backupUsername": "Nom d’utilisateur de l’API backup",
+        "usernameStored": "Un nom d’utilisateur est enregistré. Laissez vide pour le conserver.",
+        "backupPassword": "Mot de passe de l’API backup",
+        "passwordStored": "Un mot de passe est enregistré. Laissez vide pour le conserver.",
+        "backupAuthHeader": "En-tête de jeton de l’API backup",
+        "requestsPerMinute": "Requêtes par minute",
+        "requestsPerMinuteHelp": "Un budget unique partagé par toutes les intégrations MSP360 de ce locataire.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Licences de la place de marché"
+        }
+      }
     }
   },
   "errors": {

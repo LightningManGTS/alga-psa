@@ -6181,6 +6181,27 @@
       "configure": "Configurar",
       "overview": "Visão geral",
       "connection": "Conexão"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Ocultar credenciais",
+        "showSecrets": "Mostrar credenciais",
+        "sharedNote": "Estas credenciais do MSP360 são compartilhadas por todas as integrações do MSP360 no Alga. Alterá-las aqui as altera em todos os lugares.",
+        "inUseBy": "Também em uso por {{integrations}}. Depois de alterar uma credencial, teste cada uma delas novamente nas próprias configurações.",
+        "rmmToken": "Token de API do RMM",
+        "tokenStored": "Há um token salvo. Deixe em branco para mantê-lo.",
+        "backupUsername": "Nome de usuário da API do backup",
+        "usernameStored": "Há um nome de usuário salvo. Deixe em branco para mantê-lo.",
+        "backupPassword": "Senha da API do backup",
+        "passwordStored": "Há uma senha salva. Deixe em branco para mantê-la.",
+        "backupAuthHeader": "Cabeçalho de token da API do backup",
+        "requestsPerMinute": "Solicitações por minuto",
+        "requestsPerMinuteHelp": "Um único orçamento compartilhado por todas as integrações do MSP360 deste tenant.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Licenciamento do mercado"
+        }
+      }
     }
   },
   "errors": {

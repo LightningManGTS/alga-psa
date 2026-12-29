@@ -6209,6 +6209,27 @@
       "configure": "Konfiguruj",
       "overview": "Przegląd",
       "connection": "Połączenie"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Ukryj poświadczenia",
+        "showSecrets": "Pokaż poświadczenia",
+        "sharedNote": "Te poświadczenia MSP360 są współdzielone przez wszystkie integracje MSP360 w Alga. Zmiana ich tutaj zmienia je wszędzie.",
+        "inUseBy": "Używają ich również: {{integrations}}. Po zmianie poświadczeń przetestuj ponownie każdą z tych integracji w jej własnych ustawieniach.",
+        "rmmToken": "Token API RMM",
+        "tokenStored": "Token jest zapisany. Pozostaw puste, aby go zachować.",
+        "backupUsername": "Nazwa użytkownika API backup",
+        "usernameStored": "Nazwa użytkownika jest zapisana. Pozostaw puste, aby ją zachować.",
+        "backupPassword": "Hasło API backup",
+        "passwordStored": "Hasło jest zapisane. Pozostaw puste, aby je zachować.",
+        "backupAuthHeader": "Nagłówek tokenu API backup",
+        "requestsPerMinute": "Żądania na minutę",
+        "requestsPerMinuteHelp": "Jeden limit współdzielony przez wszystkie integracje MSP360 tej organizacji.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Licencjonowanie na rynku"
+        }
+      }
     }
   },
   "errors": {

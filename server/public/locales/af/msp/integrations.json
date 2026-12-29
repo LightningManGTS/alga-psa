@@ -6181,6 +6181,27 @@
       "configure": "Stel op",
       "overview": "Oorsig",
       "connection": "Verbinding"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Versteek aanmeldbewyse",
+        "showSecrets": "Wys aanmeldbewyse",
+        "sharedNote": "Hierdie MSP360-aanmeldbewyse word deur elke MSP360-integrasie in Alga gedeel. As u dit hier verander, verander dit oral.",
+        "inUseBy": "Word ook deur {{integrations}} gebruik. Toets elkeen weer vanaf sy eie instellings nadat u ’n aanmeldbewys verander het.",
+        "rmmToken": "RMM-API-token",
+        "tokenStored": "’n Token is gestoor. Laat leeg om dit te behou.",
+        "backupUsername": "Rugsteun-API-gebruikersnaam",
+        "usernameStored": "’n Gebruikersnaam is gestoor. Laat leeg om dit te behou.",
+        "backupPassword": "Rugsteun-API-wagwoord",
+        "passwordStored": "’n Wagwoord is gestoor. Laat leeg om dit te behou.",
+        "backupAuthHeader": "Rugsteun-API-tokenopskrif",
+        "requestsPerMinute": "Versoeke per minuut",
+        "requestsPerMinuteHelp": "Een begroting wat deur alle MSP360-integrasies van hierdie huurder gedeel word.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Markplek-lisensiëring"
+        }
+      }
     }
   },
   "errors": {
