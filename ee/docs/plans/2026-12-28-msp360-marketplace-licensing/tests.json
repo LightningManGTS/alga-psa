@@ -9,7 +9,7 @@
   {
     "id": "T002",
     "slice": "S1",
-    "description": "MF01/MF09: repeat setup against the active RMM integration. Verify one marketplace connection with the requested sources and Backup references only. Reject foreign, inactive or changed accounts. Rotation requires retest; disconnect leaves history intact.",
+    "description": "MF01/MF09: repeat setup against the tested shared MSP360 connection, with RMM absent, off and on. Verify one marketplace connection with the requested sources and Backup references only. Reject foreign or changed accounts. A credential change requires a Marketplace retest; disconnect leaves history intact and keeps the shared credentials while RMM is on.",
     "implemented": false,
     "featureIds": ["F003", "F014"]
   },

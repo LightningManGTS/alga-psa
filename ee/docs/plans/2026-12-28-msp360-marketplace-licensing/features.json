@@ -16,7 +16,7 @@
   {
     "id": "F003",
     "slice": "S1",
-    "description": "Provision marketplace connections and sources through core operations against the active tenant's RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
+    "description": "Provision marketplace connections and sources through core operations against the tested shared MSP360 connection, with or without an MSP360 RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
     "implemented": false,
     "prdRefs": ["Registration, connection and job lifecycle"]
   },
@@ -93,7 +93,7 @@
   {
     "id": "F014",
     "slice": "S1",
-    "description": "Execute manual sync and retry through the registered ingest job. Block queued or resumed work on pause, changed account, disconnect or stale credential generation. Preserve independent RMM inventory.",
+    "description": "Execute manual sync and retry through the registered ingest job. Block queued or resumed work on pause, changed account, removed shared credentials or a connection version Marketplace has not re-tested. Preserve independent RMM inventory, and keep running while RMM is off.",
     "implemented": false,
     "prdRefs": ["Registration, connection and job lifecycle", "Settings and triage"]
   },

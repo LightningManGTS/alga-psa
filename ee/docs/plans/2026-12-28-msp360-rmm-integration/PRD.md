@@ -35,8 +35,10 @@ APIs expose the same hardware identifier before enabling asset sync.
 One emulator package serves both APIs with separate authentication rules.
 
 Provider-specific runtime code belongs under `ee/`. Limit core changes to
-provider registrations and remote-connection ordering unless the phase 3
-tests demonstrate a need for shared per-condition grace periods.
+the provider registrations (adapter, alert fetcher, device-sync strategy and
+emulator) and remote-connection ordering. Shared lifecycle, scheduler and
+settings code is not modified; MSP360 alert defaults and settings mirror the
+other RMM providers and live in the adapter.
 
 ## Problem
 
@@ -149,8 +151,9 @@ explains why transport and authentication stay separate from shared ingestion.
 Do not copy provider-specific OAuth, regional configuration, session launch
 or webhook code. MSP360 exposes polled alert state, so use the shared
 condition lifecycle, not Xcitium's provider-emitted event adapter.
-The Marketplace consumer may reuse the **same provider's** Backup transport
-and company resolver, not its settings actions, RMM token or device sync.
+The Marketplace consumer may reuse the **same provider's** Backup transport,
+shared connection and company resolver, not the RMM settings actions, RMM
+token or device sync.
 
 ## Design
 
@@ -159,20 +162,30 @@ and company resolver, not its settings actions, RMM token or device sync.
 ```
 ee/server/src/lib/integrations/msp360/
   contracts.ts             zod schemas, secret names, host allowlist, Msp360Error
+  connectionConsumers.ts   MSP360 integrations sharing the connection: APIs used, tier, on/off check
+  credentials.ts           shared connection: tenant secrets, version, save, release
+  connection.ts            client builders and the per-tenant throttle
   rmmApiClient.ts          bearer calls, throttle, paging, typed stat calls
   backupApiClient.ts       Provider/Login, Companies, Computers paging, re-login
+  rmmSettings.ts           RMM-only settings and the connection version RMM last tested
   companyResolution.ts     hid → company, company list, unmapped bucket
   mappers.ts               host + hdd + company → NormalizedRmmExternalDeviceSnapshot
   service.ts               buildClients, discovery, device sync, software rotation
   deviceSyncStrategy.ts    shared rmm-device-sync entry point
   assetDeviceActions.ts    refresh, remoteControlTypes, remoteControlUrl
   alerts/reconciliationFetcher.ts
+ee/server/src/lib/actions/integrations/msp360ConnectionActions.ts   shared connection get/save for any MSP360 page
 ee/server/src/lib/actions/integrations/msp360Actions.ts
+ee/server/src/components/settings/integrations/msp360/Msp360ConnectionFields.tsx   shared credentials form
 ee/server/src/components/settings/integrations/Msp360IntegrationSettings.tsx
 packages/ee/src/...        CE stubs for the settings component, strategy, actions, fetcher
 docs/integrations/msp360.md
 packages/emulators/msp360/ one emulator package, two wire shells (see CI)
 ```
+
+The emulator, transport, API clients and shared connection (the first five
+library files, the shared actions and the shared form) are one base that the
+RMM and Marketplace plans both build on.
 
 ### Connection and credentials
 
@@ -184,39 +197,63 @@ packages/emulators/msp360/ one emulator package, two wire shells (see CI)
   When set, both hosts accept the override (plain http included) so the
   emulator can answer as MSP360. Never tenant input, never stored, never
   editable in the UI.
-- Tenant secrets: `msp360_rmm_api_token`, `msp360_backup_api_username`,
-  `msp360_backup_api_password`. Settings return only whether each is present.
-- Saving makes no request and leaves the integration inactive. A successful
+- Tenant secrets, one shared MSP360 connection for every MSP360 integration:
+  `msp360_rmm_api_token`, `msp360_backup_api_username`,
+  `msp360_backup_api_password`, `msp360_backup_api_auth_header`,
+  `msp360_requests_per_minute` and `msp360_connection_version`. Settings
+  return only whether each credential is present.
+- `connectionConsumers.ts` lists the integrations that use the connection
+  (RMM and Marketplace licensing), the APIs each calls, the tier that guards
+  its page and how to tell it is on (RMM: an active `rmm_integrations` row;
+  Marketplace: a `marketplace_connections` row that is not `disabled`). Each
+  page shows and may change only the credentials its integration uses, via the
+  shared `Msp360ConnectionFields` form and either `msp360ConnectionActions.ts`
+  or its own action calling `saveMsp360Connection`. A later MSP360
+  integration, such as Backup monitoring, is one more entry; how its page
+  looks is decided with that integration.
+- Each integration is turned on and off on its own; saving credentials never
+  turns one on. RMM may run without Marketplace and Marketplace without RMM.
+- Saving makes no request and leaves RMM inactive. A successful
   connection test — one `GET /api/v1/computers/stat/host/latest?pageSize=1`
   **and** one `POST /api/Provider/Login` + `GET /api/Companies` probe —
   marks it active. Both credentials are required for automatic client
-  attribution. A device does not need a Backup agent to qualify for inventory.
+  attribution. Company discovery reads only the Backup API, because the RMM
+  API has no company names. A device does not need a Backup agent to qualify
+  for inventory.
 - The RMM bearer is cached per tenant for the life of the process and, on 401,
   dropped and retried once with the stored token (there is no refresh call). A
   persistent 401 marks the connection unhealthy with an actionable message —
   regenerate the token in the MSP360 console.
 - The Backup token is exchanged on demand, cached until a 401 forces a re-login
   once, and never persisted.
-- Saving replacements invalidates both cached clients and prior activation.
-  Bind test results to the credential generation tested. Disconnect disables
-  schedules, invalidates cached sessions and blocks queued work; re-check before
-  writes. Preserve existing assets and mappings. The marketplace bridge must
-  stop using the same credentials on disable; RMM does not import that adapter.
+- A credential or auth-header change, from any MSP360 page, issues a new
+  `msp360_connection_version` and invalidates cached clients. It leaves every
+  integration's on/off state alone; RMM records the version it last tested and
+  fails fast until it is tested again from its own card. Disconnect turns RMM
+  off, disables schedules, invalidates cached sessions and blocks queued work;
+  re-check before writes. Preserve existing assets and mappings. The shared
+  credentials are removed only when every other MSP360 integration is off too,
+  under the `<tenant>:msp360:connection` advisory lock; a failed removal
+  restores them and keeps RMM on. RMM does not import the Marketplace adapter.
 
 ### Rate limiting
 
 One throttle per tenant covers **both** hosts. [MSP360's guidance](https://help.mspbackups.com/mbs-api-specification/rmm-api/rmm-api-best-practices)
-is a refresh cadence, not a quota. Use existing per-integration schedules:
-opt-in inventory defaults to 60 minutes, and enabled alerts should request
-10 minutes explicitly (the shared poller defaults to 15). Preserve slower
-operator intervals. Enforce the 60/10-minute floors for scheduled MSP360
-reads without changing other providers' intervals. A too-early tick must not
-advance the last successful observation. Explicit single-device refresh is
-separate from scheduled polling.
+is a refresh cadence, not a quota. Use the existing per-integration schedules
+with the shared defaults and bounds, as the other RMM providers do: opt-in
+inventory defaults to 60 minutes (shared range 15–1440) and alert polling to
+15 minutes (shared range 5–60). Do not add provider-specific floors to the
+shared scheduler, settings components or API routes. The vendor's
+10-minute alert / hourly statistics guidance is operator documentation; the
+per-tenant throttle bounds the request rate, and the adapter judges stat
+freshness from the sample rather than the timer. Explicit single-device
+refresh is separate from scheduled polling.
 
-Default 30 requests/minute, configurable in `settings.msp360.requestsPerMinute`
-(clamped 5–120), so a manual sync of a large fleet does not starve the alert
-poll. On 429 the client waits for `Retry-After` if present, else exponential
+Default 30 requests/minute, stored with the shared connection
+(`msp360_requests_per_minute`, clamped 5–120) because every MSP360
+integration for the tenant draws on the same budget, so a manual sync of a
+large fleet does not starve the alert poll. On 429 the client waits for
+`Retry-After` if present, else exponential
 backoff, with a bounded retry count. The client is held per tenant for the life
 of the process; the web server and the job worker each hold one, which is why
 the default sits low.
@@ -392,9 +429,12 @@ themselves — so the shared rule editor lists `msp360` in
 
 The [summary feed](https://help.mspbackups.com/mbs-api-specification/rmm-api/scenarios/auto-ticket-creation)
 mixes alert data with hourly statistics. A new poll is not a new observation
-of every field. Verify timestamps and cadence per signal. Repeated hourly
-samples must not refresh non-alert evidence or close an outage. Size the
-permitted evidence gap for the verified cadence, not just the polling timer.
+of every field. As in the Action1 fetcher, each signal is observed at poll
+time, but a non-alert sample counts as evidence only while its verified
+collection time is within two hours (alert data within 20 minutes); an older
+or unverified sample is `uncertain` and cannot close an outage. The permitted
+evidence gap per signal follows the Action1 rule: the larger of five minutes,
+twice the signal's grace, or two polling intervals.
 
 | Condition key | Failing when | Default |
 |---|---|---|
@@ -419,12 +459,15 @@ is confirmed). Null, omitted, conflicting or unknown evidence is `uncertain`.
 Do not infer recovery from a missing host. A continuing outage does not
 re-open a manually closed ticket. Recovery follows the configured rule.
 
-**Implementation gate:** `shared/rmm/alerts/conditionLifecycle.ts` accepts
-one `graceMs` per call and marks unsubmitted conditions in a successful scope
-missing. Do not call it once per signal for the same company. Prove separate
-24 h / 72 h / immediate grace with one complete scope pass; if the shared
-seam still lacks per-condition grace, require a backward-compatible optional
-per-observation override with existing callers unchanged before enabling S3.
+**Lifecycle seam:** `shared/rmm/alerts/conditionLifecycle.ts` takes one
+`graceMs` and `maxEvidenceGapMs` per call and is not modified for this
+provider. Follow the Action1 fetcher: reconcile each enabled signal in its own
+call with that signal's grace and the same successful and failed scopes, using
+per-signal observation times one millisecond apart. A later pass marks the
+earlier signals' conditions in that scope missing, which changes neither state
+nor trusted-evidence time, so outages stay held and the next poll is never
+older than the marker. Collapse the transitions each pass re-drains from the
+shared outbox. Pass removed mappings as unmanaged scopes once per poll.
 An incomplete fleet goes to `failedScopes`, not a successful empty company.
 An explicitly removed mapping is unmanaged, not healthy.
 
@@ -502,7 +545,8 @@ counts, identities and calls, not generated database UUIDs.
 ### Functional
 
 - FR1. Connect, test and disconnect MSP360 with an RMM token and Backup
-  username/password.
+  username/password, held in the shared MSP360 connection that other MSP360
+  integrations may also use.
 - FR2. Discover companies and map them to clients, including Add new client.
 - FR3. Sync hosts of mapped companies into assets, manually and on the shared
   schedule, with the company join applied.
@@ -628,8 +672,9 @@ Action1 and Xcitium.
    vendor docs and their PowerShell module say `Authorization: Bearer`.
    Mitigation: test each scheme independently; phase 0 records which one
    production accepts. Never forward one host's credential to the other.
-4. **No webhooks.** Alert latency is bounded by the 10-minute polling cadence,
-   and the cadence is shared with the customer's own MSP360 integrations.
+4. **No webhooks.** Alert latency is bounded by the shared alert polling
+   interval (15 minutes by default), and the cadence is shared with the
+   customer's own MSP360 integrations.
    Mitigation: one throttle, opt-in signals, `uncertain` evidence on partial
    pages.
 5. **Undocumented enums.** `computerState` (0..3), alert `type`/`state`, and the
@@ -686,6 +731,10 @@ Product:
 11. Should `console` / `backup_console` become proper entries in
     `RMM_KNOWN_CONNECTION_TYPES` with their own labels, or stay generic?
 12. Should unmapped hosts be visible anywhere in the UI beyond the sync report?
+13. Where do the Marketplace and any later Backup integration show the shared
+    MSP360 credentials? Upstream documents no layout for provider setup in the
+    Marketplace tab, so the shared form and actions are ready to place on
+    whichever page is chosen; RMM uses them today.
 
 ## Acceptance criteria
 
@@ -693,6 +742,10 @@ Phase 1:
 
 - Saving credentials sends no request; a passing connection test on **both**
   hosts activates the integration; settings never return a secret.
+- Saving the shared credentials from any MSP360 page never turns an
+  integration on. A credential change stops an active RMM integration until it
+  is tested again. Disconnecting RMM keeps the credentials while another
+  MSP360 integration is on and removes them once all are off.
 - Discovery lists companies with their MSP360 ids; mapping one to a client and
   syncing creates assets under that client with the fields in the mapping table.
 - A mixed fleet shows all three OS families even when the Backup list

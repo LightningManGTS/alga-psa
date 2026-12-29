@@ -129,7 +129,7 @@
   },
   {
     "id": "F014",
-    "description": "Expose rate, software write budget and optional fleet update detail. Enforce provider-specific scheduled read intervals without changing the shared scheduler or treating hourly stats as new on each alert poll.",
+    "description": "Expose rate, software write budget and optional fleet update detail. Use the shared scheduler's default intervals and bounds unchanged, as the other providers do, without treating stale hourly stats as current evidence on each alert poll.",
     "implemented": false,
     "slice": "S1",
     "prdRefs": [
@@ -245,8 +245,15 @@
   {
     "id": "F027",
     "slice": "S3",
-    "description": "Reconcile all enabled host conditions in one scope pass with independent grace thresholds, explicit uncertainty, held outages and existing ticket policy. Prove compatibility for providers using the default grace.",
+    "description": "Reconcile each enabled host condition in its own pass with its own grace threshold (the Action1 pattern), with explicit uncertainty, held outages and existing ticket policy, leaving the shared condition lifecycle unchanged.",
     "implemented": false,
     "prdRefs": ["Alert tickets", "Seed acceptance"]
+  },
+  {
+    "id": "F028",
+    "slice": "S1",
+    "description": "Shared MSP360 connection for every MSP360 integration: a registry of the integrations using it (APIs used, tier, on/off check), saves limited to each integration's credentials, a shared form and get/save actions any MSP360 page can use, independent on/off, re-test after a credential change, and Disconnect that removes the credentials only when every other MSP360 integration is off. A later integration such as Backup joins with one registry entry.",
+    "implemented": false,
+    "prdRefs": ["Connection and credentials", "Module layout", "Rate limiting"]
   }
 ]

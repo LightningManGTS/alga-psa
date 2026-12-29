@@ -225,7 +225,7 @@
   {
     "id": "T025",
     "slice": "S3",
-    "description": "RF10: run 24h and 72h thresholds together with immediate alerts, multiple live ids, conflicting times, evidence gaps, missing and failed scopes. Assert condition state, held ids, outbox transitions and ticket counts with auto-resolution on/off. Regression-check existing grace behavior.",
+    "description": "RF10: run 24h and 72h thresholds together with immediate alerts in per-signal passes, multiple live ids, conflicting times, evidence gaps, missing and failed scopes. Assert condition state, held ids, outbox transitions and ticket counts with auto-resolution on/off, with the shared condition lifecycle unchanged.",
     "implemented": false,
     "featureIds": ["F018", "F019", "F027"]
   },
@@ -235,5 +235,12 @@
     "description": "RF11/RF12: rerun the lifecycle from reset and compare stable ids, counts and call journal. Verify transferred tenant is inert until credentials and mappings are reviewed; cross-check parity and operator docs against the evidence ledger.",
     "implemented": false,
     "featureIds": ["F021", "F022", "F024", "F025"]
+  },
+  {
+    "id": "T027",
+    "slice": "S1",
+    "description": "Shared connection: status lists each integration's on/off without credential values; a Marketplace save cannot set the RMM token; a rate-only change keeps the connection version and turns nothing on; a failed save rolls back; Disconnect keeps the credentials while another integration is on, removes them when all are off and restores them when removal fails; a credential change makes RMM fail fast until re-tested; an added Backup-style registry entry works without other changes.",
+    "implemented": false,
+    "featureIds": ["F005", "F025", "F028"]
   }
 ]

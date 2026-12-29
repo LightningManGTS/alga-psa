@@ -11,8 +11,10 @@ Use [features.json](./features.json) and [tests.json](./tests.json) to track wor
   [runner](../../../server/src/lib/integrations/marketplace/runner.ts),
   [author guide](../../guides/marketplace-adapter-author-guide.md) and
   [example](../../examples/marketplace-adapter/independentFixtureAdapter.ts).
-- Depend on RMM phase 1 and RF01 (`2026-12-28-msp360-rmm-integration`),
-  **not** remote links or alert ticket completion.
+- Depend on the shared MSP360 connection, emulator and RF01 from
+  `2026-12-28-msp360-rmm-integration`, **not** on RMM being on, remote links
+  or alert ticket completion. Marketplace is already an entry in
+  `connectionConsumers.ts` (Backup credentials only, `INTEGRATIONS` tier).
 - [Managed Backup v2 schema](https://api.mspbackups.com/help/v2/swagger).
   Reviewed snapshot SHA-256: `67E0F42D665A03F4943D2C7873997E23ADF4982C28D8A583542EFC4CBABC7A67`.
   Check `paths` **and**

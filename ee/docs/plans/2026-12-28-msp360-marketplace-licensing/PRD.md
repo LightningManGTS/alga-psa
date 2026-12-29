@@ -3,8 +3,10 @@
 - **Date:** 2026-12-28. **Status:** planned. Limited read-only MCP samples
   verified; the REST feeds and supplier invoice are not yet verified.
 - **Provider:** `msp360`, Marketplace contract `1.0`, read-only.
-- **Dependencies:** MSP360 RMM phase 1 (`2026-12-28-msp360-rmm-integration`)
-  for connection, Backup client, company mapping and emulator;
+- **Dependencies:** the shared MSP360 connection and emulator from the RMM plan
+  (`2026-12-28-msp360-rmm-integration`): Backup client, credentials, throttle
+  and company directory. The MSP360 RMM integration is optional; when present,
+  its company mappings seed attribution.
   [Marketplace & Subscription Core](../2026-12-18-marketplace-subscription-core/PRD.md)
   for ingestion, catalog, reconciliation and billing.
 - **Evidence:** [Managed Backup v2 Swagger](https://api.mspbackups.com/help/v2/swagger).
@@ -53,15 +55,22 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
 
 **Integration administrator**
 
-1. Test both RMM and Backup credentials in RMM Settings. Discover companies;
-   map A and B to separate Alga clients. Leave C unmapped deliberately.
-2. In Marketplace settings select MSP360, confirm provider account and enable
+1. Enter the MSP360 Backup credentials in the shared MSP360 connection, from
+   Marketplace settings or the RMM card; the other page shows them as already
+   saved. Where Marketplace setup shows the form is not yet designed. If the
+   tenant also uses MSP360 RMM, discover companies there and map A and B to
+   separate Alga clients, leaving C unmapped deliberately. Marketplace does not
+   require RMM to be on.
+2. In Marketplace settings select MSP360, test the Backup credentials, confirm
+   provider account and enable
    only validated sources. Display connection health, requested streams,
    scope, last successful run and the reason an unavailable stream is held.
 3. Start an explicit sync, inspect the run and retry a failed source. No
-   credential entry, automatic schedule or client billing on RMM activation.
-4. Pause the source to stop ingestion without deleting history. Rotate a
-   credential in RMM, retest and resume. Do not silently adopt a different
+   automatic schedule, and nothing turns on or bills because RMM was turned on
+   or because credentials were saved.
+4. Pause the source to stop ingestion without deleting history. After a
+   credential change on either page, test Marketplace again before it resumes;
+   turning RMM off or on does not change Marketplace. Do not silently adopt a different
    provider account under a previous connection's identities.
 
 **Billing administrator**
@@ -92,10 +101,11 @@ responsibilities, not one mandatory file per row.
 
 | Location | Responsibility | Boundary to prove |
 |---|---|---|
-| `ee/server/src/lib/integrations/msp360/backupApiClient.ts` | RMM-owned login, exchange, per-tenant throttling, HTTP limits, one bounded re-login | Extend typed read methods; no second token cache or HTTP stack |
+| `ee/server/src/lib/integrations/msp360/backupApiClient.ts` | Shared MSP360 login, exchange, per-tenant throttling, HTTP limits, one bounded re-login | Extend typed read methods; no second token cache or HTTP stack |
 | `ee/server/src/lib/integrations/msp360/companyResolution.ts` | Current company directory and scoped mapping lookup | Extend for user/company keys, not a new matching database |
+| `ee/server/src/lib/integrations/msp360/connectionConsumers.ts`, `credentials.ts` | Shared MSP360 connection; Marketplace is already an entry using only the Backup credentials | Use `saveMsp360Connection(tenant, 'marketplace', …)` and the shared actions and form; no second copy of the credentials |
 | `ee/server/src/lib/integrations/msp360/marketplace/adapter.ts` | Pure factory, credential slots, streams, measures, reader map | No import-time registration, vendor calls, flags or secret reads |
-| `.../marketplace/connection.ts` | Explicit setup, source configuration and authorization using RMM state | No tenant state captured in a process-wide provider object |
+| `.../marketplace/connection.ts` | Explicit setup, source configuration and authorization using the shared MSP360 connection | No tenant state captured in a process-wide provider object |
 | `.../marketplace/records.ts` | Typed decoding, identities, exact values, time and row rejections | Pure, deterministic, no Knex or billing imports |
 | `.../marketplace/procurement.ts`, `consumption.ts` | Stream dispatch and bounded normalized pages | Both use the same reporting and licensing translations |
 | `ee/server/src/lib/integrations/marketplace/` | Existing registry, operations, runner, evidence repository, coverage and downstream services | Use public exports; keep vendor logic out of core |
@@ -109,7 +119,7 @@ needs an inert counterpart and the counterpart guard in the same slice.
 
 ### Registration, connection and job lifecycle
 
-The provider descriptor, RMM integration, marketplace connection and source
+The provider descriptor, shared MSP360 connection, marketplace connection and source
 are four different things. Registration is metadata, not tenant activation.
 
 1. Import leaves `defaultMarketplaceProviderRegistry` empty. An explicit EE
@@ -120,32 +130,39 @@ are four different things. Registration is metadata, not tenant activation.
 2. Discover frozen capabilities for `msp360`. Declare procurement and
    consumption only with their actual enabled contract descriptors. Do not
    mutate a shared registration when a single tenant lacks a license type.
-3. On explicit setup validate the active tenant's `rmm_integrations` row for
-   `msp360`, account identity and successful credential test. Through
+3. On explicit setup require the shared MSP360 Backup credentials, run a
+   successful Backup credential test and confirm account identity. Record
+   the connection version tested; it does not depend on an MSP360 RMM
+   integration being present or on. Through
    `createMarketplaceConnectionAndSources` provision `marketplace_connections`
-   and `marketplace_sources` with the RMM integration reference, stable
+   and `marketplace_sources` with the stable
    account scope, namespace, reader kind, stream and allowed secret refs.
    Reuse the existing connection on repeat setup. Fail closed on mismatch.
 4. Require two `tenant_secret_ref` slots (`secretKind: custom`) for
    `msp360_backup_api_username` and `msp360_backup_api_password`. Resolve only
    those names for this tenant. No RMM bearer, copied password, token, arbitrary
    user-supplied secret reference or endpoint in the connection, payload or
-   checkpoint. The runner preflights references; the reader receives refs,
+   checkpoint. The Backup auth header and request budget come from the shared
+   connection. The runner preflights references; the reader receives refs,
    not plaintext. Construct the shared client only inside authorized work.
 5. Use `marketplace-reader-ingest` with tenant, connection and source ids.
    `server/src/lib/jobs/handlers/marketplaceReaderIngestHandler.ts` is an EE
    entry point, **not** an automatic schedule. Temporal forwards this job in
    `ee/temporal-workflows/src/activities/job-activities.ts`. Prove a manual
    run and retry through the actual execution process, not only a test registry.
-6. A paused/disabled source, disconnected RMM integration, changed provider
+6. A paused/disabled source, removed shared credentials, a credential change
+   not yet re-tested in Marketplace, a changed provider
    account or lost entitlement blocks queued and manual work. Invalidate
    cached sessions on rotation, require an explicit re-test and check binding
-   again before resuming a page. Disabling marketplace alone must not disable
-   inventory. Preserve history and last-good evidence; never signal removal.
+   again before resuming a page. Marketplace and RMM are turned on and off
+   separately: disabling marketplace alone must not disable inventory, and
+   turning RMM off does not stop Marketplace. Disconnecting either removes the
+   shared credentials only when the other is off too. Preserve history and
+   last-good evidence; never signal removal.
 
 ### Wire contract
 
-All routes below are relative to `https://api.mspbackups.com`. The RMM
+All routes below are relative to `https://api.mspbackups.com`. The shared MSP360
 transport owns deployment-only `MSP360_BACKUP_API_BASE_URL` for the emulator,
 redirect policy, size/time limits and credential isolation. Only the listed
 read operations and login are in scope. Confirm the reporting PUT behavior
@@ -299,8 +316,12 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
    For reports, validate `StatisticBilling.UserId` and `CompanyName` against
    the same directory. Prefer a verified immutable id; a name must resolve
    uniquely in the current scope. No partial, fuzzy or hostname join.
-2. Resolve `CompanyModel.Id` through this tenant's active MSP360 integration
-   and `rmm_organization_mappings.external_organization_id`. Recheck the
+2. Take `CompanyModel.Id` from the Backup API company directory; the RMM API
+   has no company names. Resolve it to an Alga client through this tenant's
+   MSP360 `rmm_organization_mappings.external_organization_id` when the
+   MSP360 RMM integration row exists, whether or not RMM is on; otherwise use
+   the core Marketplace mapping flow. With no mapping, skip linking for that
+   company and report it as unmapped rather than waiting on RMM. Recheck the
    mapping before applying attribution. Treat disabled, conflicting, moved,
    missing and unmapped companies separately in diagnostics.
 3. Use the core's subject mapping and allocation services for the confirmed
@@ -401,9 +422,10 @@ report boundaries, payment cadence or `DateExpired` alone.
   No new capability key. Missing flag evaluation fails closed.
 - Enforce the integration gate in the provider setup and execution paths,
   not just navigation. The generic job's EE check does not verify tenant
-  flags or the linked RMM account. Before vendor work, recheck tenant
-  `INTEGRATIONS`, the shared RMM `ADVANCED_ASSETS` entitlement, connection,
-  source and current scope, including sessionless workers.
+  flags or the shared MSP360 connection. Before vendor work, recheck tenant
+  `INTEGRATIONS`, the shared connection and the version Marketplace tested,
+  source and current scope, including sessionless workers. Marketplace does
+  not require the RMM `ADVANCED_ASSETS` entitlement.
 - Follow `ee/server/src/app/api/integrations/marketplace/_guards.ts`:
   `system_settings:read` for settings, `system_settings:update` for changes
   and retries; billing or invoice read/update for issue review/mutation.
@@ -425,7 +447,7 @@ fixture work before readers. S0 blocks live claims, not offline development.
 | Slice | Depends on | Deliverable and exit |
 |---|---|---|
 | S0 | Authorized read access for live sign-off | MF00 evidence matrix: record verified, unsupported or blocked per capability. Identify account boundary, entitlement completeness, units and cost authority |
-| S1 | RMM phase 1 / RF01 | Pure factory, explicit registries, shared transport/credential references, connection + source operations, gated manual job and pause/reconnect tests |
+| S1 | Shared MSP360 connection and emulator / RF01 | Pure factory, explicit registries, shared transport/credential references, connection + source operations, gated manual job and pause/reconnect tests |
 | S5a | RMM emulator base | Extend the same host with MF01–MF06 generators, controls, journal and deterministic scenario. Wire tests require no application or live service |
 | S4 | S1, S5a | Typed decoders, vocabulary, exact arithmetic, evidence identities, cursor and error classification, negative fixture corpus |
 | S2 | S4 | Procurement pages for catalog, verified funding and statements; positive synthetic and held-live postures independently |

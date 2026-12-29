@@ -22,6 +22,13 @@ RF02–RF04. Run from the repo root:
 `npm test -w @alga-psa/emulator-msp360`. This does not complete the RF
 seeds, suite registration, or any of the phase 0 live checks.
 
+The Enterprise client slice now covers the one-row Agent probe, the Backup
+login and company directory through that emulator. Supply the Backup auth
+mode explicitly: the emulator covers both modes, but neither establishes which
+mode to use in production. The shared throttle covers both hosts when the
+clients are built together. Connection activation, tenant client lifecycle,
+inventory walks and persistence are not wired yet.
+
 Vendor documentation:
 `https://mspbackups.com/AP/Help/ai-integration-mcp`,
 `https://mspbackups.com/AP/Help/integrations` and
@@ -212,7 +219,9 @@ recommend fleet queries, alerts every **10 minutes** and other statistics
 every **60 minutes**, even in the same summary. Use the shared scheduler,
 not a new timer. `parseRmmPollState` defaults to 15 minutes and accepts 5–60;
 `parseRmmDeviceSyncState` defaults to disabled, 60 minutes, range 15–1440.
-Check shorter configured intervals in the MSP360 execution path (RF07).
+MSP360 uses those shared defaults and bounds unchanged, like the other
+providers; the vendor's 10/60-minute guidance is operator documentation, not
+an enforced floor (RF07).
 
 ### Webhooks
 
@@ -451,6 +460,9 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 | D8 | Reuse `ee/` placement, `requiresEnterprise` and `ADVANCED_ASSETS` | Match existing RMM providers and enforce permissions separately |
 | D9 | Limit Backup reads to company attribution and installation evidence | Backup monitoring and ticketing require separate fixtures and lifecycle rules |
 | D10 | Plan 2 builds on the Marketplace provider contract (`'1.0'`), not on a bespoke MSP360 billing model | The core already owns checkpoints, evidence, pools, pricing policies, bindings and workflow triggers; an adapter is the only new code |
+| D11 | One shared MSP360 connection for every MSP360 integration, listed in `connectionConsumers.ts`; each integration is turned on separately and sees only the credentials it uses | One MSP360 account serves RMM, Marketplace and any later Backup integration. A registry entry (APIs used, tier, on/off check) lets the next one join without changing the connection code or the existing pages |
+| D12 | A credential change keeps every integration's on/off state and makes RMM fail fast until re-tested; Disconnect removes the shared credentials only when every other MSP360 integration is off | Rotating from one page must not silently re-enable or break another; removing credentials in use elsewhere would stop that integration without its admin knowing |
+| D13 | The shared form and actions take the integration as input and do not fix a page layout | Upstream documents no Marketplace provider setup layout. The pieces are ready for whichever page is chosen, and the same applies to a later Backup page |
 
 ## Phase 0 checklist (needs a demo or live MSP360 tenant)
 
@@ -553,19 +565,21 @@ Marketplace imports this factory without changing the default RMM seed.
 | RF12 / T021, T026 | Disconnect while a sync is queued, re-enable with a different provider account, rerun discovery. Repeat from a transferred tenant without local credentials. | Retained assets are not reassigned by name; stale jobs and old credentials are inert. Require explicit re-test and mapping review. |
 
 RF07 cadence variant: request five-minute alerts and 15-minute inventory.
-Over `[00:00, 01:00)` expect six summary walks and one scheduled inventory
-walk when enabled, no additional reads at intervening ticks. Keep non-alert
-values and source timestamps fixed across those summaries, inject one new
-alert at 00:10 and confirm no duplicate hourly observations. Verify slower
-operator settings are preserved and another provider's schedule is unchanged.
+Over `[00:00, 01:00)` expect the shared scheduler to honor both exactly as it
+does for other providers (twelve summary walks, four scheduled inventory walks
+when enabled), with the per-tenant throttle bounding the request rate. Keep
+non-alert values and source timestamps fixed across those summaries, inject
+one new alert at 00:10 and confirm one transition rather than one per poll,
+and that non-alert evidence turns `uncertain` once the sample is older than
+its freshness window. Verify another provider's schedule is unchanged.
 
 ### RF10 — outage timeline
 
-Use one mapped host, a matching rule with auto-resolution enabled, 10-minute
-alert ticks and hourly non-alert evidence within `maxEvidenceGapMs`. At t0
-submit offline and pending reboot together. Inspect pending state at 23:50
-without advancing the hourly sample time, one offline trigger at 24:00, still
-one at 24:10, reboot pending at 71:50 and its own trigger at 72:00. Interleave
+Use one mapped host, a matching rule with auto-resolution enabled, 15-minute
+alert ticks (the shared default) and hourly non-alert samples. At t0 one poll
+reports offline and pending reboot; each signal is reconciled in its own pass.
+Inspect pending state at 23:45, one offline trigger at 24:00, still one at
+24:15, reboot pending at 71:45 and its own trigger at 72:00. Interleave
 two live alerts then one then none; assert one active-alert outage, not two.
 Test critical, unknown and healthy SMART summaries separately. Resolve only on
 fresh confirmed recovery; a new failure after recovery has a new outage id.
