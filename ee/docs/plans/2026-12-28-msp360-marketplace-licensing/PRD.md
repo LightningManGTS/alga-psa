@@ -156,10 +156,10 @@ with the vendor before enabling it on a live account.
 | `POST /api/Provider/Login` | `LoginUserBindingModel` → object | Reuse RMM auth; token field, accepted header and lifetime need direct confirmation |
 | `GET /api/Companies` | `CompanyModel[]` | Stable `Id`, `Name`; `DefaultLicense` and `AllowedLicenses[]` are integer codes, not purchases |
 | `GET /api/Users` | `UsersModels[]` | Candidate join `ID` → `Company` string. Verify meaning and access. Do not persist contact fields |
-| `GET /api/Licenses` | `LicensesModels[]`; optional boolean `isAvailable` | `ID`, string `LicenseType`, `IsTrial`, `IsTaken`, `UserID`, `DateExpired`. Verify default and both flag variants; do not assume `false` means taken-only |
+| `GET /api/Licenses` | `LicensesModels[]`; [method reference](https://api.mspbackups.com/Help/Api/GET-api-Licenses_isAvailable) defaults `isAvailable` to `false` | `ID`, string `LicenseType`, `IsTrial`, `IsTaken`, `UserID`, `DateExpired`. Compare omitted and explicit values; the default does not prove paid inventory completeness |
 | `GET /api/Packages` | `PackagesModels[]` | `ID`, `Enabled`, `StorageLimit`, `RestoreLimit`, `UseRestoreLimit`, Glacier fields, `Cost`. Limits are labeled “In Gb”; neither a usage value nor proof of wholesale cost |
 | `GET /api/Billing` | `BillingModels` | Reporting-month summary; do not assume historical scope or finality |
-| `PUT /api/Billing` | `FilterTotalModels { Date, CompanyName }` → `BillingModels` | Consume the returned report directly. No documented stateful PUT-then-GET protocol. Omitted filters can broaden scope; require both for a targeted read |
+| `PUT /api/Billing` | `FilterTotalModels { Date, CompanyName }` → `BillingModels` | Consume the returned report directly. [Method defaults](https://api.mspbackups.com/Help/Api/PUT-api-Billing): empty company ignored, empty date selects current month. Require both before a targeted read |
 | `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | Optional verification of byte totals and `UserDetailList`, not a second charge or a required per-user fan-out |
 | `GET /api/Accounts` | `ProviderAccountsModel[]` | Storage accounts and destinations, **not** contractual terms, currency or a proven provider identity. Not required on the normal path |
 
@@ -344,10 +344,17 @@ tables. The proof must include dated applications, not only successful reads.
 
 ### Monetary and storage acceptance gate
 
-`BillingModels` names cost fields but does not prove they are what the MSP
-paid. Compare a closed month with a supplier invoice and a customer report.
+The [vendor billing guide](https://help.mspbackups.com/billing-storage/billing)
+distinguishes customer **Total Cost** from **Total due to storage**, the
+provider-side amount. It supports fixed limits, usage rates, a combination
+of both, restore pricing and company/user overrides. The [REST statistics
+model](https://api.mspbackups.com/Help/ResourceModel?modelName=StatisticBillingModels)
+does not identify a supplier-due field. Treat `TotalCost` as a reporting
+control, not cost of goods. Never assume `StorageCost` is supplier spend.
+Compare a closed month with a supplier invoice and a customer report.
 Separate plan, storage and restore from their control total. A component sum
-that does not reconcile is a review item; never bill both levels or use the
+that does not reconcile under the verified pricing model is a review item;
+never bill both levels or use the
 residual as an inferred fee. No minimums from marketing pages.
 
 The binding contract does not take a `statement` as assigned quantity.

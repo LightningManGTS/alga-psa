@@ -156,7 +156,7 @@
   {
     "id": "F023",
     "slice": "S6",
-    "description": "Reconcile cost components against supplier evidence. Prove compatible fractional quantity and approved unit-cost inputs before applying markup or margin; leave unsupported storage evidence unbilled.",
+    "description": "Distinguish fixed, per-GB and combined customer charges from supplier amounts, including scoped overrides. Prove compatible fractional quantity and independently approved unit costs before markup or margin; leave unsupported evidence unbilled.",
     "implemented": false,
     "prdRefs": ["Monetary and storage acceptance gate"]
   },

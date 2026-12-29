@@ -19,6 +19,9 @@ Use [features.json](./features.json) and [tests.json](./tests.json) to track wor
   referenced `definitions` before updating mock shapes. Diff changed fields,
   don't copy an entire response into a test.
 - `GET /api/Licenses` → array of `LicensesModels`, string `LicenseType`.
+  [Method reference](https://api.mspbackups.com/Help/Api/GET-api-Licenses_isAvailable)
+  describes trial vs paid and defaults `isAvailable` to false. Confirm the
+  id sets and free-license treatment rather than inferring from the flag alone.
   `CompanyModel.DefaultLicense` and `AllowedLicenses` use integers 0–33 and
   -1. `LicenseSettings` has a different domain. No ordinal translation.
 - `PUT /api/Billing` returns `BillingModels` directly. Treat it as a filtered
@@ -113,6 +116,8 @@ with `StorageLimit`, `RestoreLimit`, `UseRestoreLimit`, Glacier option and
 `Cost`, package rename, quota change and a second type. Re-labeling keeps
 the id; changing quota must change the terms evidence. Neither is usage.
 
+Baseline mock: omitted and false both return 45 ids, true returns L37–L40.
+This tests the proposed interpretation, not a guarantee about live coverage.
 Run independently: available-only result, overlapping filtered lists,
 duplicate/conflicting ID, unknown string, missing flag, trial conversion,
 expired or free non-trial, recycled license number, workload license and
@@ -135,8 +140,10 @@ one reconciliation issue after repeated evaluations. Without a binding check
 sync diagnostics, not a guaranteed issue. Map C, approve attribution, re-run:
 20 A + 15 B + 1 C + 4 available. No new license or historic invoice rewrite.
 
-Projection-only comparison: generate a braced HID with only RMM, a dual-app
-computer with numeric license code and a Mac whose Backup app is offline.
+Projection-only comparison: generate an RMM-only Linux host, a Windows
+dual-app computer with numeric license code and a Mac whose Backup app is
+offline. Do not limit license or user attribution to Windows merely because
+the v2 paged computer directory excludes the other platforms.
 Keep `isFree`, `isTrial`, `isExpired`, auto-renew and availability independent.
 Do not teach the REST parser to accept MCP shapes without REST evidence.
 
@@ -173,8 +180,9 @@ alone defines the scale and currency):
 ```
 
 For B use current 90, average 80, restore 2; components 6 + 16 + 1 = 23.
-Combined controls: current 220, average 200, restore 5, cost 58.50, of which
-40 is storage. Do not ingest the rollup and the same detail as additive
+Combined controls: current 220, average 200, restore 5, reported total 58.50,
+of which 40 is the synthetic storage component. This additive example is
+not a supplier statement. Do not ingest the rollup and the same detail as additive
 facts. `PUT /api/Billing/Details` uses `UserID`, not `UserId`; return byte
 totals and `UserDetailList` separately. No N+1 detail calls by default.
 
@@ -203,6 +211,21 @@ missing or mixed ISO codes, unexpected credit, currency disagreement with
 contract, `0.1` + `0.2`, six vs seven decimals, overflow, an int64 above
 JS safe integer and fractional seats. No binary float accumulation.
 Verify `totalAmount` vs `unitAmount` and missing vs explicit zero.
+
+Independent [console reconciliation](https://help.mspbackups.com/billing-storage/billing)
+cases, all in one synthetic currency:
+
+- Fixed limit: 500 GB package at 12.00, 120 GB used → 12.00, not 120 units
+  times the package price. With verified metered pricing only at 0.30 per
+  GB-month, 120 average → 36.00. Combined pricing → 48.00 before restore.
+- Keep usage fixed and change the company or user price to 0.25. Verify
+  customer storage becomes 30.00, not 36.00, without changing independently
+  approved supplier cost. Test conflicting overrides without assuming precedence.
+- With a separate 0.10 supplier rate, provider due is 12.00 on 120 GB-month,
+  not the customer total. Without that independent evidence, hold markup.
+  [Vendor PSA settings](https://help.mspbackups.com/integrations/halopsa/billing)
+  can default an unconfigured license price/cost to zero. Test that separately
+  from a confirmed zero; this is not proof of the REST default.
 
 Positive core pricing control: with separately verified 0.20 cost per GB-month
 and a 25% markup the unit sell rate is 0.25; A 120 → 30.00, B 80 → 20.00

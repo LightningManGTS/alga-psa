@@ -142,7 +142,7 @@
   {
     "id": "T021",
     "slice": "S6",
-    "description": "MF06: reconcile 35.50 + 23.00 = 58.50, storage component 40.00. Verify markup vs margin and approved sell rates. Hold mismatched currency, customer charges and unreconciled totals. Exercise unsafe int64, scale, credit and fractional-seat rejection.",
+    "description": "MF06: reconcile 35.50 + 23.00 = 58.50, storage component 40.00. Independently compare fixed 12, metered 36, combined 48 and scoped override 30. Never infer supplier cost from these amounts or an unconfigured zero. Test markup vs margin, currency, int64, scale, credit and fractional seats.",
     "implemented": false,
     "featureIds": ["F015", "F023"]
   },
