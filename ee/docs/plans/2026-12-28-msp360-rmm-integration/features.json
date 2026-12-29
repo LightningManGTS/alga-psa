@@ -1,7 +1,8 @@
 [
   {
     "id": "F001",
-    "description": "Phase 0: on a live or demo MSP360 tenant, capture the real fleet item envelope and confirm hid/ownerId placement, stat-time timezone, and the max pageSize and 429 behaviour of both hosts; save scrubbed responses as evidence/live-*.json",
+    "slice": "S0",
+    "description": "Phase 0: verify fleet envelopes, identity, stat times, units and pagination limits. Record field-level findings and synthetic examples only, distinguishing MCP projections from direct HTTP evidence.",
     "implemented": false,
     "prdRefs": [
       "Phasing",
@@ -11,6 +12,7 @@
   },
   {
     "id": "F002",
+    "slice": "S0",
     "description": "Phase 0: settle the Backup API auth contract (Token header vs Authorization Bearer), token lifetimes, and whether the computers listing is Windows-only; record answers in SCRATCHPAD.md",
     "implemented": false,
     "prdRefs": [
@@ -20,6 +22,7 @@
   },
   {
     "id": "F003",
+    "slice": "S0",
     "description": "Phase 0: record the computerState enum meanings and the alert type/state vocabulary including what happens on recovery, and the verified console URL formats",
     "implemented": false,
     "prdRefs": [
@@ -88,7 +91,7 @@
   },
   {
     "id": "F010",
-    "description": "Map host and disk stats into the normalized asset snapshot: serial, model, manufacturer, OS, IPs, MAC, current user, CPU, RAM, disks, last boot and isBackupAgent, with defensive parsing that leaves unparseable values unset",
+    "description": "Map verified host and disk fields to the normalized snapshot, preserving missing values. Store confirmed Backup installation on mapping metadata, not the asset extension.",
     "implemented": false,
     "slice": "S1",
     "prdRefs": [
@@ -136,7 +139,7 @@
   },
   {
     "id": "F015",
-    "description": "Remote Access provider links: remoteControlTypes reports the MSP360 console entry always and the Backup console entry only when the device is a backup agent; remoteControlUrl builds https links from local state on an allow-listed origin, gated like other providers",
+    "description": "Remote Access provider links: advertise only verified console templates for a usable integration and a mapped device, additionally requiring positive Backup installation evidence for the Backup link. Build HTTPS URLs locally on approved origins and reauthorize at launch.",
     "implemented": false,
     "slice": "S2",
     "prdRefs": [
@@ -160,7 +163,7 @@
     "slice": "S2",
     "prdRefs": [
       "Design / Remote access",
-      "Alga codebase notes / Remote access UI"
+      "Users and primary flows / Technician"
     ]
   },
   {
@@ -217,5 +220,33 @@
     "prdRefs": [
       "Requirements / Provider registration checklist"
     ]
+  },
+  {
+    "id": "F024",
+    "slice": "S1",
+    "description": "Publish the deterministic RF01 seed, isolated clock/reset and call journal to both suites. Keep marketplace extensions optional and expose the shared Backup transport and tenant-bound company resolver.",
+    "implemented": false,
+    "prdRefs": ["Fixture acceptance", "CI: the MSP360 emulator"]
+  },
+  {
+    "id": "F025",
+    "slice": "S1",
+    "description": "Invalidate client generations on replacement or disconnect, stop schedules, guard queued jobs, recheck the active account before writes and require mapping review on account replacement.",
+    "implemented": false,
+    "prdRefs": ["Connection and credentials", "Security and permissions"]
+  },
+  {
+    "id": "F026",
+    "slice": "S1",
+    "description": "Single-asset refresh resolves authorized tenant, client, integration and normalized device locally before fetching host, disks and software. Reject mismatched identities and preserve the last good inventory on failure.",
+    "implemented": false,
+    "prdRefs": ["Requirements", "Software inventory"]
+  },
+  {
+    "id": "F027",
+    "slice": "S3",
+    "description": "Reconcile all enabled host conditions in one scope pass with independent grace thresholds, explicit uncertainty, held outages and existing ticket policy. Prove compatibility for providers using the default grace.",
+    "implemented": false,
+    "prdRefs": ["Alert tickets", "Fixture acceptance"]
   }
 ]

@@ -3,9 +3,9 @@
 Working context for [`PRD.md`](./PRD.md). Not a spec. Facts with sources,
 codebase findings, decisions and the phase-0 punch list.
 
-## How this started
+## Scope and dependencies
 
-Ryan asked for two scoped plans, in order:
+The integration has two delivery milestones:
 
 1. make MSP360 RMM work as an RMM integration in Alga PSA with minimal-to-no
    changes to core RMM files;
@@ -15,20 +15,20 @@ Ryan asked for two scoped plans, in order:
 Both plans must include an API emulator for CI, following main's emulator
 conventions rather than inventing a new one.
 
-Three links were given as the vendor's canonical docs:
+Vendor documentation:
 `https://mspbackups.com/AP/Help/ai-integration-mcp`,
 `https://mspbackups.com/AP/Help/integrations` and
 `https://mspbackups.com/AP/Help/mbs-api-specification`.
 
-Decisions taken during scoping, at Ryan's direction:
+Design constraints:
 
 - Backup **visibility** (plans, jobs, storage, failed-backup tickets) is out of
   scope; it is waiting on upstream fixtures for backup handling.
 - Ignore MSP360 Connect session launching. Remote Access should be **links** in
   the dropdown: the RMM page, and the Backup page where a backup agent is
   installed.
-- Do not go looking for a gating mechanism. EE-ness comes from **file
-  placement** in `ee/` at build time.
+- Keep provider code in `ee/` and enforce the existing tenant tier and
+  permission checks at execution time.
 - Client mapping comes from the **Backup API**, not the RMM API.
 - **One** emulator package covering both MSP360 API surfaces.
 - Per-provider map entries in core files (e.g. `PROVIDER_CONNECTION_ORDER` in
@@ -52,15 +52,9 @@ Decisions taken during scoping, at Ryan's direction:
     "MBSAPI2.0", version v2, ~45 paths).
   - Swagger UIs: `https://api.rmm.mspbackups.com/swagger/index.html` and
     `https://api.mspbackups.com/Swagger/`.
-- A **live-tenant reference implementation** exists outside this repo at
-  `C:\Users\rfixl.THD\source\IT-Flow-Import-Scripts\RMM ITFlow\rmm-itflow.py`
-  (a Python MSP360→ITFlow asset sync that has run against a real MSP360
-  account). It is reference only, but it independently confirms the shapes the
-  published RMM schema omits — most importantly that fleet items carry `hid` in
-  `item.header`. Read its `flatten_host_item`, `fetch_rmm_pages`,
-  `mb_login` and `fetch_mb_company_map` before writing the client.
-- Everything not covered by one of those three sources is marked *assumed* in
-  the PRD and listed under Phase 0.
+- Treat undocumented response fields as synthetic examples until a direct
+  API check establishes their shape and meaning. RF00 describes how to
+  record reproducible findings without retaining tenant data.
 
 ## MSP360 API notes
 
@@ -70,16 +64,14 @@ Decisions taken during scoping, at Ryan's direction:
 |---|---|---|
 | Origin | `https://api.rmm.mspbackups.com` | `https://api.mspbackups.com` |
 | Base path | `/api/v1` | `/api` |
-| Auth | `Authorization: Bearer <JWT>` (spec's only security scheme: `{"type":"http","scheme":"Bearer","bearerFormat":"JWT"}`, named "Access token") | `POST /api/Provider/Login` `{UserName, Password}` → `access_token` |
+| Auth | `Authorization: Bearer <JWT>` (spec's only security scheme: `{"type":"http","scheme":"Bearer","bearerFormat":"JWT"}`, named "Access token") | `POST /api/Provider/Login` `{UserName, Password}` → object; `access_token` is a fixture assumption |
 | Credential source | console → Settings → General → RMM API tokens, for a licensed administrator | console → Settings → General → API, an API username/password distinct from the portal login |
-| Writes | none | yes (companies, users, plans, licenses, billing filters) |
+| Writes | none | vendor supports writes; these plans only read (filtered Billing PUT returns a report) |
 | Availability | not on MSP360 RMM Community Edition | provider accounts |
 
-The live ITFlow script sends **both** `Authorization: Bearer <key>` and
-`X-API-KEY: <key>` to the RMM host and only `Authorization: Bearer <token>` to
-the Backup host, and it works. The Backup *spec* declares an apiKey definition
-named `Token` in the header. Both spellings must be tried in phase 0; the
-emulator can enforce either.
+Use the documented bearer scheme for RMM. For Backup, test the Swagger
+`Token` header and `Authorization: Bearer` independently. Record which
+scheme the vendor supports. Never send both or share credentials across hosts.
 
 ### RMM Agent API surface
 
@@ -88,7 +80,7 @@ Fleet-paged (query `pageNumber`, `pageSize`; response
 
 ```
 GET /api/v1/computers/stat/{host|summary|software|update|hdd|hddsmart|antivirus|
-                             eventtotal|hyperv|memory|printer|runtime|service}/latest
+                             eventtotal|hardware|hyperv|memory|printer|runtime|service}/latest
 ```
 
 Per-device (path `hid`, no paging):
@@ -117,20 +109,22 @@ temperature, alerts[], pendingReboot, computerState`.
 `SummaryAlertInfo`: `alertId, type, state, title, message, data, beginUtcTime,
 endUtcTime, isLiveAlert, isNewAlert, postAction`.
 
-`computerState` is `int32` enum `[0,1,2,3]` with **no description anywhere**.
-Treat unknown values as unknown.
+`HostInfo.computerState` references the `int32` enum `[0,1,2,3]`;
+`SummaryInfo.computerState` is a nullable string. Do not coerce one into the
+other. Record both alongside the console state. `smart` is `SummaryStateInfo`,
+not the separate array of SMART attributes from `hddsmart/latest`.
 
-### The fleet item shape the spec does not describe
+### Fleet identity: unverified fixture envelope
 
-`HostInfoStatResult.items` is `HostInfo[]`, and `HostInfo` has **no `hid`**. The
-live response is a different envelope:
+`HostInfoStatResult.items` is `HostInfo[]`, and `HostInfo` has **no `hid`**.
+Use this synthetic envelope for the positive fixture, not as API evidence:
 
 ```jsonc
 {
   "items": [
     {
       "id": 123,
-      "time": "2026-12-28T14:00:00Z",      // last stat collection = last-seen proxy
+      "time": "2026-12-01T00:00:00Z",
       "header": { "hid": "{GUID}", "ownerId": "{GUID}", "computerName": "WS-01" },
       "data":   [ { /* the HostInfo fields */ } ]
     }
@@ -139,14 +133,11 @@ live response is a different envelope:
 }
 ```
 
-The ITFlow script flattens `data[0]` then overlays `header`
-(`rmm-itflow.py:278` `flatten_host_item`), reads `hid` from
-`header` with a deep-search fallback (`rmm-itflow.py:629`), and uses the item's
-`time` as the last-seen proxy. `ownerId` is the **provider account**, identical
-for every host — it is not a company.
-
-The emulator serves the live shape by default and has a `hid-shape-mismatch`
-fault to exercise the strict-schema future.
+Check identity paths for host, disk, summary and software separately. Confirm
+what `time` measures before using it for freshness. Never infer company from
+`ownerId` or search arbitrary nested objects for an id. In the emulator,
+`hid-shape-mismatch` returns the documented flat item without identity;
+assert a diagnostic and no writes.
 
 ### Company resolution (the join)
 
@@ -154,20 +145,37 @@ fault to exercise the strict-schema future.
   `{ Id: uuid, Name, StorageLimit: int64, LicenseSettings: 0|1|2,
   DefaultLicense: int32(-1..33), AllowedLicenses: int32[] }`.
   Unpaged, full list, no pagination parameters at all.
-- `GET /api/Computers/{offset}/{count}` → paged computers; each record carries
-  `ComputerHID` and `CompanyName` (the ITFlow script reads exactly those two,
-  `rmm-itflow.py:517`). Offset paging is in the **path**, not the query.
-- Join: `normalize_hid(rmm.hid) === normalize_hid(backup.ComputerHID)` where
-  `normalize_hid` strips braces and lowercases (`rmm-itflow.py:238`). The
-  reference script also falls back to company-name matching when a host has no
-  backup record; Alga does **not** — it reports Unmapped instead.
+- `GET /api/Computers/{offset}/{count}` specifies **path** paging but only
+  an object response. Verify the row container, identifiers, total and end
+  condition directly. Use `ComputerHID` and `CompanyName` in RF04.
+- Compare the RMM HID and Backup `ComputerHID` after removing surrounding
+  braces and lowercasing GUIDs. Report unmatched devices as Unmapped.
 - `CompanyName` is a name, not an id, so mapping rows key on `Company.Id` from
-  `/api/Companies` and the computer listing is used only to attribute hosts.
+  `/api/Companies` and the computer listing is used to attribute hosts.
   If phase 0 finds a `CompanyId` on the computer record, prefer it.
 - Vendor method docs state the computers listing is **Windows only**
   (help.mspbackups.com → mbs-api-specification → managed-backup-api → methods →
   `GET /api/Computers`). Mac/Linux attribution is therefore at risk; measure in
   phase 0.
+
+### Read-only MCP cross-check (2026-12-28)
+
+Small samples, `limit: 1` per query. Only the field shapes below are retained.
+The tools return a projection of Managed Backup, not the REST v2 wire contract.
+
+| Query | Observed shape | Consequence |
+|---|---|---|
+| `get_companies`, `get_users` | `total` plus `companies[]` or `users[]`; `id`, user `company.id` | Test immutable attribution independently of the v2 name-only variant. Do not paginate the v2 list as if it were MCP |
+| `get_computers` with `appIds: ["rmm"]` | `total`, `computers[]`, `id`, braced upper-case `hid`, `company.id`, `userAccount.id`, `apps[]` with RMM only | Distinct computer id vs HID. Company resolution can succeed without a Backup installation |
+| Same with `appIds: ["backup"]` | Lower-case unbraced HID, `rmm` and `backup` app entries, optional `backupLicense` | An app is not a paid seat; license facts belong to marketplace. Verify a REST signal before enabling the Backup link |
+| Same with Apple/Linux filter | Apple row; host and RMM online, Backup app offline | Test per-app status, not just device state. This is not proof of v2 non-Windows coverage or Linux support |
+
+Add an RF09 projection-only input (`apps[].applicationId`, `apps[].online`)
+alongside the documented wire cases. Use H01 RMM-only, H02 dual-app and H17
+dual-app with Backup offline. Missing installation evidence, empty apps and a
+failed fetch are separate inputs. Confirm presence separately from reachability;
+the local link is to a console, not an attempted session. Never infer a live
+RMM Agent API envelope, auth scheme or alert vocabulary from these results.
 
 ### Backup API surface we deliberately do not use (phase 1)
 
@@ -175,8 +183,8 @@ fault to exercise the strict-schema future.
 `GET /api/Billing` + `PUT /api/Billing[/Details]`, `GET /api/Monitoring[/{userId}]`,
 `/api/Computers/{hid}/Plans*`, `/api/Packages`, `/api/Users`, `/api/Administrators`,
 `/api/Destinations`, `/api/Accounts`, `/api/Builds`.
-These are the plan-2 surface; see
-[`../2026-12-28-msp360-marketplace-licensing/SCRATCHPAD.md`](../2026-12-28-msp360-marketplace-licensing/SCRATCHPAD.md).
+The Marketplace plan evaluates license, package, user and billing reads.
+License mutations and backup operations are outside both plans.
 
 ### Rate limits and cadence
 
@@ -188,9 +196,8 @@ the same account budget.
 ### Webhooks
 
 None for RMM. "Push notifications" in the product docs means the MSP360 mobile
-app, not an external URL. The vendor's own PSA ticketing scenario is
-poll-and-dedupe on `alertId`, which is what the reconciliation pipeline already
-does for derived conditions.
+app, not an external URL. Group polled alerts by company, device and
+condition. Individual `alertId` values are evidence, not ticket identities.
 
 ### Console URLs (assumed)
 
@@ -207,18 +214,14 @@ self-service escape hatch.
 
 ### Licensing (context for plan 2)
 
-- RMM and Connect are licensed **per endpoint**; administrator-assigned licenses
-  remain valid. RMM CE is free up to 50 endpoints with no API.
-- Postpayment bills by days assigned, excluding trial days; documented minimum
-  $25/month or $250/year.
 - `GET /api/Licenses` returns per-license rows (`ID`, `LicenseType`, `IsTaken`,
   `IsTrial`, `ComputerName`, `UserID`, expiration, transaction) — a *list*, not
   a balance. Aggregating it gives counts but not a period consumption curve.
 - `GET /api/Billing` gives `CurrentSpaceUsed` (updated daily), `AverageSpaceUsed`
   for the month, `TotalRestore`, and per-user `StatisticBilling` rows with
   `CompanyName`, `AverageSpace`, plan/storage/restore/total cost.
-- Third-party pricing reviews (secondary, not quotes): RMM from ~$1.75/endpoint/mo,
-  backup from ~$2.50/workload/mo, storage separate.
+- Confirm entitlement type, currency, period and cost authority separately.
+  No minimum or price follows from these API fields.
 
 ### Existing integrations (market expectation)
 
@@ -315,7 +318,7 @@ ported here.
 
 ### Edition boundary reality check
 
-Verified while scoping (do not re-litigate):
+Existing edition and authorization boundaries:
 
 - Edition is decided at build time: root `package.json` scripts set
   `EDITION` / `NEXT_PUBLIC_EDITION`; `tsconfig.base.json` maps `@enterprise/*`.
@@ -329,8 +332,7 @@ Verified while scoping (do not re-litigate):
   Action1, Level.io, Xcitium, UniFi, Huntress are EE.
 - Tier gating is a separate axis: `assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS)`
   in provider settings actions (`server/src/lib/tier-gating/assertTierAccess.ts`).
-  "EE" ≠ "licensed to this tenant". Per Ryan: do not invent a new entitlement
-  mechanism; keep tier exactly as the neighbours do.
+  An EE build does not establish tenant entitlement.
 - Marketplace is EE twice over: inert stubs at
   `packages/ee/src/lib/integrations/marketplace/` (registration throws
   `edition_unavailable`) plus the `marketplace-core` /
@@ -368,11 +370,9 @@ Verified while scoping (do not re-litigate):
 - Env override naming precedent: `ACTION1_API_BASE_URL`,
   `LEVELIO_API_BASE_URL`, `HUNTRESS_API_BASE_URL`.
 
-## Upstream state check (2026-12-28, rebased onto `origin/main` `fc4bfb24c5`)
+## Upstream state check
 
-The plan was first scoped against `dc7b7dbb2d`; 33 commits landed since then.
-Nothing invalidates the approach, but three upstream efforts change details, and
-this plan now targets them:
+Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 
 - **Settings layout (already on main).** `0cedeb07d9`/`ff5097a010` moved
   integration screens onto the shared layout, `c9f06913e6` restored provider
@@ -381,7 +381,7 @@ this plan now targets them:
   `ProviderState`/`SettingsSection` based. Consequences: the MSP360 settings
   component renders inside a provider row (no bare `h4`–`h6` headings — the
   `ui-settings-group` lint rule in `eslint-plugin-custom-rules/` fails them,
-  and open PR #5166 widens the rule), and auth rejections must flow through the
+  and PR #5166 has since merged), and auth rejections must flow through the
   standard integration-status signal so the row's "Reconnect required" state
   lights up.
 - **Open PR #5142 — RMM/docs authz hardening.** Makes `rmm:execute_command`
@@ -393,31 +393,28 @@ this plan now targets them:
   `levelIoActions.ts`, `dattoRmmActions.ts`, `taniumActions.ts`,
   `ninjaoneActions.ts`) — MSP360's `msp360Actions.ts` copies it from day one,
   so the plan does not depend on the PR merging. Denials present as not-found.
-- **Open PR #5164 — AMP 2.13 tenant export.** Adds marketplace tables to
-  tenant export/import; `packages/jobs/src/lib/migrations/uncarriedRecords.ts`
-  lists `marketplace_pricing` as an uncarried record type. `rmm_integrations`
-  and `rmm_organization_mappings` are not on the uncarried list, i.e. AMP
-  transfer carries them — no plan change, but worth knowing for migration
-  testing.
+- **Recheck at `47d9d106b8`:** #5164 merged. Marketplace transfer is selective
+  (`packages/jobs/src/lib/migrations/marketplaceRecords.ts`). Absence from an
+  exclusions list does not establish portability. Verify integration and
+  company references separately after transfer; never assume the destination
+  has credentials, enabled schedules or alert rules.
 - **Capability keys** (`packages/core/src/lib/capability.ts`,
   `capabilityKeys.ts`) are a durable-entitlement concept distinct from release
-  flags; marketplace is not (yet) one. Plan 2's gating discussion references
-  it; plan 1 stays with tier + edition as before.
-- Rebase onto `fc4bfb24c5` was clean (docs-only diff).
+  flags. Neither integration introduces a new entitlement key.
 
 ## Decisions
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | Companies come from the Managed Backup API; hosts join companies by normalized `hid` | The RMM Agent API has no company concept; `ownerId` is the provider account. The Backup API is the only source with a stable `Company.Id`, and the join is proven by a live reference implementation. Costs: the RMM integration always needs Backup credentials |
+| D1 | Resolve companies through Managed Backup; verify the normalized HID join before enabling inventory | The Agent API has no company directory. Backup credentials are required to resolve `CompanyModel.Id` |
 | D2 | Sync every host of every mapped company (no device browser) | Company boundary ≙ MSP customer; matches Datto/Level/Action1; keeps core untouched |
 | D3 | One emulator package, two wire shells, one port (4160) | The host assigns one port per emulator id and the e2e workflow pins the suite catalog; two packages would double CI plumbing for no test gain, and the app keeps two env overrides either way |
 | D4 | Remote Access = provider deep links, not sessions | No launch API exists. Links reuse `remoteControlTypes`/`remoteControlUrl` and the operator template-link mechanism, so no core UI change |
 | D5 | Alerts come from polled `summary/latest` through `reconcileConditionObservations` | No webhooks. Same shape as UniFi/Action1; no provider-emitted alert seam |
-| D6 | Unmapped hosts are reported, never guessed | Fail fast over silent fallback; a name heuristic can come later behind a setting |
+| D6 | Unmapped hosts are reported, never guessed | Ambiguous attribution risks writing an asset to the wrong client |
 | D7 | Store the **normalized** `hid` as `externalDeviceId` | The join needs normalization anyway; normalizing once in the mapper keeps core's template renderer honest. Revisit if the console requires raw braces |
-| D8 | No new gating mechanism; `ee/` placement + `requiresEnterprise` + `ADVANCED_ASSETS` | Per Ryan; matches every neighbour provider and avoids touching the tier roadmap |
-| D9 | Backup visibility out of scope; Backup API used only for company attribution and `isBackupAgent` | Per Ryan; upstream backup-handling fixtures are not ready |
+| D8 | Reuse `ee/` placement, `requiresEnterprise` and `ADVANCED_ASSETS` | Match existing RMM providers and enforce permissions separately |
+| D9 | Limit Backup reads to company attribution and installation evidence | Backup monitoring and ticketing require separate fixtures and lifecycle rules |
 | D10 | Plan 2 builds on the Marketplace provider contract (`'1.0'`), not on a bespoke MSP360 billing model | The core already owns checkpoints, evidence, pools, pricing policies, bindings and workflow triggers; an adapter is the only new code |
 
 ## Phase 0 checklist (needs a demo or live MSP360 tenant)
@@ -425,9 +422,9 @@ this plan now targets them:
 - [ ] Get a demo tenant with both RMM and Managed Backup enabled, plus an RMM
       API token and Backup API credentials.
 - [ ] Capture real responses for `stat/host/latest`, `stat/summary/latest`,
-      `stat/hdd/latest`, `stat/update/latest`, one per-device stat,
-      `GET /api/Companies`, and `GET /api/Computers/{offset}/{count}` into this
-      folder as `evidence/live-*.json` (scrub customer names first).
+      `stat/hdd/latest`, `stat/update/latest`, per-device host and software,
+      `GET /api/Companies`, and `GET /api/Computers/{offset}/{count}`. Follow
+      RF00 below; do not commit tenant responses.
 - [ ] Confirm the fleet item envelope: is `hid` in `header`? Is `ownerId`
       constant? Is item `time` UTC?
 - [ ] Confirm which auth header each host accepts (`Token` vs `Bearer`).
@@ -437,7 +434,7 @@ this plan now targets them:
 - [ ] Confirm whether the Backup computers listing is Windows-only; count the
       Mac/Linux hosts that would go Unmapped.
 - [ ] Confirm whether the Backup computer record carries a company **id**.
-- [ ] Find the max `pageSize` and where 429 starts, per host.
+- [ ] Check documented page limits and available rate-limit headers per host.
 - [ ] Get the real console URL formats and test them logged-out in a fresh
       browser profile.
 - [ ] Check whether a braces-stripped `hid` still works in a console URL
@@ -445,11 +442,89 @@ this plan now targets them:
 - [ ] Ask the vendor: is RMM API v1 versioned/supported long-term, and is v3 of
       the Backup API GA yet?
 
+## Fixture ledger
+
+These are inputs to build, not existing files. RF00 is a manual review.
+RF01–RF12 are synthetic. Use `packages/emulators/msp360/tests/` for wire
+assertions and `ee/server/src/__tests__/integration/msp360Emulator*.integration.test.ts`
+for client and migrated-DB tests. Keep provider mapping unit tests alongside
+the mapper; use the existing settings/asset component suites for UI variants.
+
+### RF00 — evidence intake (T019)
+
+For each phase-0 question record source (spec path, direct API or MCP tool),
+version/date, request shape, field path, type/nullability, units, observed
+result, reviewer and remaining unknown. A transformed MCP result can establish
+an example but not raw HTTP headers, pagination or scale. If no read access,
+mark blocked rather than guessed. Never request production mutations or force
+rate limits. Reproduce limits and failures with the emulator.
+
+Replace identifiers consistently across files. Generate synthetic names,
+addresses, IP/MAC, serials, software, timestamps, alert text and paths. Drop
+credentials, URLs, headers, user data and opaque blobs. Review a schema-only
+diff before promoting synthetic examples; retain no raw response in git, CI
+artifacts, logs or the scratchpad. Mark each assumption in protocol parity.
+
+### RF01 — shared factory and reset (T001, T004, T016, T020)
+
+Fix `now=2026-12-01T00:00:00Z` and a deterministic id generator. A/B/C/D
+denote company UUIDs `00000000-0000-4000-8000-00000000000{1,2,3,4}` respectively
+(substitute one final digit), with unique names `Fixture A` through `Fixture D`.
+Use distinct UUID series for users, clients, devices, connections and tenants.
+The emulator seeds vendor rows only; the DB harness creates the mappings.
+
+| Cohort | Backup join | Alga seed | Expected initial writes |
+|---|---|---|---|
+| H01–H10 (8 Windows desktops, 2 servers) | A | mapped, enabled | 10 assets |
+| H11–H18 (6 Windows, 2 Mac) | B | mapped, enabled | 8 assets |
+| H19–H21 (Windows) | C | discovered, not mapped | 0, report 3 |
+| H22–H23 (Windows) | D | mapped, sync disabled | 0, skip 2 |
+| H24–H25 (Mac, Linux) | no Backup row | none | 0, report 2 |
+
+Oracle: 25 unique hosts, 23 joined, 18 ingested, 7 excluded. A second
+tenant reuses the external ids with different internal clients. Reset clears
+control overrides, call journal, clock, throttle, sessions and faults, not
+another test's tenant. Respawning the host regenerates identical external ids.
+Marketplace imports this factory without changing the default RMM seed.
+
+### Required variants and oracles
+
+| ID / tests | Setup and operation | Expected observation |
+|---|---|---|
+| RF02 / T001, T002, T014, T021 | Valid and invalid RMM bearer; Backup login success, malformed token, rejected password, Token and Bearer modes separately. Revoke on computer page two; then reject the replay. Rotate credentials while an older successful test is pending. | No login on save. Only both current probes activate. One re-login, same offset, then stop. No stale activation, fallback to a different tenant, secret or raw response in diagnostics. |
+| RF03 / T001, T005, T020 | Five-host fleet pages, Backup pages of five (last three); exact multiple without total needs an empty terminal page. Also empty first page, repeated page, changed total, malformed final row, timeout, oversize body, redirect and duplicate normalized host across pages. | Check actual query vs path offsets. Complete empty inventory does not delete. Other invalid walks terminate boundedly before asset writes, including failure of the final required walk. |
+| RF04 / T003–T005, T020 | H01 `header.hid` upper-case/braced, Backup lower-case; separate `data[0]` and flat variants. Missing or conflicting ids, two companies sharing a name, same host in two companies, vendor rename then removal, Windows-only mode. | Join once or refuse ambiguity. Preserve mapping on rename. Windows-only on fresh seed removes H17–18 from attribution: 16 writes. Lock-time remap of A skips A only; B still commits 8. |
+| RF05 / T004, T005, T022 | H01 synthetic serial, model, LAN, user, two drives, known 16 GiB RAM and 3 patches. H02 missing serial over existing manual value; invalid units/dates, unknown OS/state, empty disk detail. Keep host time fixed but alter one disk. | Assert typed snapshot and persisted fields, no raw payload, missing values do not erase manual data. Disk-only change invalidates hash. Auto-contact enabled with unique match vs disabled or ambiguous match. |
+| RF06 / T007, T022 | New H01/H02, tied older H03/H04, budget 2, inline cap 1. Installed package, duplicate, upgraded version, deleted marker, valid empty list vs failed/partial fetch. Refresh H03 explicitly. | Null timestamps first, stable id tie-break. Advance only successful sync timestamps. Failure preserves known list and is retried; never treat transport failure as uninstall. Verify catalog/link counts and no duplicate software on replay. |
+| RF07 / T006, T023 | Generate 1,000 mapped hosts, one disk each, pages of 100. Prime auth, disable optional enrichment; record calls by route. Test 429 with seconds, missing header, persistent 5xx, timeout; overlap refresh, sync and alerts on fake time. | 10 host + 10 disk + 10 computer pages (+1 terminal when needed) + 1 company list = 31–32 calls, no per-device enrichment. Verify clamps 5/120, bounded retries, shared budget per process and independent tenant counters. |
+| RF08 / T008, T013–T015, T018, T021 | CE, unentitled EE, settings viewer/editor, asset-scoped technician, unrelated client, no execute permission, entitlement lost after enqueue. Render setup, denied actions and reconnect state; enable, repeat and disable schedule. | One schedule then none, no vendor calls for denied work. Deny cross-client refresh/launch. Localized presence-only fields, no token echo. Explicit Add new client uses existing create permission and cancel leaves mapping unchanged. |
+| RF09 / T009, T010, T024 | Mapped asset with both verified templates, same asset without Backup installed, unknown template, missing device id, inactive integration, template-only link, encoded braces, unauthorized launch after menu opens. | Assert ordered types, labels, destination origin and encoded id; invalid entries omitted, zero API calls, no URL in logs; template-only and no-links states still work. |
+| RF10 / T011, T012, T025 | See outage timeline below. Also unmap company mid-outage, disable last signal, manual ticket close during continuing failure, rule absent then enabled. | Assert transitions and held outage ids as well as ticket counts; nothing posts to MSP360. |
+| RF11 / T016, T017, T026 | Register package, run `msp360-host-lifecycle.yaml` on isolated host, repeat after reset; run with the suite. Compare documented routes, pinned catalog, CI workspace and parity entry. | Same deterministic final state; no port collision, required controls discoverable, no dependency on marketplace fixtures. |
+| RF12 / T021, T026 | Disconnect while a sync is queued, re-enable with a different provider account, rerun discovery. Repeat from a transferred tenant without local credentials. | Retained assets are not reassigned by name; stale jobs and old credentials are inert. Require explicit re-test and mapping review. |
+
+### RF10 — outage timeline
+
+Use one mapped host, a matching rule with auto-resolution enabled and
+10-minute ticks within `maxEvidenceGapMs`. At t0 submit offline and pending
+reboot together. Assert pending at 23:50, one offline trigger at 24:00, still
+one at 24:10, reboot pending at 71:50 and its own trigger at 72:00. Interleave
+two live alerts then one then none; assert one active-alert outage, not two.
+Test critical, unknown and healthy SMART summaries separately. Resolve only on
+fresh confirmed recovery; a new failure after recovery has a new outage id.
+
+Repeat with a gap beyond the evidence limit, stale timestamp, equal-time
+conflict, omitted host, nullable summary fields and failed final page. Check
+`rmm_condition_states`, transition events, held ids and actual tickets. A gap
+resets pending time; missing/failed scope must not close an open ticket.
+Repeat with auto-resolution off to distinguish condition recovery from
+ticket policy. Keep the mock and expected outcome independent of the mapper.
+
 ## Gotchas
 
 - The Backup API's `GET /api/Companies` returns the **whole list** with no
   paging; a 5,000-company provider account returns a fat payload. Read it once
-  per discovery run, not per sync.
+  per discovery or sync run, not per host.
 - Offset paging on the Backup computers route is in the **path**
   (`/api/Computers/0/500`), so a naive query-string paginator silently fetches
   page 1 forever. Stop when a page returns fewer than `count` records **or**
@@ -457,14 +532,13 @@ this plan now targets them:
 - `stat/software/latest` and `stat/update/latest` are documented as slow;
   a fleet-wide call can time out on a large tenant. Prefer per-device in the
   rotation, and keep the fleet-wide call behind a setting.
-- `totalPhysicalMemory` is a human-size string in some responses and a number
-  in others (the ITFlow script has a dedicated `format_ram_gb`). Parse
-  defensively; leave the field unset rather than guessing.
+- `HostInfo.totalPhysicalMemory` is a nullable string in the Agent schema.
+  Confirm its units. Test missing, ambiguous and numeric variants without
+  guessing a scale.
 - `computerState` enum values are undocumented. Never map an unknown value to
   "online".
-- The Backup API `access_token` is a JWT that the vendor rotates on re-login;
-  a 401 mid-walk means re-login once and resume from the last good offset, not
-  restart from zero.
+- Treat the Backup token as opaque. On a 401 mid-walk, re-login once and
+  retry the failed offset, not the whole walk.
 - Do not log the Backup password or the RMM bearer; both are single-factor
   credentials that grant whole-account read.
 - The Remote Access button reserves a popup tab inside the click gesture, so

@@ -1,7 +1,7 @@
 [
   {
     "id": "T001",
-    "description": "Emulator wire contract over HTTP: token grant on both hosts, Bearer and Token header modes, pageNumber/pageSize paging with stable total, the item header/data envelope with hid, per-device stat routes, software and update stats, and every registered fault (429 with Retry-After, total drift, duplicate ids, malformed page, slow stat, Windows-only backup listing, hid-shape mismatch)",
+    "description": "RF01-RF03 wire contract: static RMM bearer (no grant), Backup login and separate header modes, fleet query vs Backup path paging, stat envelopes, per-device routes and each documented fault including drift, timeout and malformed identities.",
     "implemented": false,
     "slice": "S1",
     "featureIds": [
@@ -11,7 +11,7 @@
   },
   {
     "id": "T002",
-    "description": "Connection lifecycle against the emulator: saving credentials issues no request, settings never return a secret, activation requires both hosts to pass, a Backup-only failure leaves the RMM half usable but blocks attribution and says so, and a persistent 401 surfaces as regenerate-the-credential rather than a stack trace",
+    "description": "RF02 connection lifecycle: save makes no request, settings return presence only, Backup failure reports the successful RMM probe but blocks activation and inventory writes. Persistent 401 shows reconnect guidance; both current probes must pass.",
     "implemented": false,
     "slice": "S1",
     "featureIds": [
@@ -82,7 +82,7 @@
   },
   {
     "id": "T009",
-    "description": "Remote Access links: an MSP360 asset offers the RMM console entry, and additionally the Backup console entry only when the host is present in the Backup listing; both URLs are https on an allow-listed origin; a non-allow-listed origin is refused rather than opened; remoteControlTypes resolves from local state with zero network calls",
+    "description": "RF09: directory-listed RMM-only, confirmed dual-app, Backup offline and unknown installation evidence. Require positive installation, not directory presence, for Backup links. Verify HTTPS origins and zero network calls from remoteControlTypes.",
     "implemented": false,
     "slice": "S2",
     "featureIds": [
@@ -141,7 +141,7 @@
   },
   {
     "id": "T015",
-    "description": "Translation and label coverage: every new string resolves in the en namespace, the pseudo-locale renders 11111 for all of them, and the translation validator reports no missing keys across the translated locales",
+    "description": "RF08: every new label resolves in its English namespace and translated locales. Check generated xx and yy markers and preserved interpolation placeholders in both pseudo-locales.",
     "implemented": false,
     "slice": "S1",
     "featureIds": [
@@ -179,5 +179,61 @@
       "F012",
       "F015"
     ]
+  },
+  {
+    "id": "T019",
+    "slice": "S0",
+    "description": "RF00 manual gate: compare direct and projected schemas, auth mode, state vocabulary, timestamps, units, paging, platform membership and URL templates with reviewed field evidence. Record confirmed versus blocked per behavior; no tenant captures in git.",
+    "implemented": false,
+    "featureIds": ["F001", "F002", "F003", "F022"]
+  },
+  {
+    "id": "T020",
+    "slice": "S1",
+    "description": "RF01/RF03/RF04: assert 25 hosts, 23 joined and 18 writes (16 in Windows-only mode), two isolated tenants, zero guessed clients on ambiguous joins, no writes on invalid walks and no duplicates after restart.",
+    "implemented": false,
+    "featureIds": ["F007", "F008", "F009", "F020", "F024"]
+  },
+  {
+    "id": "T021",
+    "slice": "S1",
+    "description": "RF02/RF08/RF12: rotate during test, revoke entitlement after enqueue, disconnect mid-run and restore without secrets. Verify stale success cannot reactivate, canceled work cannot write, credentials never cross tenants and explicit reconnection is required.",
+    "implemented": false,
+    "featureIds": ["F005", "F006", "F012", "F025"]
+  },
+  {
+    "id": "T022",
+    "slice": "S1",
+    "description": "RF05/RF06: refresh a scoped host, compare snapshot and persisted fields, disk-only change, manual serial preservation, contact assignment, software update and failure. Wrong client or mismatched response id produces no writes.",
+    "implemented": false,
+    "featureIds": ["F010", "F011", "F013", "F026"]
+  },
+  {
+    "id": "T023",
+    "slice": "S1",
+    "description": "RF07: count all 31-32 required calls for 1,000 hosts with 100-row pages, compare 1,000 ingested ids, measure optional enrichment separately and exercise bounded retries and concurrent tenant budgets with a virtual clock.",
+    "implemented": false,
+    "featureIds": ["F006", "F009", "F014", "F024"]
+  },
+  {
+    "id": "T024",
+    "slice": "S2",
+    "description": "RF09: hide unverified templates, reject stale permission or membership at launch, verify encoded id and exact HTTPS origin independently of deployment overrides. Keep operator links and empty state functional.",
+    "implemented": false,
+    "featureIds": ["F015", "F016", "F017"]
+  },
+  {
+    "id": "T025",
+    "slice": "S3",
+    "description": "RF10: run 24h and 72h thresholds together with immediate alerts, multiple live ids, conflicting times, evidence gaps, missing and failed scopes. Assert condition state, held ids, outbox transitions and ticket counts with auto-resolution on/off. Regression-check existing grace behavior.",
+    "implemented": false,
+    "featureIds": ["F018", "F019", "F027"]
+  },
+  {
+    "id": "T026",
+    "slice": "S1",
+    "description": "RF11/RF12: rerun the lifecycle from reset and compare stable ids, counts and call journal. Verify transferred tenant is inert until credentials and mappings are reviewed; cross-check parity and operator docs against the evidence ledger.",
+    "implemented": false,
+    "featureIds": ["F021", "F022", "F024", "F025"]
   }
 ]
