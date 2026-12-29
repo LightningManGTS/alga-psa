@@ -169,3 +169,11 @@ State views:
 - Full lifecycle scenario:
   [`../suite/scenarios/msp360-host-lifecycle.yaml`](../suite/scenarios/msp360-host-lifecycle.yaml).
 - Run emulator tests with `npm test --workspace=@alga-psa/emulator-msp360`.
+- Alga's MSP360 API-client test:
+  [`msp360EmulatorApiClient.integration.test.ts`](../../../ee/server/src/__tests__/integration/msp360EmulatorApiClient.integration.test.ts).
+  Run it with
+  `npm test --workspace=sebastian-ee -- --run src/__tests__/integration/msp360EmulatorApiClient.integration.test.ts`.
+- Alga's focused unit tests:
+  [`ee/server/src/__tests__/unit/integrations/msp360/`](../../../ee/server/src/__tests__/unit/integrations/msp360/).
+  Run them with
+  `npm test --workspace=sebastian-ee -- --run src/__tests__/unit/integrations/msp360`.
