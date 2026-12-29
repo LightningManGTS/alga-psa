@@ -118,6 +118,9 @@ the id; changing quota must change the terms evidence. Neither is usage.
 
 Baseline mock: omitted and false both return 45 ids, true returns L37–L40.
 This tests the proposed interpretation, not a guarantee about live coverage.
+The [initial wire tests](../../../../packages/emulators/msp360/tests/rest.test.ts)
+exercise this baseline through the shared Backup login. Report and package
+fixtures, negative feed variants, normalization and billing proof remain open.
 Run independently: available-only result, overlapping filtered lists,
 duplicate/conflicting ID, unknown string, missing flag, trial conversion,
 expired or free non-trial, recycled license number, workload license and

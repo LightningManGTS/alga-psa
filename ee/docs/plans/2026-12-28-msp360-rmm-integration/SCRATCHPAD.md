@@ -15,6 +15,13 @@ The integration has two delivery milestones:
 Both plans must include an API emulator for CI, following main's emulator
 conventions rather than inventing a new one.
 
+The [starter MSP360 emulator](../../../../packages/emulators/msp360/src/index.ts)
+implements the initial RF01 fleet/company seed and wire probes for part of
+RF02–RF04. Run from the repo root:
+`npm run build -w @alga-psa/emulator-host`, then
+`npm test -w @alga-psa/emulator-msp360`. This does not complete the RF
+fixtures, suite registration, or any of the phase 0 live checks.
+
 Vendor documentation:
 `https://mspbackups.com/AP/Help/ai-integration-mcp`,
 `https://mspbackups.com/AP/Help/integrations` and

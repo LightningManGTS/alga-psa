@@ -418,6 +418,29 @@ Unverified / open:
   `missing_other_updates`) and the spec (`missing_updates.{critical,other}`).
   The emulator follows the spec, which is what Alga parses.
 
+## MSP360
+
+The [starter wire tests](msp360/tests/rest.test.ts) use one local origin for
+the Agent API (`/api/v1`) and Managed Backup API (`/api`). No live account is
+used. The published specs are stored with the
+[RMM plan](../../ee/docs/plans/2026-12-28-msp360-rmm-integration/PRD.md).
+
+- Documented: the Agent bearer scheme and host fleet pagination; the Backup
+  login route and request keys, unpaged company directory, computer path
+  paging and license listing. The Windows-only computer list follows vendor
+  Help. The Backup login reads `access_token` as in the vendor example.
+- Fixture choices: Backup accepts one of `Token` or `Authorization: Bearer`
+  per run. Its token lifetime, computer response envelope and default fleet
+  page sizes are synthetic. `header.hid` and `data[0]` are fixture-only;
+  arm `hid-shape-mismatch` for the published flat host shape without HID.
+- The [licensing plan's](../../ee/docs/plans/2026-12-28-msp360-marketplace-licensing/PRD.md)
+  baseline includes 45 synthetic licenses, of which 4 are returned by
+  `isAvailable=true`. That filter behavior does not prove that the live
+  feed can be used as evidence of complete paid capacity.
+- Not yet covered: the rest of the adapter-facing routes, lifecycle scenarios,
+  default suite and CI catalog registration, live identity and cross-platform
+  attribution, supplier usage/cost and billing acceptance.
+
 ## Salesbuildr
 
 Modeled 2026-12-17 and 2026-12-24 from the OpenAPI 3 document embedded in
