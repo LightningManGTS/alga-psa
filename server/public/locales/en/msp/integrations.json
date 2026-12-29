@@ -4527,6 +4527,82 @@
         "alertsHelp": "Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.",
         "capabilitiesHelp": "Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.",
         "selectedClient": "the selected client"
+      },
+      "msp360": {
+        "loadError": "Unable to load MSP360 settings.",
+        "operationError": "The operation failed. Please try again.",
+        "mappingSaved": "Company mapping saved.",
+        "companyColumn": "MSP360 company",
+        "companyId": "Company ID: {{id}}",
+        "clientColumn": "Alga client",
+        "selectClient": "Select client",
+        "autoSyncColumn": "Sync assets",
+        "syncCompanyAssets": "Sync assets for {{company}}",
+        "userColumn": "Match user to contact",
+        "userForCompany": "Match logged-on users to contacts for {{company}}",
+        "lastSync": "Last sync",
+        "never": "Never",
+        "description": "Connect the MSP360 RMM and backup APIs, then map companies to Alga clients.",
+        "credentialsChanged": "The MSP360 credentials changed since RMM was last tested. Test the connection to resume RMM sync and alerts.",
+        "softwarePerRun": "Software inventories per scheduled run",
+        "includePatchCounts": "Include available update counts",
+        "patchCountHelp": "Collects the available-update count from host statistics.",
+        "saved": "Configuration saved. Test the connection to activate MSP360.",
+        "settingsSaved": "Settings saved.",
+        "save": "Save configuration",
+        "tested": "Both APIs are reachable. {{count}} companies found; the integration is active.",
+        "tested_one": "Both APIs are reachable. {{count}} company found; the integration is active.",
+        "tested_other": "Both APIs are reachable. {{count}} companies found; the integration is active.",
+        "test": "Test connection",
+        "disconnected": "RMM turned off and the saved MSP360 credentials removed. Existing assets and company mappings are retained.",
+        "disconnectedShared": "RMM turned off. The MSP360 credentials were kept because another MSP360 integration still uses them.",
+        "disconnect": "Disconnect",
+        "organizations": "Company mapping",
+        "mappingDescription": "Discover MSP360 companies and map each one to an Alga client. Asset sync is off until enabled for a mapped company.",
+        "discovered": "{{count}} companies discovered.",
+        "discovered_one": "{{count}} company discovered.",
+        "discovered_other": "{{count}} companies discovered.",
+        "discover": "Discover companies",
+        "synced": "{{created}} created, {{updated}} updated, {{failed}} failed; {{unmapped}} hosts left unmapped.",
+        "syncDevices": "Sync devices now",
+        "searchCompanies": "Search companies",
+        "mappingStatus": "Mapping status",
+        "allCompanies": "All companies",
+        "mapped": "Mapped",
+        "unmapped": "Unmapped",
+        "mappingCount": "{{mapped}} of {{total}} companies mapped",
+        "loading": "Loading companies…",
+        "emptyCompanies": "No companies found. Test the connection, then discover companies.",
+        "noMatches": "No companies match your search or filter.",
+        "conditions": "Condition alerts",
+        "conditionsDescription": "Conditions are derived from the MSP360 summary feed. Unknown or stale provider states are treated as uncertain, not healthy.",
+        "graceMinutes": "Grace (minutes)",
+        "alertsSaved": "Condition settings saved.",
+        "saveAlerts": "Save condition settings",
+        "alertsChecked": "Condition check complete: {{opened}} ticket(s) opened, {{resolved}} resolved.",
+        "alertsCheckedRecorded": "{{count}} condition(s) were recorded without a ticket because no alert rule matched them.",
+        "alertsCheckedRecorded_one": "{{count}} condition was recorded without a ticket because no alert rule matched it.",
+        "alertsCheckedRecorded_other": "{{count}} conditions were recorded without a ticket because no alert rule matched them.",
+        "checkAlerts": "Check conditions now",
+        "selectedClient": "the selected client",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Host offline",
+            "help": "A verified offline state persists beyond its grace period."
+          },
+          "PENDING_REBOOT": {
+            "label": "Pending reboot",
+            "help": "MSP360 reports that the computer is waiting for a reboot."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Active MSP360 alert",
+            "help": "One or more live alerts are present in the summary feed."
+          },
+          "CRITICAL_SMART": {
+            "label": "Critical SMART state",
+            "help": "A verified critical SMART state persists beyond its grace period."
+          }
+        }
       }
     },
     "sso": {

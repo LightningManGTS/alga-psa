@@ -4504,6 +4504,82 @@
         "alertsHelp": "Les signaux de mises à jour et de vulnérabilités nécessitent les décomptes communiqués par Action1, que la liste des endpoints ne collecte que si les décomptes de correctifs sont activés.",
         "capabilitiesHelp": "Les endpoints des organisations associées sont synchronisés avec leurs logiciels installés, par lots d’endpoints à chaque exécution. Bureau à distance ouvre une session Action1 dans le navigateur pour les endpoints Windows.",
         "selectedClient": "le client sélectionné"
+      },
+      "msp360": {
+        "loadError": "Impossible de charger les paramètres MSP360.",
+        "operationError": "L’opération a échoué. Veuillez réessayer.",
+        "mappingSaved": "Association de l’entreprise enregistrée.",
+        "companyColumn": "Entreprise MSP360",
+        "companyId": "ID de l’entreprise : {{id}}",
+        "clientColumn": "Client Alga",
+        "selectClient": "Sélectionner un client",
+        "autoSyncColumn": "Synchroniser les actifs",
+        "syncCompanyAssets": "Synchroniser les actifs de {{company}}",
+        "userColumn": "Associer l’utilisateur à un contact",
+        "userForCompany": "Associer les utilisateurs connectés à des contacts pour {{company}}",
+        "lastSync": "Dernière synchronisation",
+        "never": "Jamais",
+        "description": "Connectez les API MSP360 RMM et de sauvegarde, puis associez les entreprises à des clients Alga.",
+        "credentialsChanged": "Les identifiants MSP360 ont changé depuis le dernier test de RMM. Testez la connexion pour reprendre la synchronisation RMM et les alertes.",
+        "softwarePerRun": "Inventaires logiciels par exécution planifiée",
+        "includePatchCounts": "Inclure le nombre de mises à jour disponibles",
+        "patchCountHelp": "Collecte le nombre de mises à jour disponibles à partir des statistiques de l’hôte.",
+        "saved": "Configuration enregistrée. Testez la connexion pour activer MSP360.",
+        "settingsSaved": "Paramètres enregistrés.",
+        "save": "Enregistrer la configuration",
+        "tested": "Les deux API sont accessibles. {{count}} entreprises trouvées ; l’intégration est active.",
+        "tested_one": "Les deux API sont accessibles. {{count}} entreprise trouvée ; l’intégration est active.",
+        "tested_other": "Les deux API sont accessibles. {{count}} entreprises trouvées ; l’intégration est active.",
+        "test": "Tester la connexion",
+        "disconnected": "RMM désactivé et identifiants MSP360 enregistrés supprimés. Les actifs et les associations d’entreprises existants sont conservés.",
+        "disconnectedShared": "RMM désactivé. Les identifiants MSP360 ont été conservés, car une autre intégration MSP360 les utilise encore.",
+        "disconnect": "Déconnecter",
+        "organizations": "Association des entreprises",
+        "mappingDescription": "Détectez les entreprises MSP360 et associez chacune à un client Alga. La synchronisation des actifs reste désactivée tant qu’elle n’est pas activée pour une entreprise associée.",
+        "discovered": "{{count}} entreprises détectées.",
+        "discovered_one": "{{count}} entreprise détectée.",
+        "discovered_other": "{{count}} entreprises détectées.",
+        "discover": "Détecter les entreprises",
+        "synced": "{{created}} créés, {{updated}} mis à jour, {{failed}} en échec ; {{unmapped}} hôtes non associés.",
+        "syncDevices": "Synchroniser les postes maintenant",
+        "searchCompanies": "Rechercher des entreprises",
+        "mappingStatus": "Statut de l’association",
+        "allCompanies": "Toutes les entreprises",
+        "mapped": "Associées",
+        "unmapped": "Non associées",
+        "mappingCount": "{{mapped}} entreprises associées sur {{total}}",
+        "loading": "Chargement des entreprises…",
+        "emptyCompanies": "Aucune entreprise trouvée. Testez la connexion, puis détectez les entreprises.",
+        "noMatches": "Aucune entreprise ne correspond à votre recherche ou à votre filtre.",
+        "conditions": "Alertes d’état",
+        "conditionsDescription": "Les états sont déduits du flux de synthèse MSP360. Les états de fournisseur inconnus ou périmés sont considérés comme incertains, et non comme sains.",
+        "graceMinutes": "Délai de grâce (minutes)",
+        "alertsSaved": "Paramètres d’état enregistrés.",
+        "saveAlerts": "Enregistrer les paramètres d’état",
+        "alertsChecked": "Vérification des états terminée : {{opened}} tickets ouverts, {{resolved}} résolus.",
+        "alertsCheckedRecorded": "{{count}} états ont été enregistrés sans ticket, car aucune règle d’alerte ne leur correspondait.",
+        "alertsCheckedRecorded_one": "{{count}} état a été enregistré sans ticket, car aucune règle d’alerte ne lui correspondait.",
+        "alertsCheckedRecorded_other": "{{count}} états ont été enregistrés sans ticket, car aucune règle d’alerte ne leur correspondait.",
+        "checkAlerts": "Vérifier les états maintenant",
+        "selectedClient": "le client sélectionné",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Hôte hors ligne",
+            "help": "Un état hors ligne vérifié persiste au-delà de son délai de grâce."
+          },
+          "PENDING_REBOOT": {
+            "label": "Redémarrage en attente",
+            "help": "MSP360 signale que l’ordinateur attend un redémarrage."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Alerte MSP360 active",
+            "help": "Une ou plusieurs alertes actives figurent dans le flux de synthèse."
+          },
+          "CRITICAL_SMART": {
+            "label": "État SMART critique",
+            "help": "Un état SMART critique vérifié persiste au-delà de son délai de grâce."
+          }
+        }
       }
     },
     "sso": {

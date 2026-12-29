@@ -4504,6 +4504,82 @@
         "alertsHelp": "Die Signale für Updates und Schwachstellen benötigen die von Action1 gemeldeten Zählwerte, die die Endpunktliste nur bei aktivierten Patch-Zählwerten erfasst.",
         "capabilitiesHelp": "Endpunkte zugeordneter Organisationen werden mit ihrer installierten Software synchronisiert, pro Durchlauf eine Teilmenge der Endpunkte. Remote Desktop öffnet eine Action1-Browsersitzung für Windows-Endpunkte.",
         "selectedClient": "dem ausgewählten Kunden"
+      },
+      "msp360": {
+        "loadError": "Die MSP360-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "mappingSaved": "Unternehmenszuordnung gespeichert.",
+        "companyColumn": "MSP360-Unternehmen",
+        "companyId": "Unternehmens-ID: {{id}}",
+        "clientColumn": "Alga-Kunde",
+        "selectClient": "Kunden auswählen",
+        "autoSyncColumn": "Assets synchronisieren",
+        "syncCompanyAssets": "Assets für {{company}} synchronisieren",
+        "userColumn": "Benutzer mit Kontakt abgleichen",
+        "userForCompany": "Angemeldete Benutzer für {{company}} mit Kontakten abgleichen",
+        "lastSync": "Letzte Synchronisierung",
+        "never": "Nie",
+        "description": "Verbinden Sie die MSP360-RMM- und Backup-APIs und ordnen Sie anschließend Unternehmen Alga-Kunden zu.",
+        "credentialsChanged": "Die MSP360-Anmeldedaten haben sich seit dem letzten Test von RMM geändert. Testen Sie die Verbindung, um die RMM-Synchronisierung und die Alarme fortzusetzen.",
+        "softwarePerRun": "Software-Inventare pro geplantem Durchlauf",
+        "includePatchCounts": "Anzahl verfügbarer Updates einbeziehen",
+        "patchCountHelp": "Erfasst die Anzahl verfügbarer Updates aus den Host-Statistiken.",
+        "saved": "Konfiguration gespeichert. Testen Sie die Verbindung, um MSP360 zu aktivieren.",
+        "settingsSaved": "Einstellungen gespeichert.",
+        "save": "Konfiguration speichern",
+        "tested": "Beide APIs sind erreichbar. {{count}} Unternehmen gefunden; die Integration ist aktiv.",
+        "tested_one": "Beide APIs sind erreichbar. {{count}} Unternehmen gefunden; die Integration ist aktiv.",
+        "tested_other": "Beide APIs sind erreichbar. {{count}} Unternehmen gefunden; die Integration ist aktiv.",
+        "test": "Verbindung testen",
+        "disconnected": "RMM ausgeschaltet und die gespeicherten MSP360-Anmeldedaten entfernt. Vorhandene Assets und Unternehmenszuordnungen bleiben erhalten.",
+        "disconnectedShared": "RMM ausgeschaltet. Die MSP360-Anmeldedaten wurden beibehalten, weil eine andere MSP360-Integration sie weiterhin verwendet.",
+        "disconnect": "Trennen",
+        "organizations": "Unternehmenszuordnung",
+        "mappingDescription": "Ermitteln Sie MSP360-Unternehmen und ordnen Sie jedes einem Alga-Kunden zu. Die Asset-Synchronisierung bleibt ausgeschaltet, bis sie für ein zugeordnetes Unternehmen aktiviert wird.",
+        "discovered": "{{count}} Unternehmen ermittelt.",
+        "discovered_one": "{{count}} Unternehmen ermittelt.",
+        "discovered_other": "{{count}} Unternehmen ermittelt.",
+        "discover": "Unternehmen ermitteln",
+        "synced": "{{created}} erstellt, {{updated}} aktualisiert, {{failed}} fehlgeschlagen; {{unmapped}} Hosts nicht zugeordnet.",
+        "syncDevices": "Geräte jetzt synchronisieren",
+        "searchCompanies": "Unternehmen suchen",
+        "mappingStatus": "Zuordnungsstatus",
+        "allCompanies": "Alle Unternehmen",
+        "mapped": "Zugeordnet",
+        "unmapped": "Nicht zugeordnet",
+        "mappingCount": "{{mapped}} von {{total}} Unternehmen zugeordnet",
+        "loading": "Unternehmen werden geladen…",
+        "emptyCompanies": "Keine Unternehmen gefunden. Testen Sie die Verbindung und ermitteln Sie dann die Unternehmen.",
+        "noMatches": "Keine Unternehmen entsprechen Ihrer Suche oder Ihrem Filter.",
+        "conditions": "Zustandsalarme",
+        "conditionsDescription": "Zustände werden aus dem MSP360-Übersichtsfeed abgeleitet. Unbekannte oder veraltete Zustände des Anbieters gelten als unsicher, nicht als fehlerfrei.",
+        "graceMinutes": "Karenzzeit (Minuten)",
+        "alertsSaved": "Zustandseinstellungen gespeichert.",
+        "saveAlerts": "Zustandseinstellungen speichern",
+        "alertsChecked": "Zustandsprüfung abgeschlossen: {{opened}} Tickets geöffnet, {{resolved}} geschlossen.",
+        "alertsCheckedRecorded": "{{count}} Zustände wurden ohne Ticket erfasst, weil keine Alarmregel zutraf.",
+        "alertsCheckedRecorded_one": "{{count}} Zustand wurde ohne Ticket erfasst, weil keine Alarmregel zutraf.",
+        "alertsCheckedRecorded_other": "{{count}} Zustände wurden ohne Ticket erfasst, weil keine Alarmregel zutraf.",
+        "checkAlerts": "Zustände jetzt prüfen",
+        "selectedClient": "dem ausgewählten Kunden",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Offline-Host",
+            "help": "Ein verifizierter Offline-Zustand besteht länger als die Karenzzeit."
+          },
+          "PENDING_REBOOT": {
+            "label": "Ausstehender Neustart",
+            "help": "MSP360 meldet, dass der Computer auf einen Neustart wartet."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Aktiver MSP360-Alarm",
+            "help": "Im Übersichtsfeed liegen ein oder mehrere aktive Alarme vor."
+          },
+          "CRITICAL_SMART": {
+            "label": "Kritischer SMART-Zustand",
+            "help": "Ein verifizierter kritischer SMART-Zustand besteht länger als die Karenzzeit."
+          }
+        }
       }
     },
     "sso": {

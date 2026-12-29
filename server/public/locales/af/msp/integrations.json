@@ -4527,6 +4527,82 @@
         "alertsHelp": "Seine oor bywerkings en kwesbaarhede vereis dat Action1 die getalle rapporteer. Die eindpuntlys samel dit slegs in as die tel van regstellings geaktiveer is.",
         "capabilitiesHelp": "Eindpunte van gekarteerde organisasies word saam met hul geïnstalleerde sagteware gesinchroniseer, een bondel eindpunte per uitvoering. Remote Desktop maak ’n Action1-blaaiersessie vir Windows-eindpunte oop.",
         "selectedClient": "die gekose kliënt"
+      },
+      "msp360": {
+        "loadError": "Kon nie die MSP360-instellings laai nie.",
+        "operationError": "Die bewerking het misluk. Probeer weer.",
+        "mappingSaved": "Maatskappykartering gestoor.",
+        "companyColumn": "MSP360-maatskappy",
+        "companyId": "Maatskappy-ID: {{id}}",
+        "clientColumn": "Alga-kliënt",
+        "selectClient": "Kies kliënt",
+        "autoSyncColumn": "Sinchroniseer bates",
+        "syncCompanyAssets": "Sinchroniseer bates vir {{company}}",
+        "userColumn": "Pas gebruiker by kontakpersoon",
+        "userForCompany": "Pas aangemelde gebruikers by kontakpersone vir {{company}}",
+        "lastSync": "Laaste sinchronisasie",
+        "never": "Nooit",
+        "description": "Koppel die MSP360 RMM- en rugsteun-API’s en karteer dan maatskappye na Alga-kliënte.",
+        "credentialsChanged": "Die MSP360-aanmeldbewyse het verander sedert RMM laas getoets is. Toets die verbinding om RMM-sinchronisasie en waarskuwings te hervat.",
+        "softwarePerRun": "Sagtewarevoorraadopnames per geskeduleerde uitvoering",
+        "includePatchCounts": "Sluit die aantal beskikbare opdaterings in",
+        "patchCountHelp": "Versamel die aantal beskikbare opdaterings uit die gasheerstatistiek.",
+        "saved": "Opstelling gestoor. Toets die verbinding om MSP360 te aktiveer.",
+        "settingsSaved": "Instellings gestoor.",
+        "save": "Stoor opstelling",
+        "tested": "Albei API’s is bereikbaar. {{count}} maatskappye gevind; die integrasie is aktief.",
+        "tested_one": "Albei API’s is bereikbaar. {{count}} maatskappy gevind; die integrasie is aktief.",
+        "tested_other": "Albei API’s is bereikbaar. {{count}} maatskappye gevind; die integrasie is aktief.",
+        "test": "Toets verbinding",
+        "disconnected": "RMM is afgeskakel en die gestoorde MSP360-aanmeldbewyse is verwyder. Bestaande bates en maatskappykarterings bly behoue.",
+        "disconnectedShared": "RMM is afgeskakel. Die MSP360-aanmeldbewyse is behou omdat ’n ander MSP360-integrasie dit steeds gebruik.",
+        "disconnect": "Ontkoppel",
+        "organizations": "Maatskappykartering",
+        "mappingDescription": "Ontdek MSP360-maatskappye en karteer elkeen na ’n Alga-kliënt. Bate-sinchronisasie bly af totdat dit vir ’n gekarteerde maatskappy geaktiveer word.",
+        "discovered": "{{count}} maatskappye ontdek.",
+        "discovered_one": "{{count}} maatskappy ontdek.",
+        "discovered_other": "{{count}} maatskappye ontdek.",
+        "discover": "Ontdek maatskappye",
+        "synced": "{{created}} geskep, {{updated}} bygewerk, {{failed}} het misluk; {{unmapped}} gashere is ongekarteer.",
+        "syncDevices": "Sinchroniseer toestelle nou",
+        "searchCompanies": "Soek maatskappye",
+        "mappingStatus": "Karteringstatus",
+        "allCompanies": "Alle maatskappye",
+        "mapped": "Gekarteer",
+        "unmapped": "Ongekarteer",
+        "mappingCount": "Maatskappye gekarteer: {{mapped}} van {{total}}",
+        "loading": "Laai maatskappye…",
+        "emptyCompanies": "Geen maatskappye gevind nie. Toets die verbinding en ontdek dan die maatskappye.",
+        "noMatches": "Geen maatskappye pas by u soektog of filter nie.",
+        "conditions": "Toestandswaarskuwings",
+        "conditionsDescription": "Toestande word van die MSP360-opsommingstroom afgelei. Onbekende of verouderde toestande van die verskaffer word as onseker beskou, nie as gesond nie.",
+        "graceMinutes": "Grasietydperk (minute)",
+        "alertsSaved": "Toestandinstellings gestoor.",
+        "saveAlerts": "Stoor toestandinstellings",
+        "alertsChecked": "Toestandskontrole voltooi. Ondersteuningskaartjies geopen: {{opened}}, opgelos: {{resolved}}.",
+        "alertsCheckedRecorded": "{{count}} toestande is sonder ondersteuningskaartjie aangeteken omdat geen waarskuwingsreël daarby gepas het nie.",
+        "alertsCheckedRecorded_one": "{{count}} toestand is sonder ondersteuningskaartjie aangeteken omdat geen waarskuwingsreël daarby gepas het nie.",
+        "alertsCheckedRecorded_other": "{{count}} toestande is sonder ondersteuningskaartjie aangeteken omdat geen waarskuwingsreël daarby gepas het nie.",
+        "checkAlerts": "Kontroleer toestande nou",
+        "selectedClient": "die gekose kliënt",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Gasheer vanlyn",
+            "help": "’n Geverifieerde vanlyn-toestand duur langer as die grasietydperk voort."
+          },
+          "PENDING_REBOOT": {
+            "label": "Herbegin hangend",
+            "help": "MSP360 rapporteer dat die rekenaar op ’n herbegin wag."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Aktiewe MSP360-waarskuwing",
+            "help": "Een of meer lewendige waarskuwings is in die opsommingstroom teenwoordig."
+          },
+          "CRITICAL_SMART": {
+            "label": "Kritieke SMART-toestand",
+            "help": "’n Geverifieerde kritieke SMART-toestand duur langer as die grasietydperk voort."
+          }
+        }
       }
     },
     "sso": {

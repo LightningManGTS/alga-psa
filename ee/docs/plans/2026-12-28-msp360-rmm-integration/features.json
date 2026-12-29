@@ -33,7 +33,7 @@
   {
     "id": "F004",
     "description": "Register the msp360 provider in the RMM provider registry, provider unions and all per-provider lists, with requiresEnterprise true, so the tile exists in Enterprise and is absent in Community Edition. The settings screen renders on the shared provider-list layout: PROVIDER_MARKS entry, dynamic @enterprise import, component map, no bare h4-h6 headings outside dialogs (ui-settings-group lint), and auth rejections surface through the integration-status signal so the row shows Reconnect required.",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Requirements / Provider registration checklist",
@@ -43,7 +43,7 @@
   {
     "id": "F005",
     "description": "Enterprise settings card and server actions: RMM API token plus Backup API username/password, presence-only reads, save makes no request, and activation only after connection tests pass on both hosts. Every action is wrapped in the withAdvancedAssetsAccess pattern (system_settings permission plus assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS), denials presented as not-found) as the hardened providers on main do.",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Connection and credentials",
@@ -53,7 +53,7 @@
   {
     "id": "F006",
     "description": "Two-host client under ee/: deployment-level base-URL overrides, both credential models, per-tenant cached clients, one shared throttle with clamped configurable rate, 429/401 handling, sanitized errors that never leak secrets",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Connection and credentials",
@@ -64,7 +64,7 @@
   {
     "id": "F007",
     "description": "Company discovery from the Managed Backup API into rmm_organization_mappings keyed on the MSP360 company id, with rediscovery preserving mappings and never creating clients or enabling sync implicitly",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Company mapping"
@@ -83,7 +83,7 @@
   {
     "id": "F009",
     "description": "Device sync: host, hdd and Backup walks with pre-write validation (stable total, no duplicate hid, every page parsed), per-company transactions re-checking the mapping under lock, and hid normalization in the mapper",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Device sync"
@@ -101,7 +101,7 @@
   {
     "id": "F011",
     "description": "Incremental sync: skip ingest when the stat timestamp and stored sync hash are unchanged; a host missing from a listing is left alone and never treated as deleted",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Device sync"
@@ -110,7 +110,7 @@
   {
     "id": "F012",
     "description": "Shared scheduled device sync support: strategy module plus the two registration lists, so the shared schedule refreshes MSP360 assets without manual action. The sessionless strategy calls assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS) before touching the vendor.",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Goals",
@@ -120,7 +120,7 @@
   {
     "id": "F013",
     "description": "Use paged fleet software reads for scheduled sync, budget oldest-first writes, cap inline work and use per-HID requests for targeted refresh. Preserve known inventory on incomplete coverage.",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Software inventory",
@@ -130,7 +130,7 @@
   {
     "id": "F014",
     "description": "Expose rate, software write budget and optional fleet update detail. Use the shared scheduler's default intervals and bounds unchanged, as the other providers do, without treating stale hourly stats as current evidence on each alert poll.",
-    "implemented": false,
+       "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Rate limiting",
@@ -150,7 +150,7 @@
   {
     "id": "F016",
     "description": "Console and backup-console ordering hint in the core connection-type registry, relying on the open type space for presentation so the known-type tuple is untouched",
-    "implemented": false,
+        "implemented": true,
     "slice": "S2",
     "prdRefs": [
       "Design / Remote access"
@@ -169,7 +169,7 @@
   {
     "id": "F018",
     "description": "Alert reconciliation fetcher building condition observations for host-offline, pending-reboot, active-alert and critical-SMART from polled summary stats, with uncertain evidence on partial pages and no outbound reset adapter. Because it runs sessionless it calls assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS) itself, as open PR #5142 requires.",
-    "implemented": false,
+        "implemented": true,
     "slice": "S3",
     "prdRefs": [
       "Design / Alert tickets"
@@ -178,7 +178,7 @@
   {
     "id": "F019",
     "description": "Opt-in alert signal settings that derive the polling schedule: enabling any signal creates it, clearing the last retires it, and the rule editor hides the reset-when-closed switch for msp360",
-    "implemented": false,
+       "implemented": true,
     "slice": "S3",
     "prdRefs": [
       "Design / Alert tickets"
@@ -187,7 +187,7 @@
   {
     "id": "F020",
     "description": "MSP360 emulator package serving both API surfaces on one port with deterministic seed data, configure/seed/state-change controls, and faults for rate limiting, paging drift, malformed pages, Windows-only backup listing and hid-shape mismatch",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "CI: the MSP360 emulator"
@@ -196,7 +196,7 @@
   {
     "id": "F021",
     "description": "Emulator CI registration: suite catalog entry with matching e2e workflow pin and emulator test list, a PROTOCOL_PARITY.md section stating documented versus assumed behaviour, a lifecycle scenario, and a package README with credentials and run command",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "CI: the MSP360 emulator"
@@ -205,7 +205,7 @@
   {
     "id": "F022",
     "description": "docs/integrations/msp360.md covering credential scopes, the two-host requirement, unmapped-host triage, and an explicit list of behaviours that are emulator-verified only",
-    "implemented": false,
+       "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Security and permissions",
@@ -214,8 +214,8 @@
   },
   {
     "id": "F023",
-    "description": "Locale keys for the settings card, alert signals and remote-access labels across the msp/integrations and msp/assets namespaces, including translated and pseudo locales and glossary entries",
-    "implemented": false,
+    "description": "Locale keys for the settings card, the shared connection form and alert signals in the msp/integrations namespace, including translated and pseudo locales. Remote access advertises nothing until console URLs are verified, so msp/assets needs no keys",
+        "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Requirements / Provider registration checklist"
@@ -225,7 +225,7 @@
     "id": "F024",
     "slice": "S1",
     "description": "Publish the deterministic RF01 seed, isolated clock/reset and call journal to both suites. Keep marketplace extensions optional and expose the shared Backup transport and tenant-bound company resolver.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Seed acceptance", "CI: the MSP360 emulator"]
   },
   {
@@ -239,21 +239,21 @@
     "id": "F026",
     "slice": "S1",
     "description": "Single-asset refresh resolves authorized tenant, client, integration and normalized device locally before fetching host, disks and software. Reject mismatched identities and preserve the last good inventory on failure.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Requirements", "Software inventory"]
   },
   {
     "id": "F027",
     "slice": "S3",
     "description": "Reconcile each enabled host condition in its own pass with its own grace threshold (the Action1 pattern), with explicit uncertainty, held outages and existing ticket policy, leaving the shared condition lifecycle unchanged.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Alert tickets", "Seed acceptance"]
   },
   {
     "id": "F028",
     "slice": "S1",
     "description": "Shared MSP360 connection for every MSP360 integration: a registry of the integrations using it (APIs used, tier, on/off check), saves limited to each integration's credentials, a shared form and get/save actions any MSP360 page can use, independent on/off, re-test after a credential change, and Disconnect that removes the credentials only when every other MSP360 integration is off. A later integration such as Backup joins with one registry entry.",
-    "implemented": false,
+       "implemented": true,
     "prdRefs": ["Connection and credentials", "Module layout", "Rate limiting"]
   }
 ]

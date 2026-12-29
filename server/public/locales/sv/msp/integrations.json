@@ -4527,6 +4527,82 @@
         "alertsHelp": "Signalerna för uppdateringar och sårbarheter kräver de antal som Action1 rapporterar, vilka slutpunktslistan bara samlar in när antal för korrigeringar är aktiverat.",
         "capabilitiesHelp": "Slutpunkter i mappade organisationer synkroniseras med sin installerade programvara, en omgång slutpunkter per körning. Fjärrskrivbord öppnar en Action1-webbsession för Windows-slutpunkter.",
         "selectedClient": "den valda kunden"
+      },
+      "msp360": {
+        "loadError": "Det gick inte att läsa in MSP360-inställningarna.",
+        "operationError": "Det gick inte att utföra åtgärden. Försök igen.",
+        "mappingSaved": "Företagsmappningen har sparats.",
+        "companyColumn": "MSP360-företag",
+        "companyId": "Företags-ID: {{id}}",
+        "clientColumn": "Alga-kund",
+        "selectClient": "Välj kund",
+        "autoSyncColumn": "Synkronisera tillgångar",
+        "syncCompanyAssets": "Synkronisera tillgångar för {{company}}",
+        "userColumn": "Matcha användare mot kontakt",
+        "userForCompany": "Matcha inloggade användare mot kontakter för {{company}}",
+        "lastSync": "Senaste synkronisering",
+        "never": "Aldrig",
+        "description": "Anslut MSP360 RMM- och backup-API:erna och mappa sedan företag till Alga-kunder.",
+        "credentialsChanged": "MSP360-uppgifterna har ändrats sedan RMM senast testades. Testa anslutningen för att återuppta RMM-synkroniseringen och larmen.",
+        "softwarePerRun": "Programvaruinventeringar per schemalagd körning",
+        "includePatchCounts": "Inkludera antal tillgängliga uppdateringar",
+        "patchCountHelp": "Hämtar antalet tillgängliga uppdateringar från värdstatistiken.",
+        "saved": "Konfigurationen har sparats. Testa anslutningen för att aktivera MSP360.",
+        "settingsSaved": "Inställningarna har sparats.",
+        "save": "Spara konfiguration",
+        "tested": "Båda API:erna är nåbara. {{count}} företag hittades; integrationen är aktiv.",
+        "tested_one": "Båda API:erna är nåbara. {{count}} företag hittades; integrationen är aktiv.",
+        "tested_other": "Båda API:erna är nåbara. {{count}} företag hittades; integrationen är aktiv.",
+        "test": "Testa anslutning",
+        "disconnected": "RMM har stängts av och de sparade MSP360-uppgifterna har tagits bort. Befintliga tillgångar och företagsmappningar behålls.",
+        "disconnectedShared": "RMM har stängts av. MSP360-uppgifterna behölls eftersom en annan MSP360-integration fortfarande använder dem.",
+        "disconnect": "Koppla från",
+        "organizations": "Företagsmappning",
+        "mappingDescription": "Upptäck MSP360-företag och mappa vart och ett till en Alga-kund. Tillgångssynkroniseringen är avstängd tills den aktiveras för ett mappat företag.",
+        "discovered": "{{count}} företag upptäcktes.",
+        "discovered_one": "{{count}} företag upptäcktes.",
+        "discovered_other": "{{count}} företag upptäcktes.",
+        "discover": "Upptäck företag",
+        "synced": "{{created}} skapade, {{updated}} uppdaterade, {{failed}} misslyckades; {{unmapped}} värdar är inte mappade.",
+        "syncDevices": "Synkronisera enheter nu",
+        "searchCompanies": "Sök företag",
+        "mappingStatus": "Mappningsstatus",
+        "allCompanies": "Alla företag",
+        "mapped": "Mappade",
+        "unmapped": "Inte mappade",
+        "mappingCount": "{{mapped}} av {{total}} företag mappade",
+        "loading": "Läser in företag…",
+        "emptyCompanies": "Inga företag hittades. Testa anslutningen och upptäck sedan företagen.",
+        "noMatches": "Inga företag matchar din sökning eller ditt filter.",
+        "conditions": "Tillståndslarm",
+        "conditionsDescription": "Tillstånden härleds från MSP360:s sammanfattningsflöde. Okända eller inaktuella tillstånd hos leverantören behandlas som osäkra, inte som friska.",
+        "graceMinutes": "Respitperiod (minuter)",
+        "alertsSaved": "Tillståndsinställningarna har sparats.",
+        "saveAlerts": "Spara tillståndsinställningar",
+        "alertsChecked": "Tillståndskontroll klar: {{opened}} ärenden öppnade, {{resolved}} lösta.",
+        "alertsCheckedRecorded": "{{count}} tillstånd registrerades utan ärende eftersom ingen larmregel matchade dem.",
+        "alertsCheckedRecorded_one": "{{count}} tillstånd registrerades utan ärende eftersom ingen larmregel matchade det.",
+        "alertsCheckedRecorded_other": "{{count}} tillstånd registrerades utan ärende eftersom ingen larmregel matchade dem.",
+        "checkAlerts": "Kontrollera tillstånd nu",
+        "selectedClient": "den valda kunden",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Värd offline",
+            "help": "Ett verifierat offlinetillstånd kvarstår längre än respitperioden."
+          },
+          "PENDING_REBOOT": {
+            "label": "Väntande omstart",
+            "help": "MSP360 rapporterar att datorn väntar på en omstart."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Aktivt MSP360-larm",
+            "help": "Ett eller flera aktiva larm finns i sammanfattningsflödet."
+          },
+          "CRITICAL_SMART": {
+            "label": "Kritiskt SMART-tillstånd",
+            "help": "Ett verifierat kritiskt SMART-tillstånd kvarstår längre än respitperioden."
+          }
+        }
       }
     },
     "sso": {

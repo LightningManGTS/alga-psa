@@ -255,7 +255,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
         id="msp360-integration-settings"
         title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
         description={t('integrations.rmm.msp360.description', {
-          defaultValue: 'Connect the MSP360 RMM and Managed Backup APIs, then map companies to Alga clients.',
+          defaultValue: 'Connect the MSP360 RMM and backup APIs, then map companies to Alga clients.',
         })}
       >
         {settings?.credentialsChanged && <Alert variant="warning" role="status">

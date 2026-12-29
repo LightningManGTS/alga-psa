@@ -66,6 +66,7 @@ describe('MSP360 asset mappers', () => {
       computerState: 0,
       totalPhysicalMemory: '34359738368',
       serialNumber: 'SERIAL-01',
+      cpuName: 'Intel(R) Xeon(R) Silver 4210',
       network: { ip4Address: '10.0.0.1', macAddress: '02:00:00:00:00:01' },
       updatesInfo: { availableUpdatesCount: 3 },
     }]);
@@ -90,7 +91,8 @@ describe('MSP360 asset mappers', () => {
         ramGb: 32,
         pendingPatches: 3,
         lanIp: '10.0.0.1',
-        systemInfo: { computerState: 0 },
+        cpuModel: 'Intel(R) Xeon(R) Silver 4210',
+        systemInfo: { computerState: 0, macAddress: '02:00:00:00:00:01' },
       },
     });
   });

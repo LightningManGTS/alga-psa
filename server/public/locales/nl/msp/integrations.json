@@ -4504,6 +4504,82 @@
         "alertsHelp": "De signalen voor updates en kwetsbaarheden hebben de door Action1 gemelde aantallen nodig, die de endpointlijst alleen verzamelt als patchaantallen zijn ingeschakeld.",
         "capabilitiesHelp": "Endpoints van gekoppelde organisaties worden gesynchroniseerd met hun geïnstalleerde software, per uitvoering een deel van de endpoints. Extern bureaublad opent een Action1-browsersessie voor Windows-endpoints.",
         "selectedClient": "de geselecteerde klant"
+      },
+      "msp360": {
+        "loadError": "Kan de MSP360-instellingen niet laden.",
+        "operationError": "De bewerking is mislukt. Probeer het opnieuw.",
+        "mappingSaved": "Bedrijfstoewijzing opgeslagen.",
+        "companyColumn": "MSP360-bedrijf",
+        "companyId": "Bedrijfs-ID: {{id}}",
+        "clientColumn": "Alga-klant",
+        "selectClient": "Klant selecteren",
+        "autoSyncColumn": "Assets synchroniseren",
+        "syncCompanyAssets": "Assets van {{company}} synchroniseren",
+        "userColumn": "Gebruiker aan contact koppelen",
+        "userForCompany": "Aangemelde gebruikers koppelen aan contacten voor {{company}}",
+        "lastSync": "Laatste synchronisatie",
+        "never": "Nooit",
+        "description": "Verbind de MSP360 RMM- en backup-API’s en wijs bedrijven vervolgens toe aan Alga-klanten.",
+        "credentialsChanged": "De MSP360-inloggegevens zijn gewijzigd sinds RMM voor het laatst is getest. Test de verbinding om de RMM-synchronisatie en de waarschuwingen te hervatten.",
+        "softwarePerRun": "Software-inventarissen per geplande uitvoering",
+        "includePatchCounts": "Aantal beschikbare updates opnemen",
+        "patchCountHelp": "Verzamelt het aantal beschikbare updates uit de hoststatistieken.",
+        "saved": "Configuratie opgeslagen. Test de verbinding om MSP360 te activeren.",
+        "settingsSaved": "Instellingen opgeslagen.",
+        "save": "Configuratie opslaan",
+        "tested": "Beide API’s zijn bereikbaar. {{count}} bedrijven gevonden; de integratie is actief.",
+        "tested_one": "Beide API’s zijn bereikbaar. {{count}} bedrijf gevonden; de integratie is actief.",
+        "tested_other": "Beide API’s zijn bereikbaar. {{count}} bedrijven gevonden; de integratie is actief.",
+        "test": "Verbinding testen",
+        "disconnected": "RMM uitgeschakeld en de opgeslagen MSP360-inloggegevens verwijderd. Bestaande assets en bedrijfstoewijzingen blijven behouden.",
+        "disconnectedShared": "RMM uitgeschakeld. De MSP360-inloggegevens zijn bewaard omdat een andere MSP360-integratie ze nog gebruikt.",
+        "disconnect": "Verbinding verbreken",
+        "organizations": "Bedrijfstoewijzing",
+        "mappingDescription": "Detecteer MSP360-bedrijven en wijs elk bedrijf toe aan een Alga-klant. Assetsynchronisatie blijft uit totdat die voor een toegewezen bedrijf is ingeschakeld.",
+        "discovered": "{{count}} bedrijven gedetecteerd.",
+        "discovered_one": "{{count}} bedrijf gedetecteerd.",
+        "discovered_other": "{{count}} bedrijven gedetecteerd.",
+        "discover": "Bedrijven detecteren",
+        "synced": "{{created}} aangemaakt, {{updated}} bijgewerkt, {{failed}} mislukt; {{unmapped}} hosts niet toegewezen.",
+        "syncDevices": "Apparaten nu synchroniseren",
+        "searchCompanies": "Bedrijven zoeken",
+        "mappingStatus": "Toewijzingsstatus",
+        "allCompanies": "Alle bedrijven",
+        "mapped": "Toegewezen",
+        "unmapped": "Niet toegewezen",
+        "mappingCount": "{{mapped}} van {{total}} bedrijven toegewezen",
+        "loading": "Bedrijven laden…",
+        "emptyCompanies": "Geen bedrijven gevonden. Test de verbinding en detecteer daarna de bedrijven.",
+        "noMatches": "Geen bedrijven komen overeen met uw zoekopdracht of filter.",
+        "conditions": "Statuswaarschuwingen",
+        "conditionsDescription": "Statussen worden afgeleid uit de MSP360-samenvattingsfeed. Onbekende of verouderde providerstatussen worden als onzeker behandeld, niet als gezond.",
+        "graceMinutes": "Respijtperiode (minuten)",
+        "alertsSaved": "Statusinstellingen opgeslagen.",
+        "saveAlerts": "Statusinstellingen opslaan",
+        "alertsChecked": "Statuscontrole voltooid: {{opened}} tickets geopend, {{resolved}} opgelost.",
+        "alertsCheckedRecorded": "{{count}} statussen zijn zonder ticket vastgelegd omdat geen waarschuwingsregel erop van toepassing was.",
+        "alertsCheckedRecorded_one": "{{count}} status is zonder ticket vastgelegd omdat geen waarschuwingsregel erop van toepassing was.",
+        "alertsCheckedRecorded_other": "{{count}} statussen zijn zonder ticket vastgelegd omdat geen waarschuwingsregel erop van toepassing was.",
+        "checkAlerts": "Statussen nu controleren",
+        "selectedClient": "de geselecteerde klant",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Host is offline",
+            "help": "Een geverifieerde offlinestatus houdt langer aan dan de respijtperiode."
+          },
+          "PENDING_REBOOT": {
+            "label": "Herstart openstaand",
+            "help": "MSP360 meldt dat de computer op een herstart wacht."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Actieve MSP360-waarschuwing",
+            "help": "In de samenvattingsfeed zijn een of meer actieve waarschuwingen aanwezig."
+          },
+          "CRITICAL_SMART": {
+            "label": "Kritieke SMART-status",
+            "help": "Een geverifieerde kritieke SMART-status houdt langer aan dan de respijtperiode."
+          }
+        }
       }
     },
     "sso": {

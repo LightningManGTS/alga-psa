@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MSP360_CONNECTION_CONSUMERS } from '../../../../lib/integrations/msp360/connectionConsumers';
+import { MSP360_ALERT_SIGNAL_IDS } from '../../../../lib/integrations/msp360/rmmSettings';
 
 const repoRoot = path.resolve(__dirname, '../../../../../../..');
 const read = (relativePath: string) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
@@ -12,6 +13,11 @@ const BLOCKS: Array<{ name: string; path: string[]; source: string }> = [
     name: 'shared connection',
     path: ['integrations', 'msp360', 'connection'],
     source: 'ee/server/src/components/settings/integrations/msp360/Msp360ConnectionFields.tsx',
+  },
+  {
+    name: 'RMM card',
+    path: ['integrations', 'rmm', 'msp360'],
+    source: 'ee/server/src/components/settings/integrations/Msp360IntegrationSettings.tsx',
   },
 ];
 
@@ -89,6 +95,17 @@ describe('MSP360 consumer labels', () => {
     const consumers = block(locale, ['integrations', 'msp360', 'connection', 'consumers']);
     for (const consumer of MSP360_CONNECTION_CONSUMERS) {
       expect(consumers[consumer.key], consumer.key).toBeTruthy();
+    }
+  });
+});
+
+describe('MSP360 RMM condition signals', () => {
+  // The card builds these keys from the signal id, so the source scan above cannot see them.
+  it.each(locales)('%s has a label and help text for every alert signal', locale => {
+    const signals = block(locale, ['integrations', 'rmm', 'msp360', 'signals']);
+    for (const id of MSP360_ALERT_SIGNAL_IDS) {
+      expect(valueAt(signals, `${id}.label`), `${id}.label`).toBeTruthy();
+      expect(valueAt(signals, `${id}.help`), `${id}.help`).toBeTruthy();
     }
   });
 });

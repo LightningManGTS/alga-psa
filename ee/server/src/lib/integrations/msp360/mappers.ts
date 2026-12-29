@@ -102,6 +102,7 @@ export function mapMsp360Host(
     ['vm', info.vm],
     ['timeZone', info.timeZone],
     ['gpuName', info.gpuName],
+    ['macAddress', text(network.macAddress)],
   ];
   for (const [key, value] of systemFields) {
     if (value !== undefined && value !== null && value !== '') systemInfo[key] = value;
@@ -123,6 +124,7 @@ export function mapMsp360Host(
     extension: {
       manufacturer: text(info.manufactured),
       model: text(info.model),
+      cpuModel: text(info.cpuName),
       osType: text(info.osType) ?? text(info.osName),
       osVersion: text(info.version),
       currentUser: text(info.userName),

@@ -142,7 +142,7 @@
   {
     "id": "T015",
     "description": "RF08: every new label resolves in its English namespace and translated locales. Check generated xx and yy markers and preserved interpolation placeholders in both pseudo-locales.",
-    "implemented": false,
+        "implemented": true,
     "slice": "S1",
     "featureIds": [
       "F023"
