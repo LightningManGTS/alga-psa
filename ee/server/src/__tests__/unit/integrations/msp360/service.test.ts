@@ -1,0 +1,260 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  queries: [] as Array<{ tenant: string; table: string; filters: Record<string, unknown>[]; patch?: any }>,
+  integration: {} as any,
+  mappings: [] as any[],
+  identities: [] as any[],
+  assets: [] as any[],
+  secrets: new Map<string, string>(),
+  rmm: {} as any,
+  backup: {} as any,
+  rmmConstructor: vi.fn(),
+  backupConstructor: vi.fn(),
+  ingest: vi.fn(),
+  syncSoftware: vi.fn(),
+}));
+
+vi.mock('@alga-psa/db', () => {
+  const rowsFor = (table: string): any[] => ({
+    rmm_integrations: [h.integration],
+    rmm_organization_mappings: h.mappings,
+    tenant_external_entity_mappings: h.identities,
+    assets: h.assets,
+  }[table] ?? []);
+  const knex: any = {
+    transaction: (fn: any) => fn(trx),
+    fn: { now: () => 'now' },
+    raw: vi.fn((sql: string) => sql),
+  };
+  const trx: any = { fn: knex.fn, raw: vi.fn() };
+  const tenantDb = (_conn: unknown, tenant: string) => ({
+    table: (table: string) => {
+      const record = { tenant, table, filters: [] as Record<string, unknown>[], patch: undefined as any };
+      h.queries.push(record);
+      const notNull: string[] = [];
+      const matches = () => rowsFor(table).filter((row) =>
+        record.filters.every((filter) => Object.entries(filter).every(([key, value]) => row[key] === value)) &&
+        notNull.every((column) => row[column] != null));
+      const query: any = {
+        where: (filter: Record<string, unknown>) => { record.filters.push(filter); return query; },
+        whereRaw: () => query,
+        whereNotNull: (column: string) => { notNull.push(column); return query; },
+        forUpdate: () => query,
+        select: async () => matches().map((row) => ({ ...row })),
+        first: async () => { const [row] = matches(); return row ? { ...row } : undefined; },
+        update: async (patch: unknown) => {
+          record.patch = patch;
+          for (const row of matches()) Object.assign(row, patch);
+          return matches().length || 1;
+        },
+        insert: (patch: unknown) => { record.patch = patch; return query; },
+        onConflict: () => query,
+        merge: async (patch: unknown) => { record.patch = { insert: record.patch, merge: patch }; },
+      };
+      return query;
+    },
+  });
+  return {
+    createTenantKnex: async () => ({ knex }),
+    tenantDb,
+  };
+});
+
+vi.mock('@alga-psa/core/secrets', () => ({
+  getSecretProviderInstance: async () => ({
+    getTenantSecret: async (_tenant: string, name: string) => h.secrets.get(name) ?? null,
+  }),
+}));
+
+vi.mock('../../../../lib/integrations/msp360/rmmApiClient', () => ({
+  Msp360RmmApiClient: class {
+    constructor(input: unknown) {
+      h.rmmConstructor(input);
+      return { ...h.rmm };
+    }
+  },
+}));
+
+vi.mock('../../../../lib/integrations/msp360/backupApiClient', () => ({
+  Msp360BackupApiClient: class {
+    constructor(input: unknown) {
+      h.backupConstructor(input);
+      return { ...h.backup };
+    }
+  },
+}));
+
+vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({
+  ingestNormalizedRmmDeviceSnapshot: h.ingest,
+}));
+
+vi.mock('@alga-psa/shared/rmm/softwareInventory', () => ({
+  syncAssetSoftwareList: h.syncSoftware,
+}));
+
+import {
+  buildMsp360Client,
+  clearMsp360ClientCache,
+  discoverMsp360Organizations,
+  runMsp360DeviceSync,
+} from '../../../../lib/integrations/msp360/service';
+import {
+  MSP360_BACKUP_AUTH_HEADER_SECRET,
+  MSP360_BACKUP_PASSWORD_SECRET,
+  MSP360_BACKUP_USERNAME_SECRET,
+  MSP360_CONNECTION_VERSION_SECRET,
+  MSP360_REQUESTS_PER_MINUTE_SECRET,
+  MSP360_RMM_TOKEN_SECRET,
+} from '../../../../lib/integrations/msp360/contracts';
+
+const HID_A = '00000000-0000-4000-800a-000000000001';
+const HID_B = '00000000-0000-4000-800a-000000000002';
+const COMPANY_A = '00000000-0000-4000-8000-000000000001';
+const COMPANY_B = '00000000-0000-4000-8000-000000000002';
+const host = (hid: string, computerName: string) => ({
+  id: 1,
+  time: '2026-12-01T00:00:00.000Z',
+  hid,
+  data: [{ computerName, osName: 'Windows 11', computerState: 1 }],
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clearMsp360ClientCache();
+  h.queries = [];
+  h.integration = {
+    integration_id: 'integration-1',
+    provider: 'msp360',
+    is_active: true,
+    settings: JSON.stringify({ msp360: { softwarePerRun: 1, connectionVersion: 'version-1' } }),
+    configuration_version: '2026-12-01 09:00:00.123456+00',
+  };
+  h.mappings = [
+    {
+      mapping_id: 'mapping-a', integration_id: 'integration-1', external_organization_id: COMPANY_A,
+      external_organization_name: 'Fixture A', client_id: 'client-a', auto_sync_assets: true,
+      contact_assignment_mode: 'off',
+    },
+    {
+      mapping_id: 'mapping-b', integration_id: 'integration-1', external_organization_id: COMPANY_B,
+      external_organization_name: 'Fixture B', client_id: 'client-b', auto_sync_assets: false,
+      contact_assignment_mode: 'off',
+    },
+  ];
+  h.identities = [];
+  h.assets = [];
+  h.secrets = new Map([
+    [MSP360_RMM_TOKEN_SECRET, 'synthetic-rmm-token'],
+    [MSP360_BACKUP_USERNAME_SECRET, 'synthetic-backup-user'],
+    [MSP360_BACKUP_PASSWORD_SECRET, 'synthetic-backup-password'],
+    [MSP360_BACKUP_AUTH_HEADER_SECRET, 'Bearer'],
+    [MSP360_REQUESTS_PER_MINUTE_SECRET, '42'],
+    [MSP360_CONNECTION_VERSION_SECRET, 'version-1'],
+  ]);
+  h.rmm = {
+    probe: vi.fn().mockResolvedValue(undefined),
+    listHostStats: vi.fn().mockResolvedValue([host(HID_A, 'H01'), host(HID_B, 'H02')]),
+    listDiskStats: vi.fn().mockResolvedValue([host(HID_A, 'H01'), host(HID_B, 'H02')]),
+    listSoftwareStats: vi.fn().mockResolvedValue([
+      { hid: HID_A, data: [{ name: 'Chrome', version: '1', vendor: 'Google' }] },
+      { hid: HID_B, data: [{ name: 'Firefox', version: '2', vendor: 'Mozilla' }] },
+    ]),
+  };
+  h.backup = {
+    listCompanies: vi.fn().mockResolvedValue([
+      { id: COMPANY_A, name: 'Fixture A' }, { id: COMPANY_B, name: 'Fixture B' },
+    ]),
+    listComputers: vi.fn().mockResolvedValue([
+      { hid: HID_A, companyName: 'Fixture A' }, { hid: HID_B, companyName: 'Fixture B' },
+    ]),
+  };
+  h.ingest.mockImplementation(async ({ snapshot }: any) => ({
+    action: 'created',
+    assetId: `asset-${snapshot.externalDeviceId}`,
+  }));
+  h.syncSoftware.mockResolvedValue(undefined);
+});
+
+describe('MSP360 service', () => {
+  it('creates one shared client pair per tenant and rebuilds it when the connection changes', async () => {
+    const first = await buildMsp360Client('tenant-a');
+    const second = await buildMsp360Client('tenant-a');
+    expect(second.rmm).toBe(first.rmm);
+    expect(second.backup).toBe(first.backup);
+    expect(h.rmmConstructor).toHaveBeenCalledTimes(1);
+    expect(h.backupConstructor).toHaveBeenCalledTimes(1);
+    expect(h.backupConstructor).toHaveBeenCalledWith({
+      username: 'synthetic-backup-user',
+      password: 'synthetic-backup-password',
+      authHeader: 'Bearer',
+      throttle: expect.anything(),
+    });
+    expect(h.rmmConstructor.mock.calls[0][0].throttle).toBe(h.backupConstructor.mock.calls[0][0].throttle);
+
+    h.secrets.set(MSP360_BACKUP_PASSWORD_SECRET, 'rotated-backup-password');
+    h.secrets.set(MSP360_CONNECTION_VERSION_SECRET, 'version-2');
+    h.integration.settings = JSON.stringify({ msp360: { softwarePerRun: 1, connectionVersion: 'version-2' } });
+    const rotated = await buildMsp360Client('tenant-a');
+    expect(rotated.rmm).not.toBe(first.rmm);
+    expect(rotated.backup).not.toBe(first.backup);
+    expect(h.rmmConstructor).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops an active integration after a credential change until it is tested again', async () => {
+    h.secrets.set(MSP360_CONNECTION_VERSION_SECRET, 'version-2');
+    await expect(buildMsp360Client('tenant-a')).rejects.toThrow('Test the MSP360 connection again');
+    await expect(discoverMsp360Organizations('tenant-a')).rejects.toThrow('Test the MSP360 connection again');
+    expect(h.rmmConstructor).not.toHaveBeenCalled();
+    expect(h.backup.listCompanies).not.toHaveBeenCalled();
+  });
+
+  it('discovers companies with only the Backup credentials saved', async () => {
+    h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
+    await expect(discoverMsp360Organizations('tenant-a')).resolves.toBe(2);
+    expect(h.rmmConstructor).not.toHaveBeenCalled();
+  });
+
+  it('discovers companies without enabling sync or replacing existing mapping state', async () => {
+    const count = await discoverMsp360Organizations('tenant-a');
+    expect(count).toBe(2);
+    const mappingWrites = h.queries.filter((query) => query.table === 'rmm_organization_mappings' && query.patch);
+    expect(mappingWrites).toHaveLength(2);
+    for (const query of mappingWrites) {
+      expect(query.patch.insert).toMatchObject({ auto_sync_assets: false, auto_create_tickets: false });
+      expect(query.patch.merge).toHaveProperty('external_organization_name');
+      expect(query.patch.merge).not.toHaveProperty('client_id');
+      expect(query.patch.merge).not.toHaveProperty('auto_sync_assets');
+    }
+  });
+
+  it('syncs only enabled, attributed companies and rotates software after a complete host walk', async () => {
+    const result = await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    expect(result).toMatchObject({
+      organizations: 2,
+      devicesProcessed: 1,
+      created: 1,
+      failed: 0,
+      unmapped: 1,
+      softwareSynced: 1,
+      softwareFailed: 0,
+    });
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+    expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({
+      externalDeviceId: HID_A,
+      externalScopeId: COMPANY_A,
+      displayName: 'H01',
+    });
+    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-' + HID_A, [
+      { name: 'Chrome', version: '1', publisher: 'Google', installPath: null },
+    ]);
+  });
+
+  it('performs no writes if any required listing fails validation', async () => {
+    h.backup.listComputers.mockRejectedValue(new Error('private vendor payload'));
+    await expect(runMsp360DeviceSync('tenant-a')).rejects.toBeInstanceOf(Error);
+    expect(h.ingest).not.toHaveBeenCalled();
+    expect(h.syncSoftware).not.toHaveBeenCalled();
+  });
+
+});

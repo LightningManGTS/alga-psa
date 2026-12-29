@@ -1,14 +1,481 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw, Save, Unlink } from 'lucide-react';
+import type { ColumnDefinition, IClient } from '@alga-psa/types';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Button } from '@alga-psa/ui/components/Button';
+import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
+import { Switch } from '@alga-psa/ui/components/Switch';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
+import { QuickAddClient } from '@alga-psa/clients/components';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
+import { useQuickAddClient } from '@alga-psa/ui/context';
+import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
+import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
+import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
+import {
+  disconnectMsp360,
+  discoverMsp360OrganizationsAction,
+  getMsp360Settings,
+  runMsp360AlertCheck,
+  saveMsp360Configuration,
+  syncMsp360DevicesAction,
+  testMsp360ConnectionAction,
+  updateMsp360AlertSettings,
+  updateMsp360Mapping,
+} from '../../../lib/actions/integrations/msp360Actions';
+import {
+  Msp360ConnectionFields,
+  emptyMsp360ConnectionDraft,
+  hasUnsavedMsp360Credentials,
+  msp360ConnectionInput,
+  type Msp360ConnectionDraft,
+} from './msp360/Msp360ConnectionFields';
 
-// Placeholder until the MSP360 slice lands
-export default function Msp360IntegrationSettings({ onConnectionChange: _onConnectionChange }: { onConnectionChange?: () => void }): React.JSX.Element {
+type SettingsResult = Awaited<ReturnType<typeof getMsp360Settings>>;
+type Settings = Extract<SettingsResult, { success: true }>['data'];
+type Mapping = Settings['mappings'][number];
+type AlertSignal = 'HOST_OFFLINE' | 'PENDING_REBOOT' | 'ACTIVE_ALERT' | 'CRITICAL_SMART';
+
+const ALERT_SIGNALS: Array<{ id: AlertSignal; label: string; help: string }> = [
+  { id: 'HOST_OFFLINE', label: 'Host offline', help: 'A verified offline state persists beyond its grace period.' },
+  { id: 'PENDING_REBOOT', label: 'Pending reboot', help: 'MSP360 reports that the computer is waiting for a reboot.' },
+  { id: 'ACTIVE_ALERT', label: 'Active MSP360 alert', help: 'One or more live alerts are present in the summary feed.' },
+  { id: 'CRITICAL_SMART', label: 'Critical SMART state', help: 'A verified critical SMART state persists beyond its grace period.' },
+];
+
+export default function Msp360IntegrationSettings({ onConnectionChange }: { onConnectionChange?: () => void }): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
-  return (
-    <p id="msp360-integration-placeholder" className="text-sm text-muted-foreground">
-      {t('integrations.rmm.msp360.placeholder', { defaultValue: 'MSP360 integration settings are not available yet.' })}
-    </p>
-  );
+  const { renderQuickAddClient } = useQuickAddClient();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [connection, setConnection] = useState<Msp360ConnectionDraft>(() => emptyMsp360ConnectionDraft());
+  const [softwarePerRun, setSoftwarePerRun] = useState('50');
+  const [includePatchCounts, setIncludePatchCounts] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [mappingFilter, setMappingFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [createClientFor, setCreateClientFor] = useState<Mapping | null>(null);
+  const [move, setMove] = useState<{ mapping: Mapping; clientId: string } | null>(null);
+  const [alertDraft, setAlertDraft] = useState<Settings['alerts'] | null>(null);
+  const { clients: pendingClients } = useClientNames(move ? [move.clientId] : [], searchClientsForPicker);
+
+  const load = useCallback(async () => {
+    const result = await getMsp360Settings();
+    if (result.success === false) throw new Error(result.error);
+    setSettings(result.data);
+    const stored = emptyMsp360ConnectionDraft(result.data);
+    setConnection(draft => ({
+      ...draft,
+      backupAuthHeader: stored.backupAuthHeader,
+      requestsPerMinute: stored.requestsPerMinute,
+    }));
+    setSoftwarePerRun(String(result.data.settings.softwarePerRun));
+    setIncludePatchCounts(result.data.settings.includePatchCounts);
+    setAlertDraft(result.data.alerts);
+    onConnectionChange?.();
+  }, [onConnectionChange]);
+
+  useEffect(() => {
+    void load().catch(() => setError(t('integrations.rmm.msp360.loadError', {
+      defaultValue: 'Unable to load MSP360 settings.',
+    })));
+  }, [load, t]);
+
+  async function perform<R>(
+    work: () => Promise<{ success: true; data: R } | { success: false; error: string }>,
+    success: (data: R) => string,
+  ): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await work();
+      if (result.success === false) {
+        setError(result.error);
+        return false;
+      }
+      setMessage(success(result.data));
+      await load();
+      return true;
+    } catch {
+      setError(t('integrations.rmm.msp360.operationError', {
+        defaultValue: 'The operation failed. Please try again.',
+      }));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function saveMapping(
+    mapping: Mapping,
+    clientId: string | null,
+    assignByUser = mapping.contact_assignment_mode === 'auto',
+    autoSyncAssets = mapping.auto_sync_assets,
+  ): Promise<boolean> {
+    return perform(
+      () => updateMsp360Mapping({
+        mappingId: mapping.mapping_id,
+        clientId,
+        assignByUser,
+        autoSyncAssets,
+        expectedClientId: mapping.client_id,
+      }),
+      () => t('integrations.rmm.msp360.mappingSaved', { defaultValue: 'Company mapping saved.' }),
+    );
+  }
+
+  const credentialsSaved = Boolean(settings?.hasRmmToken && settings.hasBackupUsername && settings.hasBackupPassword);
+  const canDisconnect = Boolean(settings && (settings.isActive || settings.credentialsChanged ||
+    settings.hasRmmToken || settings.hasBackupUsername || settings.hasBackupPassword));
+  const canReadApi = Boolean(credentialsSaved && !busy && !hasUnsavedMsp360Credentials(connection));
+  const clearCredentialDraft = () => setConnection(draft => ({
+    ...draft,
+    rmmToken: '',
+    backupUsername: '',
+    backupPassword: '',
+  }));
+  const mappings = settings?.mappings ?? [];
+  const filteredMappings = mappings.filter(mapping => {
+    const matchesQuery = `${mapping.external_organization_name} ${mapping.external_organization_id}`
+      .toLowerCase().includes(query.trim().toLowerCase());
+    return matchesQuery && (mappingFilter === 'all' ||
+      (mappingFilter === 'mapped' ? Boolean(mapping.client_id) : !mapping.client_id));
+  });
+
+  const columns: ColumnDefinition<Mapping>[] = [
+    {
+      title: t('integrations.rmm.msp360.companyColumn', { defaultValue: 'MSP360 company' }),
+      dataIndex: 'external_organization_name',
+      minWidth: '190px',
+      render: (_value, mapping) => <div className="min-w-0">
+        <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
+        <div className="text-xs text-muted-foreground">
+          {t('integrations.rmm.msp360.companyId', { defaultValue: 'Company ID: {{id}}', id: mapping.external_organization_id })}
+        </div>
+      </div>,
+    },
+    {
+      title: t('integrations.rmm.msp360.clientColumn', { defaultValue: 'Alga client' }),
+      dataIndex: 'client_id',
+      minWidth: '240px',
+      sortable: false,
+      render: (_value, mapping) => <ClientPicker
+        id={`msp360-client-${mapping.mapping_id}`}
+        searchClients={searchClientsForPicker}
+        selectedClientId={mapping.client_id}
+        disabled={busy}
+        fitContent
+        triggerVariant="outline"
+        triggerSize="sm"
+        className="w-full"
+        placeholder={t('integrations.rmm.msp360.selectClient', { defaultValue: 'Select client' })}
+        onAddNew={!mapping.client_id ? () => setCreateClientFor(mapping) : undefined}
+        onSelect={clientId => {
+          if (clientId && mapping.client_id && clientId !== mapping.client_id) setMove({ mapping, clientId });
+          else void saveMapping(mapping, clientId);
+        }}
+      />,
+    },
+    {
+      title: t('integrations.rmm.msp360.autoSyncColumn', { defaultValue: 'Sync assets' }),
+      dataIndex: 'auto_sync_assets',
+      minWidth: '110px',
+      sortable: false,
+      render: (_value, mapping) => <Switch
+        id={`msp360-sync-${mapping.mapping_id}`}
+        checked={mapping.auto_sync_assets}
+        disabled={busy || !mapping.client_id}
+        onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, undefined, checked)}
+        aria-label={t('integrations.rmm.msp360.syncCompanyAssets', {
+          defaultValue: 'Sync assets for {{company}}',
+          company: mapping.external_organization_name,
+        })}
+      />,
+    },
+    {
+      title: t('integrations.rmm.msp360.userColumn', { defaultValue: 'Match user to contact' }),
+      dataIndex: 'contact_assignment_mode',
+      minWidth: '140px',
+      sortable: false,
+      render: (_value, mapping) => <Switch
+        id={`msp360-user-${mapping.mapping_id}`}
+        checked={mapping.contact_assignment_mode === 'auto'}
+        disabled={busy || !mapping.client_id}
+        onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
+        aria-label={t('integrations.rmm.msp360.userForCompany', {
+          defaultValue: 'Match logged-on users to contacts for {{company}}',
+          company: mapping.external_organization_name,
+        })}
+      />,
+    },
+    {
+      title: t('integrations.rmm.msp360.lastSync', { defaultValue: 'Last sync' }),
+      dataIndex: 'last_synced_at',
+      minWidth: '140px',
+      render: value => value
+        ? new Date(String(value)).toLocaleString()
+        : t('integrations.rmm.msp360.never', { defaultValue: 'Never' }),
+    },
+  ];
+
+  const quickAddClientProps = {
+    open: Boolean(createClientFor),
+    initialClientName: createClientFor?.external_organization_name ?? '',
+    onOpenChange: (open: boolean) => { if (!open) setCreateClientFor(null); },
+    onClientAdded: (client: IClient) => {
+      const mapping = createClientFor;
+      setCreateClientFor(null);
+      if (mapping) void saveMapping(mapping, client.client_id);
+    },
+    skipSuccessDialog: true,
+  };
+
+  return <>
+    <SettingsSections>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {message && <Alert variant="success" role="status"><AlertDescription>{message}</AlertDescription></Alert>}
+      <SettingsSection
+        id="msp360-integration-settings"
+        title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
+        description={t('integrations.rmm.msp360.description', {
+          defaultValue: 'Connect the MSP360 RMM and Managed Backup APIs, then map companies to Alga clients.',
+        })}
+      >
+        {settings?.credentialsChanged && <Alert variant="warning" role="status">
+          <AlertDescription>
+            {t('integrations.rmm.msp360.credentialsChanged', {
+              defaultValue: 'The MSP360 credentials changed since RMM was last tested. Test the connection to resume RMM sync and alerts.',
+            })}
+          </AlertDescription>
+        </Alert>}
+        <Msp360ConnectionFields
+          consumer="rmm"
+          draft={connection}
+          stored={settings}
+          disabled={busy || !settings}
+          onChange={setConnection}
+        />
+        <SettingsField
+          label={t('integrations.rmm.msp360.softwarePerRun', { defaultValue: 'Software inventories per scheduled run' })}
+          htmlFor="msp360-software-per-run"
+        >
+          <Input id="msp360-software-per-run" type="number" min={0} max={500} step={1}
+            value={softwarePerRun} onChange={event => setSoftwarePerRun(event.target.value)} disabled={busy || !settings} />
+        </SettingsField>
+        <SettingsSwitchField
+          id="msp360-include-patch-counts"
+          checked={includePatchCounts}
+          onCheckedChange={setIncludePatchCounts}
+          disabled={busy || !settings}
+          label={t('integrations.rmm.msp360.includePatchCounts', { defaultValue: 'Include available update counts' })}
+          help={t('integrations.rmm.msp360.patchCountHelp', {
+            defaultValue: 'Collects the available-update count from host statistics.',
+          })}
+        />
+        <SettingsRow>
+          <Button id="msp360-save" disabled={busy || !settings} onClick={() => void perform(
+            () => saveMsp360Configuration({
+              ...msp360ConnectionInput('rmm', connection),
+              softwarePerRun: Number(softwarePerRun),
+              includePatchCounts,
+            }),
+            data => {
+              clearCredentialDraft();
+              return data.credentialsChanged
+                ? t('integrations.rmm.msp360.saved', {
+                  defaultValue: 'Configuration saved. Test the connection to activate MSP360.',
+                })
+                : t('integrations.rmm.msp360.settingsSaved', { defaultValue: 'Settings saved.' });
+            },
+          )}>
+            <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('integrations.rmm.msp360.save', { defaultValue: 'Save configuration' })}
+          </Button>
+          <Button id="msp360-test" variant="outline" disabled={!canReadApi} onClick={() => void perform(
+            testMsp360ConnectionAction,
+            data => t('integrations.rmm.msp360.tested', {
+              defaultValue: 'Both APIs are reachable. {{count}} companies found; the integration is active.',
+              count: data.companies,
+            }),
+          )}>
+            {t('integrations.rmm.msp360.test', { defaultValue: 'Test connection' })}
+          </Button>
+          <Button id="msp360-disconnect" variant="outline" disabled={busy || !canDisconnect} onClick={() => void perform(
+            disconnectMsp360,
+            data => {
+              clearCredentialDraft();
+              return data.credentialsRemoved
+                ? t('integrations.rmm.msp360.disconnected', {
+                  defaultValue: 'RMM turned off and the saved MSP360 credentials removed. Existing assets and company mappings are retained.',
+                })
+                : t('integrations.rmm.msp360.disconnectedShared', {
+                  defaultValue: 'RMM turned off. The MSP360 credentials were kept because another MSP360 integration still uses them.',
+                });
+            },
+          )}>
+            <Unlink className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('integrations.rmm.msp360.disconnect', { defaultValue: 'Disconnect' })}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('integrations.rmm.msp360.organizations', { defaultValue: 'Company mapping' })}
+        description={t('integrations.rmm.msp360.mappingDescription', {
+          defaultValue: 'Discover MSP360 companies and map each one to an Alga client. Asset sync is off until enabled for a mapped company.',
+        })}
+      >
+        <SettingsRow>
+          <Button id="msp360-discover" type="button" variant="outline"
+            disabled={!canReadApi || !settings?.isActive}
+            onClick={() => void perform(discoverMsp360OrganizationsAction, data => t('integrations.rmm.msp360.discovered', {
+              defaultValue: '{{count}} companies discovered.',
+              count: data.organizations,
+            }))}>
+            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('integrations.rmm.msp360.discover', { defaultValue: 'Discover companies' })}
+          </Button>
+          <Button id="msp360-sync-devices" type="button" variant="outline"
+            disabled={!canReadApi || !settings?.isActive || !mappings.some(mapping => mapping.client_id && mapping.auto_sync_assets)}
+            onClick={() => void perform(syncMsp360DevicesAction, data => t('integrations.rmm.msp360.synced', {
+              defaultValue: '{{created}} created, {{updated}} updated, {{failed}} failed; {{unmapped}} hosts left unmapped.',
+              created: data.created,
+              updated: data.updated,
+              failed: data.failed + data.softwareFailed,
+              unmapped: data.unmapped,
+            }))}>
+            {t('integrations.rmm.msp360.syncDevices', { defaultValue: 'Sync devices now' })}
+          </Button>
+        </SettingsRow>
+        <SettingsRow>
+          <Input id="msp360-company-search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }}
+            containerClassName="min-w-0 flex-[1_1_12rem] sm:max-w-sm"
+            aria-label={t('integrations.rmm.msp360.searchCompanies', { defaultValue: 'Search companies' })}
+            placeholder={t('integrations.rmm.msp360.searchCompanies', { defaultValue: 'Search companies' })} />
+          <CustomSelect id="msp360-mapping-filter" value={mappingFilter}
+            placeholder={t('integrations.rmm.msp360.mappingStatus', { defaultValue: 'Mapping status' })}
+            onValueChange={value => { setMappingFilter(value); setPage(1); }}
+            options={[
+              { value: 'all', label: t('integrations.rmm.msp360.allCompanies', { defaultValue: 'All companies' }) },
+              { value: 'mapped', label: t('integrations.rmm.msp360.mapped', { defaultValue: 'Mapped' }) },
+              { value: 'unmapped', label: t('integrations.rmm.msp360.unmapped', { defaultValue: 'Unmapped' }) },
+            ]} />
+          <div className="flex min-h-control items-center text-sm text-muted-foreground">
+            {t('integrations.rmm.msp360.mappingCount', {
+              defaultValue: '{{mapped}} of {{total}} companies mapped',
+              mapped: mappings.filter(mapping => mapping.client_id).length,
+              total: mappings.length,
+            })}
+          </div>
+        </SettingsRow>
+        {!settings ? <p className="text-sm text-muted-foreground">
+          {t('integrations.rmm.msp360.loading', { defaultValue: 'Loading companies…' })}
+        </p> : mappings.length === 0 ? <p className="text-sm text-muted-foreground">
+          {t('integrations.rmm.msp360.emptyCompanies', { defaultValue: 'No companies found. Test the connection, then discover companies.' })}
+        </p> : filteredMappings.length === 0 ? <p className="text-sm text-muted-foreground">
+          {t('integrations.rmm.msp360.noMatches', { defaultValue: 'No companies match your search or filter.' })}
+        </p> : <DataTable id="msp360-company-mappings" data={filteredMappings} columns={columns}
+          pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
+      </SettingsSection>
+
+      {credentialsSaved && settings?.isActive && <RmmDeviceSyncSettings provider="msp360" onSaved={() => void load()} />}
+      {credentialsSaved && settings?.isActive && settings.integrationId
+        && <RmmAlertAutomationSettings integrationId={settings.integrationId} provider="msp360" />}
+      {credentialsSaved && settings?.isActive && <SettingsSection
+        title={t('integrations.rmm.msp360.conditions', { defaultValue: 'Condition alerts' })}
+        description={t('integrations.rmm.msp360.conditionsDescription', {
+          defaultValue: 'Conditions are derived from the MSP360 summary feed. Unknown or stale provider states are treated as uncertain, not healthy.',
+        })}
+      >
+        {ALERT_SIGNALS.map(signal => {
+          const value = alertDraft?.[signal.id] ?? { enabled: false, graceMinutes: 0 };
+          return <div key={signal.id} className="flex flex-wrap items-center justify-between gap-toolbar">
+            <SettingsSwitchField
+              id={`msp360-signal-${signal.id}`}
+              checked={value.enabled}
+              disabled={busy || !alertDraft}
+              onCheckedChange={checked => setAlertDraft(draft => draft && ({
+                ...draft,
+                [signal.id]: { ...value, enabled: checked },
+              }))}
+              label={t(`integrations.rmm.msp360.signals.${signal.id}.label`, { defaultValue: signal.label })}
+              help={t(`integrations.rmm.msp360.signals.${signal.id}.help`, { defaultValue: signal.help })}
+            />
+            <div className="flex items-center gap-2">
+              <Label htmlFor={`msp360-grace-${signal.id}`} className="whitespace-nowrap text-sm text-muted-foreground">
+                {t('integrations.rmm.msp360.graceMinutes', { defaultValue: 'Grace (minutes)' })}
+              </Label>
+              <Input
+                id={`msp360-grace-${signal.id}`}
+                type="number"
+                min={0}
+                max={10080}
+                value={String(value.graceMinutes)}
+                disabled={busy || !alertDraft || !value.enabled}
+                onChange={event => {
+                  const minutes = Math.max(0, Math.min(10080, Math.round(Number(event.target.value) || 0)));
+                  setAlertDraft(draft => draft && ({
+                    ...draft,
+                    [signal.id]: { ...value, graceMinutes: minutes },
+                  }));
+                }}
+              />
+            </div>
+          </div>;
+        })}
+        <SettingsRow>
+          <Button id="msp360-save-alerts" disabled={busy || !alertDraft}
+            onClick={() => void perform(() => updateMsp360AlertSettings({ signals: alertDraft ?? {} }),
+              () => t('integrations.rmm.msp360.alertsSaved', { defaultValue: 'Condition settings saved.' }))}>
+            <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('integrations.rmm.msp360.saveAlerts', { defaultValue: 'Save condition settings' })}
+          </Button>
+          <Button id="msp360-check-alerts" variant="outline" disabled={busy}
+            onClick={() => void perform(runMsp360AlertCheck, data => [
+              t('integrations.rmm.msp360.alertsChecked', {
+                defaultValue: 'Condition check complete: {{opened}} ticket(s) opened, {{resolved}} resolved.',
+                opened: data.opened,
+                resolved: data.resolved,
+              }),
+              data.recorded > 0 ? t('integrations.rmm.msp360.alertsCheckedRecorded', {
+                defaultValue: '{{count}} condition(s) were recorded without a ticket because no alert rule matched them.',
+                count: data.recorded,
+              }) : '',
+            ].filter(Boolean).join(' '))}>
+            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t('integrations.rmm.msp360.checkAlerts', { defaultValue: 'Check conditions now' })}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>}
+    </SettingsSections>
+    {renderQuickAddClient(quickAddClientProps) ?? <QuickAddClient {...quickAddClientProps} />}
+    <RmmOrganizationClientChangeDialog
+      mappingId={move?.mapping.mapping_id ?? null}
+      pendingClientName={move ? pendingClients[move.clientId]?.client_name ??
+        t('integrations.rmm.msp360.selectedClient', { defaultValue: 'the selected client' }) : null}
+      isOpen={Boolean(move)}
+      onCancel={() => { if (!busy) setMove(null); }}
+      isConfirming={busy}
+      onConfirm={() => {
+        if (move) void saveMapping(move.mapping, move.clientId).then(saved => { if (saved) setMove(null); });
+      }}
+    />
+  </>;
 }
