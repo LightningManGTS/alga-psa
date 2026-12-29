@@ -35,6 +35,7 @@ describe('emulator suite', () => {
       'huntress',
       'levelio',
       'msgraph',
+      'msp360',
       'qbo',
       'salesbuildr',
       'smtp-sink',
@@ -99,6 +100,7 @@ describe('emulator suite', () => {
     const ports = SUITE_EMULATORS.map((emulator) => emulator.defaultPort);
     expect(new Set(ports).size).toBe(ports.length);
     expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'salesbuildr')!.defaultPort).toBe(4150);
+    expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'msp360')!.defaultPort).toBe(4160);
   });
 
   it('runs the bundled scenarios end to end', async () => {
@@ -116,6 +118,7 @@ describe('emulator suite', () => {
       'huntress-incident-lifecycle',
       'levelio-automation-alga-template',
       'levelio-native-webhook-signed',
+      'msp360-host-lifecycle',
       'multi-tenant-common-ok',
       'platform-app-authority',
       'redirect-uri-missing',
@@ -170,6 +173,32 @@ describe('emulator suite', () => {
     const software = (await state('software')) as Array<{ endpointId: string; rows: Array<{ Name: string }> }>;
     const macSoftware = software.find((entry) => entry.endpointId === 'a10002-0000-4000-8000-00000000e002')!;
     expect(macSoftware.rows.map((row) => row.Name)).toEqual(['Google Chrome', '1Password']);
+  });
+
+  it('drives the MSP360 host lifecycle scenario through drift to its recovered state', async () => {
+    const run = await fetch(`${control}/control/scenarios/msp360-host-lifecycle/run`, { method: 'POST' });
+    expect(run.status).toBe(200);
+
+    const state = async (view: string) =>
+      ((await (await fetch(`${control}/control/msp360/state/${view}`)).json()) as any).result;
+    const companies = (await state('companies')) as Array<{ Id: string; Name: string }>;
+    // The reset keeps the seed's Fixture companies alongside the scenario's two.
+    expect(companies.map((company) => company.Name)).toEqual(
+      expect.arrayContaining(['Fixture A', 'Wonderland Tea Company', 'Looking Glass Ltd.']),
+    );
+    expect(companies.some((company) => company.Name === 'Wonderland Tea Co.')).toBe(false);
+
+    const hosts = (await state('hosts')) as Array<Record<string, any>>;
+    const host = (computerName: string) => hosts.find((candidate) => candidate.computerName === computerName);
+    // The scenario ends on the recovery steps, so every drifted condition is
+    // healthy again on fresh samples — a full open-and-resolve walk.
+    expect(host('HATTER-WS01')).toMatchObject({
+      hostState: 1, summaryState: 'Online', smartState: 'Ok', liveAlerts: 0, softwareRows: 2,
+    });
+    expect(host('MARCH-SRV02')).toMatchObject({ pendingReboot: false, liveAlerts: 0, backupListing: 'windows' });
+    expect(host('MARCH-SRV01')).toBeUndefined();
+    expect(host('DORMOUSE-MAC')).toMatchObject({ backupListing: 'extended' });
+    expect(host('GLASS-WS01')).toMatchObject({ companyId: '36000000-0000-4000-8000-00000000f002' });
   });
 
   it('loads the Entra green and empty fixtures and arms every diagnostic fault', async () => {

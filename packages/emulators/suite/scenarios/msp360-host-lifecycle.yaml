@@ -1,0 +1,149 @@
+name: msp360-host-lifecycle
+description: >-
+  The MSP360 walk on one company: three hosts appear and a device sync files
+  the two Windows hosts as assets — the Mac stays unresolved, because the
+  Backup computer listing that attributes hosts to companies is Windows-only.
+  Then the fleet drifts: the workstation goes offline and its disk reports a
+  critical SMART state, the server asks for a reboot, raises a live alert and
+  is renamed, the workstation's software changes, and the company itself is
+  renamed, which must not lose its client mapping. The state strings are the
+  emulator's (MSP360 publishes none), so Alga acts on them only with a
+  matching verified vocabulary. Every state change stamps a new hourly sample;
+  a single clock jump does not cross the offline or reboot grace, because the
+  lifecycle restarts grace when samples are further apart than the evidence
+  gap. Point Alga at http://localhost:4160 with both MSP360_RMM_API_BASE_URL
+  and MSP360_BACKUP_API_BASE_URL, connect with the RMM token
+  algasim-msp360-rmm-token and the Backup login algasim-msp360-backup /
+  algasim-msp360-backup-password, map "Wonderland Tea Co." to a client, then
+  sync, poll the alert reconciliation, and sync again after the recovery steps
+  at the end.
+steps:
+  - reset: msp360
+  - action: msp360/configure
+    params:
+      rmmToken: algasim-msp360-rmm-token
+      backupUsername: algasim-msp360-backup
+      backupPassword: algasim-msp360-backup-password
+      backupAuthHeader: Token
+      backupPlatforms: windows
+  - seed: msp360/company
+    params:
+      id: 36000000-0000-4000-8000-00000000f001
+      name: Wonderland Tea Co.
+  # A second company that is deliberately never mapped: nothing from it may
+  # ever be written as an asset.
+  - seed: msp360/company
+    params:
+      id: 36000000-0000-4000-8000-00000000f002
+      name: Looking Glass Ltd.
+  - seed: msp360/computer
+    params:
+      hid: 36000000-0000-4000-8000-00000000e001
+      companyId: 36000000-0000-4000-8000-00000000f001
+      info:
+        computerName: HATTER-WS01
+        osName: Windows
+        osType: Windows
+        productType: Workstation
+        version: 10.0.26100
+        userName: hatter
+        userDomainName: WONDERLAND
+        manufactured: Dell Inc.
+        model: OptiPlex 7020
+        serialNumber: M3SN900001
+        # Bytes as a string, the emulator's reading of an untyped schema field.
+        totalPhysicalMemory: '34359738368'
+        network: { ip4Address: 10.36.0.11, macAddress: '02:36:00:00:00:11' }
+        updatesInfo: { updateServiceFound: true, availableUpdatesCount: 2 }
+      disks:
+        - basic: { deviceId: disk-hatter-0, pnpDeviceId: PNP-HATTER-0, model: Samsung PM9A1, type: SSD, serial: S6NMX0R900001 }
+          driveLetters:
+            - letterName: 'C:'
+              fileSystem: NTFS
+              totalSpace: 1023999995904
+              freeSpace: 412316860416
+              availableFreeSpace: 412316860416
+              volumeLabel: OS
+              currentPercent: 59.7
+              currentState: Ok
+              currentDescription: Healthy
+          status: OK
+          isStatusOk: 'true'
+          hasSmartInfo: true
+      software:
+        - { name: Google Chrome, vendor: Google LLC, version: 130.0.6723.117, packageSource: winget }
+  - seed: msp360/computer
+    params:
+      hid: 36000000-0000-4000-8000-00000000e002
+      companyId: 36000000-0000-4000-8000-00000000f001
+      info:
+        computerName: MARCH-SRV01
+        osName: Windows Server
+        osType: Windows
+        productType: Server
+        version: 10.0.20348
+        manufactured: HPE
+        model: ProLiant DL360 Gen11
+        serialNumber: M3SN900002
+        totalPhysicalMemory: '137438953472'
+  # Listed in the RMM fleet but not in the Windows-only Backup listing, so
+  # company resolution leaves it unresolved.
+  - seed: msp360/computer
+    params:
+      hid: 36000000-0000-4000-8000-00000000e003
+      companyId: 36000000-0000-4000-8000-00000000f001
+      info:
+        computerName: DORMOUSE-MAC
+        osName: macOS
+        osType: macOS
+        version: '15.1'
+        serialNumber: M3SN900003
+  - seed: msp360/computer
+    params:
+      hid: 36000000-0000-4000-8000-00000000e004
+      companyId: 36000000-0000-4000-8000-00000000f002
+      info:
+        computerName: GLASS-WS01
+        osName: Windows
+  # First device sync happens here. Then the fleet drifts.
+  - advance: 2h
+  - action: msp360/host-offline
+    params: { hid: 36000000-0000-4000-8000-00000000e001 }
+  - action: msp360/set-smart-state
+    params: { hid: 36000000-0000-4000-8000-00000000e001, state: Critical }
+  - seed: msp360/software
+    params:
+      hid: 36000000-0000-4000-8000-00000000e001
+      rows:
+        - { name: Google Chrome, vendor: Google LLC, version: 131.0.6778.86, packageSource: winget }
+        - { name: 7-Zip, vendor: Igor Pavlov, version: '24.08', packageSource: winget }
+  - action: msp360/set-pending-reboot
+    params: { hid: 36000000-0000-4000-8000-00000000e002, pendingReboot: true }
+  - seed: msp360/alert
+    params:
+      hid: 36000000-0000-4000-8000-00000000e002
+      alertId: march-backup-failed
+      type: Backup
+      state: Error
+      title: Backup plan failed
+      message: The nightly image backup did not complete
+  - action: msp360/update-host
+    params:
+      hid: 36000000-0000-4000-8000-00000000e002
+      patch: { info: { computerName: MARCH-SRV02 } }
+  - action: msp360/rename-company
+    params: { companyId: 36000000-0000-4000-8000-00000000f001, name: Wonderland Tea Company }
+  # Second sync and the first alert poll happen here: the live alert and the
+  # critical SMART state fail at once; offline and reboot start their grace.
+  - advance: 25h
+  # Recovery: fresh samples report both hosts healthy and the alert list empty.
+  - action: msp360/host-online
+    params: { hid: 36000000-0000-4000-8000-00000000e001 }
+  - action: msp360/set-smart-state
+    params: { hid: 36000000-0000-4000-8000-00000000e001, state: Ok }
+  - action: msp360/set-pending-reboot
+    params: { hid: 36000000-0000-4000-8000-00000000e002, pendingReboot: false }
+  - action: msp360/update-host
+    params:
+      hid: 36000000-0000-4000-8000-00000000e002
+      patch: { summary: { alerts: [] } }

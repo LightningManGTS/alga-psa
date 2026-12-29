@@ -440,13 +440,30 @@ used. The published specs are stored with the
   cross-platform joins to the computer list; nothing published shows Mac or
   Linux membership. 429 with `Retry-After` is an emulator fault, not a
   documented quota.
+- Error bodies: the Agent API documents ProblemDetails only for the per-HID
+  404, and the emulator uses it for every Agent error. The Backup
+  `{ message }` body is synthetic; no Backup error body is published.
+- `maxPageSize` caps the fleet page served whatever `pageSize` asked for, and
+  the envelope echoes the served size. The real maximum is unpublished. The
+  RMM bearer is configured with an optional lifetime rather than exchanged,
+  because no expiry is published.
+- Sample time: the summary feed is documented to mix alert data with hourly
+  statistics. The emulator keeps one sample `time` per computer, shared by all
+  four stat kinds. State changes stamp a new sample; adding alerts or software
+  does not. Whether each kind carries its own time is unverified.
+- State strings: `Online`/`Offline` and the SMART `Ok`/`Critical` values are
+  the emulator's. MSP360 publishes no state vocabulary, so Alga acts on them
+  only with a matching verified vocabulary.
+- Removing a company detaches its computers: they leave the Backup listing
+  but stay in the RMM fleet. That is the "customer left" path a consumer must
+  survive, not observed MSP360 behaviour.
 - The [licensing plan's](../../ee/docs/plans/2026-12-28-msp360-marketplace-licensing/PRD.md)
   baseline includes 45 synthetic licenses, of which 4 are returned by
   `isAvailable=true`. That filter behavior does not prove that the live
   feed can be used as evidence of complete paid capacity.
-- Not yet covered: the rest of the adapter-facing routes, lifecycle scenarios,
-  default suite and CI catalog registration, live identity and cross-platform
-  attribution, supplier usage/cost and billing acceptance.
+- Not yet covered: live HID identity and cross-platform company attribution,
+  the live state vocabulary and per-kind sample cadence, and supplier
+  usage/cost and billing acceptance.
 
 ## Salesbuildr
 

@@ -20,6 +20,7 @@ services:
       - "4140:4140" # Zoom Phone OAuth, users and media
       - "4150:4150" # salesbuildr (Salesbuildr public API under /public-api)
       - "4160:4160" # avalara (AvaTax REST v2 under /api/v2)
+      - "4170:4170" # msp360 (MSP360 Agent API under /api/v1 + Backup API under /api)
       - "9500:9500" # control API + console
     environment:
       # Seeds (clients, users, meetings, calls) survive a container restart.
