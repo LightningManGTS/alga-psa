@@ -20,7 +20,7 @@ implements the initial RF01 fleet/company seed and wire probes for part of
 RF02–RF04. Run from the repo root:
 `npm run build -w @alga-psa/emulator-host`, then
 `npm test -w @alga-psa/emulator-msp360`. This does not complete the RF
-fixtures, suite registration, or any of the phase 0 live checks.
+seeds, suite registration, or any of the phase 0 live checks.
 
 Vendor documentation:
 `https://mspbackups.com/AP/Help/ai-integration-mcp`,
@@ -121,10 +121,10 @@ endUtcTime, isLiveAlert, isNewAlert, postAction`.
 other. Record both alongside the console state. `smart` is `SummaryStateInfo`,
 not the separate array of SMART attributes from `hddsmart/latest`.
 
-### Fleet identity: unverified fixture envelope
+### Fleet identity: unverified seed envelope
 
 `HostInfoStatResult.items` is `HostInfo[]`, and `HostInfo` has **no `hid`**.
-Use this synthetic envelope for the positive fixture, not as API evidence:
+Use this synthetic envelope for the positive seed, not as API evidence:
 
 ```jsonc
 {
@@ -477,10 +477,13 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 - [ ] Ask the vendor: is RMM API v1 versioned/supported long-term, and is v3 of
       the Backup API GA yet?
 
-## Fixture ledger
+## Seed ledger
 
 These are inputs to build, not existing files. RF00 is a manual review.
-RF01–RF12 are synthetic. Use `packages/emulators/msp360/tests/` for wire
+RF01–RF12 are synthetic. The emulator's vendor data lives in
+`packages/emulators/msp360/src/seed.ts`, matching how the other emulators
+seed their cores, and this plan calls it the **seed**.
+Use `packages/emulators/msp360/tests/` for wire
 assertions and `ee/server/src/__tests__/integration/msp360Emulator*.integration.test.ts`
 for client and migrated-DB tests. Keep provider mapping unit tests alongside
 the mapper; use the existing settings/asset component suites for UI variants.
@@ -520,7 +523,7 @@ The emulator seeds vendor rows only; the DB harness creates the mappings.
 Both cases discover 25 hosts (21 Windows, 2 macOS, 2 Linux). With the
 Windows-only list alone, 21 join and 16 become assets. Report four unresolved
 HIDs and three unmapped company members; skip two disabled. The list's fifth
-page has one row at page size five. In the positive resolver fixture supply
+page has one row at page size five. In the positive resolver seed supply
 separate verified membership for H17 and H18 without changing the list:
 23 join, 18 become assets, 7 excluded. H24 and H25 remain report-only.
 Refresh H17 and H18; compare OS, model, CPU, RAM, disks, available software

@@ -226,7 +226,7 @@
     "slice": "S1",
     "description": "Publish the deterministic RF01 seed, isolated clock/reset and call journal to both suites. Keep marketplace extensions optional and expose the shared Backup transport and tenant-bound company resolver.",
     "implemented": false,
-    "prdRefs": ["Fixture acceptance", "CI: the MSP360 emulator"]
+    "prdRefs": ["Seed acceptance", "CI: the MSP360 emulator"]
   },
   {
     "id": "F025",
@@ -247,6 +247,6 @@
     "slice": "S3",
     "description": "Reconcile all enabled host conditions in one scope pass with independent grace thresholds, explicit uncertainty, held outages and existing ticket policy. Prove compatibility for providers using the default grace.",
     "implemented": false,
-    "prdRefs": ["Alert tickets", "Fixture acceptance"]
+    "prdRefs": ["Alert tickets", "Seed acceptance"]
   }
 ]

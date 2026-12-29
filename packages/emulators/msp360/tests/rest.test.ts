@@ -130,6 +130,9 @@ describe('MSP360 emulator on a shared origin', () => {
     expect(flat).toEqual(expect.objectContaining({ computerName: 'H01' }));
     expect(flat).not.toHaveProperty('header');
     expect(flat).not.toHaveProperty('hid');
+    const flatDisk = (await (await get('/api/v1/computers/stat/hdd/latest?pageSize=1', rmmHeaders)).json()).items[0];
+    expect(flatDisk).toHaveProperty('driveLetters');
+    expect(flatDisk).not.toHaveProperty('header');
 
     await runControl('reset');
     expect(host.instance('msp360').requests.snapshot().requests).toEqual([]);
@@ -160,5 +163,78 @@ describe('MSP360 emulator on a shared origin', () => {
     expect((await get('/api/Licenses?isAvailable=invalid', headers)).status).toBe(400);
     const fleet = await get(`${fleetPath}?pageSize=1`, rmmHeaders);
     expect(await fleet.json()).toMatchObject({ total: 25, items: [{ header: { computerName: 'H01' } }] });
+  });
+});
+
+describe('MSP360 emulator seed controls and faults', () => {
+  type Page = { items: { header?: { hid: string }; data: unknown[] }[]; total: number };
+  const readPage = async (kind: string, query = '') => {
+    const response = await get(`/api/v1/computers/stat/${kind}/latest${query}`, rmmHeaders);
+    expect(response.status).toBe(200);
+    return (await response.json()) as Page;
+  };
+
+  it('serves hdd, software and summary walks plus per-HID reads, omitting only null software', async () => {
+    const disks = await readPage('hdd', '?pageSize=100');
+    expect(disks.total).toBe(25);
+    expect(disks.items.filter(({ data }) => data.length === 2)).toHaveLength(5);
+
+    const software = await readPage('software', '?pageSize=100');
+    expect(software.total).toBe(24);
+    expect(software.items.find(({ header }) => header?.hid.includes('000000000002'))?.data).toEqual([]);
+    expect(software.items.some(({ header }) => header?.hid.includes('000000000003'))).toBe(false);
+
+    expect((await readPage('summary', '?pageSize=1')).items[0].data[0]).toMatchObject({ computerState: 'Online' });
+
+    const single = await get('/api/v1/computers/{00000000-0000-4000-800A-000000000005}/stat/hdd/latest', rmmHeaders);
+    expect(await single.json()).toMatchObject({ total: 1, items: [{ data: [{}, {}] }] });
+    expect((await get('/api/v1/computers/unknown/stat/host/latest', rmmHeaders)).status).toBe(404);
+  });
+
+  it('adds the verified cross-platform joins to company B only when configured', async () => {
+    const headers = { Token: await login() };
+    const total = async () => (await (await get('/api/Computers/0/1', headers)).json()).Total;
+    expect(await total()).toBe(21);
+    await runControl('actions/configure', { backupPlatforms: 'all' });
+    expect(await total()).toBe(23);
+    const page = await (await get('/api/Computers/16/10', headers)).json();
+    expect(page.Computers.slice(0, 2).map(({ CompanyName }: { CompanyName: string }) => CompanyName))
+      .toEqual(['Fixture B', 'Fixture B']);
+  });
+
+  it('serves rate limits, drift, duplicates and malformed pages while armed, then recovers', async () => {
+    await runControl('faults/rate-limit/arm', { remaining: 1, retryAfterSeconds: 7 });
+    const limited = await get(`${fleetPath}?pageSize=1`, rmmHeaders);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBe('7');
+    expect((await get(`${fleetPath}?pageSize=1`, rmmHeaders)).status).toBe(200);
+
+    await runControl('faults/page-drift/arm', { by: 3 });
+    expect((await readPage('host', '?pageNumber=1&pageSize=5')).total).toBe(25);
+    expect((await readPage('host', '?pageNumber=2&pageSize=5')).total).toBe(28);
+    await runControl('faults/page-drift/disarm');
+
+    await runControl('faults/duplicate-hid/arm');
+    const [first] = (await readPage('host', '?pageNumber=1&pageSize=5')).items;
+    expect((await readPage('host', '?pageNumber=2&pageSize=5')).items[0]).toEqual(first);
+    await runControl('faults/duplicate-hid/disarm');
+
+    await runControl('faults/malformed-page/arm');
+    expect((await readPage('host')).items).toBe('malformed');
+    await runControl('faults/malformed-page/disarm');
+    expect((await readPage('host', '?pageSize=1')).items).toHaveLength(1);
+  });
+
+  it('seeds, updates and removes devices through the controls', async () => {
+    await runControl('seed/device', {
+      hid: '{00000000-0000-4000-800A-0000000000FF}',
+      info: { computerName: 'EXTRA', osName: 'Windows' },
+    });
+    expect((await readPage('host')).total).toBe(26);
+    await runControl('actions/set-computer-state', { hid: '00000000-0000-4000-800a-0000000000ff', hostState: 2 });
+    const extra = (await readPage('host', '?pageNumber=26&pageSize=1')).items[0] as unknown as { data: { computerState: number }[] };
+    expect(extra.data[0].computerState).toBe(2);
+    await runControl('actions/remove-device', { hid: '{00000000-0000-4000-800A-0000000000FF}' });
+    expect((await readPage('host')).total).toBe(25);
   });
 });

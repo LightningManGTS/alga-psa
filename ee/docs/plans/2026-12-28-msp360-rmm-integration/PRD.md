@@ -115,7 +115,7 @@ describes a separate projection, not the REST response schema.
 | RMM auth | `GET` anything with `Authorization: Bearer <JWT>`; tokens are minted in the console under Settings → General → RMM API tokens | No OAuth flow, no scopes, no refresh endpoint in the spec. Token lifetime unpublished. Unavailable on MSP360 RMM Community Edition |
 | RMM endpoints | 14 fleet `GET /api/v1/computers/stat/<kind>/latest` and 14 per-device `GET /api/v1/computers/{hid}/stat/<kind>/latest`; kinds: `host`, `summary`, `software`, `update`, `hdd`, `hddsmart`, `hardware`, `antivirus`, `eventtotal`, `hyperv`, `memory`, `printer`, `runtime`, `service` | **Read-only.** The additional per-device `eventtotal` route is not an inventory delta feed |
 | RMM paging | `pageNumber` / `pageSize` in; `{ items, total, pageNumber, pageSize }` out | Max `pageSize` unpublished |
-| Fleet item shape | `HostInfoStatResult.items` is documented as `HostInfo[]` with no `hid` | `item.header.hid` and `item.data[0]` are fixture assumptions. Verify the identity field on every required fleet route before use |
+| Fleet item shape | `HostInfoStatResult.items` is documented as `HostInfo[]` with no `hid` | `item.header.hid` and `item.data[0]` are seed assumptions. Verify the identity field on every required fleet route before use |
 | Device fields | `host/latest` → `computerName`, `osName`, `osType`, `osShort`, `productType`, `systemType`, `serialNumber`, `model`, `manufactured`, `userName`, `userDomainName`, `domainName`, `network.{ip4Address,macAddress}`, `lastBoot`, `systemUptime`, `lastLogin`, `totalPhysicalMemory`, `cpuName`, `gpuName`, `vm`, `location`, `wakeOnLanInfos`, `computerState`, `updatesInfo` | `computerState` is an undocumented enum `0..3`. `location` is geo-IP, not a site name. No agent-install-status field |
 | Software | `software/latest`, per fleet or per `hid` | Vendor notes it "may take some time to complete" |
 | Patch state | `HostInfo.updatesInfo.availableUpdatesCount` for count; `update/latest` returns individual `UpdateInfo` rows | Windows update centric; third-party updates appear as `availableVersion` on software rows |
@@ -290,13 +290,13 @@ fits; there is no device browser.
 
 | Alga field | MSP360 source | Notes |
 |---|---|---|
-| `externalDeviceId` | Verified fleet HID, normalized (`header.hid` in the fixture) | Join key across both APIs |
+| `externalDeviceId` | Verified fleet HID, normalized (`header.hid` in the seed) | Join key across both APIs |
 | `externalScopeId` | resolved company id | Empty when unmapped |
 | `displayName` | `HostInfo.computerName` | Never a device identity |
 | `serialNumber` | `serialNumber` | Preserve the existing value when absent |
 | `assetType` | `osType`, `productType`, `systemType`, `vm` | Use verified server or workstation evidence on any OS. Linux alone does not imply server. Otherwise preserve the existing type or use `unknown` |
 | `agentStatus` / `lifecycleState` | `HostInfo.computerState` | Only verified states drive transitions. Unknown: no agent assertion; retain lifecycle or initialize as managed `active` (not proof of online). Freshness alone cannot trigger a ticket |
-| `lastSeenAt` | Verified stat-collection time (`time` in fixture) | Omit if meaning or zone is unknown; `lastLogin` is a user fact, not an agent fact |
+| `lastSeenAt` | Verified stat-collection time (`time` in the seed) | Omit if meaning or zone is unknown; `lastLogin` is a user fact, not an agent fact |
 | `extension.manufacturer` | `manufactured` | |
 | `extension.model` | `model` | |
 | `extension.osType` / `osVersion` | `osType`, `osName`, `osShort`, `version` | Verify platform vocabulary and version semantics. Do not use the agent build as the OS version |
@@ -474,9 +474,9 @@ and the Action1 emulator exactly:
   `action1EmulatorDeviceSync.integration.test.ts` in `ee/server/src/__tests__/integration/`.
   No automated test requires a live MSP360 tenant.
 
-### Fixture acceptance
+### Seed acceptance
 
-The [fixture ledger](./SCRATCHPAD.md#fixture-ledger) names the data, variants,
+The [seed ledger](./SCRATCHPAD.md#seed-ledger) names the data, variants,
 test owners and expected writes. Treat these as required implementation inputs,
 not as captured responses. A run starts from a fixed clock, fresh host and
 isolated tenant data. Run the lifecycle twice from reset; compare normalized
