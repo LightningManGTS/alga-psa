@@ -6202,6 +6202,20 @@
           "marketplace": "Licenciamento do mercado"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Salve as credenciais da API de backup do MSP360 usadas para ler as licenças.",
+        "loadError": "Não foi possível carregar as configurações do MSP360.",
+        "operationError": "A operação falhou. Tente novamente.",
+        "save": "Salvar configuração",
+        "saved": "Credenciais salvas. Teste a conexão para confirmá-las.",
+        "settingsSaved": "Configurações salvas.",
+        "test": "Testar conexão",
+        "tested": "A API de backup está acessível. {{count}} empresas encontradas.",
+        "tested_one": "A API de backup está acessível. {{count}} empresa encontrada.",
+        "tested_other": "A API de backup está acessível. {{count}} empresas encontradas."
+      }
     }
   },
   "errors": {

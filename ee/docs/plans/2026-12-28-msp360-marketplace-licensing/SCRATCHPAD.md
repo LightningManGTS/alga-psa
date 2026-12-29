@@ -55,6 +55,34 @@ aggregation. Reconcile only matching scope, capture time and filters. The
 available MCP tools did not expose the REST license inventory, filtered monthly
 billing, package catalog or raw Agent stats. No vendor changes are required.
 
+## Marketplace settings placement
+
+- **Direction.** The maintainer said Marketplace will work like the RMM screen:
+  a list of supported marketplaces, with a core module that each product plugs
+  into. No list, selector or "Add" design exists on `origin/main` yet.
+  `MarketplaceIntegrationSettings.tsx` is a flat connection list with an
+  "Add connection" dialog and is not edited here.
+- **What the MSP360 slice ships.** `Msp360MarketplaceSettings.tsx` is a
+  self-contained card laid out like the RMM card: a Connection section with the
+  shared `Msp360ConnectionFields` (`consumer="marketplace"`, Backup credentials
+  only), Save, and Test, then an optional `children` slot. The core passes its
+  sources panel as `children`; with no children nothing extra renders.
+- **Test is Backup-only.** `testMsp360MarketplaceConnectionAction` reads the
+  Backup company directory through the shared connector. It needs the
+  `INTEGRATIONS` tier and `system_settings:update`, and never creates, enables
+  or disables a Marketplace connection. Those records belong to the core.
+- **List entry.** `MSP360_MARKETPLACE_CARD` carries the id, title, mark and lazy
+  loader, mirroring the RMM list's per-provider mark and component map, so the
+  core adds MSP360 to its list with one registration.
+- **Left to the core.** The supported-marketplace list and selector, the
+  connection and source records, Disconnect, and the page that hosts the card.
+  Nothing in this slice guesses at them. A future third integration, such as a
+  Backup-only product, slots in the same way: add a consumer to
+  `connectionConsumers.ts`, a card and a list entry.
+- **Locale.** Card labels live under `integrations.marketplace.msp360.*` in all
+  ten locales; the shared form's labels stay under
+  `integrations.msp360.connection.*`.
+
 ## Fixture ledger
 
 ### MF00 — manual evidence gates (T014, T015)

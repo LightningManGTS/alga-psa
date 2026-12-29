@@ -6202,6 +6202,20 @@
           "marketplace": "Marknadsplatslicensiering"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Spara uppgifterna för MSP360-backup-API:et som används för att läsa licenser.",
+        "loadError": "Det gick inte att läsa in MSP360-inställningarna.",
+        "operationError": "Det gick inte att utföra åtgärden. Försök igen.",
+        "save": "Spara konfiguration",
+        "saved": "Uppgifterna har sparats. Testa anslutningen för att bekräfta dem.",
+        "settingsSaved": "Inställningarna har sparats.",
+        "test": "Testa anslutning",
+        "tested": "Backup-API:et är nåbart. {{count}} företag hittades.",
+        "tested_one": "Backup-API:et är nåbart. {{count}} företag hittades.",
+        "tested_other": "Backup-API:et är nåbart. {{count}} företag hittades."
+      }
     }
   },
   "errors": {

@@ -6202,6 +6202,20 @@
           "marketplace": "Marktplaatslicenties"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Sla de inloggegevens van de MSP360-backup-API op die worden gebruikt om licenties te lezen.",
+        "loadError": "Kan de MSP360-instellingen niet laden.",
+        "operationError": "De bewerking is mislukt. Probeer het opnieuw.",
+        "save": "Configuratie opslaan",
+        "saved": "Inloggegevens opgeslagen. Test de verbinding om ze te bevestigen.",
+        "settingsSaved": "Instellingen opgeslagen.",
+        "test": "Verbinding testen",
+        "tested": "De backup-API is bereikbaar. {{count}} bedrijven gevonden.",
+        "tested_one": "De backup-API is bereikbaar. {{count}} bedrijf gevonden.",
+        "tested_other": "De backup-API is bereikbaar. {{count}} bedrijven gevonden."
+      }
     }
   },
   "errors": {

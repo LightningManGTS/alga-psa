@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+const h = vi.hoisted(() => ({
+  get: vi.fn(),
+  save: vi.fn(),
+  test: vi.fn(),
+}));
+
+vi.mock('../../../../lib/actions/integrations/msp360ConnectionActions', () => ({
+  getMsp360ConnectionAction: h.get,
+  saveMsp360ConnectionAction: h.save,
+}));
+vi.mock('../../../../lib/actions/integrations/msp360MarketplaceActions', () => ({
+  testMsp360MarketplaceConnectionAction: h.test,
+}));
+vi.mock('@alga-psa/ui/components/Alert', () => ({
+  Alert: ({ children }: any) => <div role="alert">{children}</div>,
+  AlertDescription: ({ children }: any) => <div>{children}</div>,
+}));
+vi.mock('@alga-psa/ui/components/Button', () => ({
+  Button: ({ variant: _variant, children, ...props }: any) => <button {...props}>{children}</button>,
+}));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ options, value, onValueChange, placeholder, disabled, id }: any) => (
+    <select id={id} aria-label={placeholder} value={value} disabled={disabled}
+      onChange={event => onValueChange(event.target.value)}>
+      {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+vi.mock('@alga-psa/ui/components/Input', () => ({
+  Input: ({ containerClassName: _containerClassName, ...props }: any) => <input {...props} />,
+}));
+vi.mock('@alga-psa/ui/components/SettingsSection', () => ({
+  SettingsSections: ({ children }: any) => <div>{children}</div>,
+  SettingsSection: ({ children, title }: any) => <section><h2>{title}</h2>{children}</section>,
+  SettingsField: ({ children, label, htmlFor }: any) => <div><label htmlFor={htmlFor}>{label}</label>{children}</div>,
+  SettingsRow: ({ children }: any) => <div>{children}</div>,
+}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({
+    t: (key: string, options: any) => String(options?.defaultValue ?? key)
+      .replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
+  }),
+}));
+
+import Msp360MarketplaceSettings from '../../../../components/settings/integrations/Msp360MarketplaceSettings';
+import { MSP360_MARKETPLACE_CARD } from '../../../../components/settings/integrations/msp360MarketplaceCard';
+
+const status = (overrides: Record<string, unknown> = {}) => ({
+  success: true,
+  data: {
+    hasRmmToken: true,
+    hasBackupUsername: true,
+    hasBackupPassword: true,
+    backupAuthHeader: 'Token',
+    requestsPerMinute: 30,
+    version: 'v1',
+    consumers: { rmm: true, marketplace: false },
+    ...overrides,
+  },
+});
+
+beforeEach(() => {
+  h.get.mockResolvedValue(status());
+  h.save.mockResolvedValue({ success: true, data: { status: status().data, credentialsChanged: true } });
+  h.test.mockResolvedValue({ success: true, data: { companies: 3 } });
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('MSP360 Marketplace card', () => {
+  it('shows only the Backup credentials, names the other integration using them and renders the core slot below', async () => {
+    render(<Msp360MarketplaceSettings><p>Core sources panel</p></Msp360MarketplaceSettings>);
+    await waitFor(() => expect(h.get).toHaveBeenCalledWith('marketplace'));
+    expect(await screen.findByLabelText('Backup API password')).toBeTruthy();
+    expect(screen.queryByLabelText('RMM API token')).toBeNull();
+    expect(screen.getByText(/Also in use by RMM\./)).toBeTruthy();
+    expect(screen.getByText('Core sources panel')).toBeTruthy();
+  });
+
+  it('renders nothing extra when the core passes no slot', async () => {
+    const { container } = render(<Msp360MarketplaceSettings />);
+    await screen.findByLabelText('Backup API password');
+    expect(container.querySelectorAll('section')).toHaveLength(1);
+  });
+
+  it('saves for the marketplace consumer without sending an RMM token', async () => {
+    const onConnectionChange = vi.fn();
+    render(<Msp360MarketplaceSettings onConnectionChange={onConnectionChange} />);
+    fireEvent.change(await screen.findByLabelText('Backup API username'), { target: { value: 'api-user' } });
+    fireEvent.change(screen.getByLabelText('Backup API password'), { target: { value: 'api-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(h.save).toHaveBeenCalledWith('marketplace', {
+      backupUsername: 'api-user',
+      backupPassword: 'api-secret',
+      backupAuthHeader: 'Token',
+      requestsPerMinute: 30,
+    });
+    expect(await screen.findByText('Credentials saved. Test the connection to confirm them.')).toBeTruthy();
+    expect((screen.getByLabelText('Backup API password') as HTMLInputElement).value).toBe('');
+    expect(onConnectionChange).toHaveBeenCalled();
+  });
+
+  it('tests only the Backup API, and only once saved credentials are not being edited', async () => {
+    render(<Msp360MarketplaceSettings />);
+    const test = await screen.findByRole('button', { name: 'Test connection' }) as HTMLButtonElement;
+    await waitFor(() => expect(test.disabled).toBe(false));
+
+    fireEvent.change(screen.getByLabelText('Backup API password'), { target: { value: 'unsaved' } });
+    expect(test.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Backup API password'), { target: { value: '' } });
+    expect(test.disabled).toBe(false);
+
+    fireEvent.click(test);
+    expect(await screen.findByText('The backup API is reachable. 3 companies found.')).toBeTruthy();
+    expect(h.test).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Test connection off until Backup credentials are saved', async () => {
+    h.get.mockResolvedValue(status({ hasBackupUsername: false, hasBackupPassword: false }));
+    render(<Msp360MarketplaceSettings />);
+    const test = await screen.findByRole('button', { name: 'Test connection' }) as HTMLButtonElement;
+    await waitFor(() => expect(h.get).toHaveBeenCalled());
+    expect(test.disabled).toBe(true);
+  });
+
+  it('shows the action error instead of a success message', async () => {
+    h.test.mockResolvedValue({ success: false, error: 'The Backup API rejected the credentials.' });
+    render(<Msp360MarketplaceSettings />);
+    const test = await screen.findByRole('button', { name: 'Test connection' }) as HTMLButtonElement;
+    await waitFor(() => expect(test.disabled).toBe(false));
+    fireEvent.click(test);
+    expect(await screen.findByText('The Backup API rejected the credentials.')).toBeTruthy();
+  });
+
+  it('exposes a list entry whose loader resolves to the card', async () => {
+    expect(MSP360_MARKETPLACE_CARD).toMatchObject({ id: 'msp360', title: 'MSP360', requiresEnterprise: true });
+    expect((await MSP360_MARKETPLACE_CARD.load()).default).toBe(Msp360MarketplaceSettings);
+  });
+});

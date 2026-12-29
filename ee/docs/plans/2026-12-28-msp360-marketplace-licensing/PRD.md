@@ -57,7 +57,10 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
 
 1. Enter the MSP360 Backup credentials in the shared MSP360 connection, from
    Marketplace settings or the RMM card; the other page shows them as already
-   saved. Where Marketplace setup shows the form is not yet designed. If the
+   saved. Marketplace settings follow the RMM screen: the administrator picks
+   a supported marketplace from a list and that product's card opens. MSP360's
+   card shows the Backup credentials, Save and Test. The Marketplace core owns
+   the list and the connection and source panels beneath the card. If the
    tenant also uses MSP360 RMM, discover companies there and map A and B to
    separate Alga clients, leaving C unmapped deliberately. Marketplace does not
    require RMM to be on.

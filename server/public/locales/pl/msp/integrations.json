@@ -6230,6 +6230,22 @@
           "marketplace": "Licencjonowanie na rynku"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Zapisz poświadczenia interfejsu API kopii zapasowych MSP360 używane do odczytu licencji.",
+        "loadError": "Nie udało się wczytać ustawień MSP360.",
+        "operationError": "Operacja nie powiodła się. Spróbuj ponownie.",
+        "save": "Zapisz konfigurację",
+        "saved": "Zapisano poświadczenia. Przetestuj połączenie, aby je potwierdzić.",
+        "settingsSaved": "Zapisano ustawienia.",
+        "test": "Testuj połączenie",
+        "tested": "Interfejs API kopii zapasowych jest dostępny. Liczba znalezionych firm: {{count}}.",
+        "tested_one": "Interfejs API kopii zapasowych jest dostępny. Znaleziono {{count}} firmę.",
+        "tested_few": "Interfejs API kopii zapasowych jest dostępny. Znaleziono {{count}} firmy.",
+        "tested_many": "Interfejs API kopii zapasowych jest dostępny. Znaleziono {{count}} firm.",
+        "tested_other": "Interfejs API kopii zapasowych jest dostępny. Znaleziono {{count}} firmy."
+      }
     }
   },
   "errors": {

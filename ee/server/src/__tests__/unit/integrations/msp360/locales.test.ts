@@ -13,6 +13,11 @@ const BLOCKS: Array<{ name: string; path: string[]; source: string }> = [
     path: ['integrations', 'msp360', 'connection'],
     source: 'ee/server/src/components/settings/integrations/msp360/Msp360ConnectionFields.tsx',
   },
+  {
+    name: 'Marketplace card',
+    path: ['integrations', 'marketplace', 'msp360'],
+    source: 'ee/server/src/components/settings/integrations/Msp360MarketplaceSettings.tsx',
+  },
 ];
 
 const locales = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'af', 'xx', 'yy'];

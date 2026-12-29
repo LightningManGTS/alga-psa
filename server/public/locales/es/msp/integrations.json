@@ -6202,6 +6202,20 @@
           "marketplace": "Licencias del mercado"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Guarde las credenciales de la API de copia de seguridad de MSP360 que se usan para leer las licencias.",
+        "loadError": "No se pudo cargar la configuración de MSP360.",
+        "operationError": "La operación falló. Inténtelo de nuevo.",
+        "save": "Guardar configuración",
+        "saved": "Credenciales guardadas. Pruebe la conexión para confirmarlas.",
+        "settingsSaved": "Configuración guardada.",
+        "test": "Probar conexión",
+        "tested": "La API de copia de seguridad está accesible. {{count}} empresas encontradas.",
+        "tested_one": "La API de copia de seguridad está accesible. {{count}} empresa encontrada.",
+        "tested_other": "La API de copia de seguridad está accesible. {{count}} empresas encontradas."
+      }
     }
   },
   "errors": {

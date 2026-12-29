@@ -6202,6 +6202,20 @@
           "marketplace": "Markplek-lisensiëring"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Stoor die aanmeldbewyse van die MSP360-rugsteun-API wat gebruik word om lisensies te lees.",
+        "loadError": "Kon nie die MSP360-instellings laai nie.",
+        "operationError": "Die bewerking het misluk. Probeer weer.",
+        "save": "Stoor opstelling",
+        "saved": "Aanmeldbewyse gestoor. Toets die verbinding om dit te bevestig.",
+        "settingsSaved": "Instellings gestoor.",
+        "test": "Toets verbinding",
+        "tested": "Die rugsteun-API is bereikbaar. {{count}} maatskappye gevind.",
+        "tested_one": "Die rugsteun-API is bereikbaar. {{count}} maatskappy gevind.",
+        "tested_other": "Die rugsteun-API is bereikbaar. {{count}} maatskappye gevind."
+      }
     }
   },
   "errors": {

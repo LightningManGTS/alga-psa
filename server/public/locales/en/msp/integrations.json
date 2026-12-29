@@ -6202,6 +6202,20 @@
           "marketplace": "Marketplace licensing"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Save the MSP360 backup API credentials used to read licenses.",
+        "loadError": "Unable to load MSP360 settings.",
+        "operationError": "The operation failed. Please try again.",
+        "save": "Save configuration",
+        "saved": "Credentials saved. Test the connection to confirm them.",
+        "settingsSaved": "Settings saved.",
+        "test": "Test connection",
+        "tested": "The backup API is reachable. {{count}} companies found.",
+        "tested_one": "The backup API is reachable. {{count}} company found.",
+        "tested_other": "The backup API is reachable. {{count}} companies found."
+      }
     }
   },
   "errors": {

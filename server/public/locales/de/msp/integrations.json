@@ -6202,6 +6202,20 @@
           "marketplace": "Marktplatz-Lizenzierung"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Speichern Sie die Anmeldedaten der MSP360-Backup-API, mit denen Lizenzen gelesen werden.",
+        "loadError": "Die MSP360-Einstellungen konnten nicht geladen werden.",
+        "operationError": "Der Vorgang ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "save": "Konfiguration speichern",
+        "saved": "Anmeldedaten gespeichert. Testen Sie die Verbindung, um sie zu bestätigen.",
+        "settingsSaved": "Einstellungen gespeichert.",
+        "test": "Verbindung testen",
+        "tested": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden.",
+        "tested_one": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden.",
+        "tested_other": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden."
+      }
     }
   },
   "errors": {

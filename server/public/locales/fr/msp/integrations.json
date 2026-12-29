@@ -6202,6 +6202,20 @@
           "marketplace": "Licences de la place de marché"
         }
       }
+    },
+    "marketplace": {
+      "msp360": {
+        "description": "Enregistrez les identifiants de l’API de sauvegarde MSP360 utilisés pour lire les licences.",
+        "loadError": "Impossible de charger les paramètres MSP360.",
+        "operationError": "L’opération a échoué. Veuillez réessayer.",
+        "save": "Enregistrer la configuration",
+        "saved": "Identifiants enregistrés. Testez la connexion pour les confirmer.",
+        "settingsSaved": "Paramètres enregistrés.",
+        "test": "Tester la connexion",
+        "tested": "L’API de sauvegarde est accessible. {{count}} entreprises trouvées.",
+        "tested_one": "L’API de sauvegarde est accessible. {{count}} entreprise trouvée.",
+        "tested_other": "L’API de sauvegarde est accessible. {{count}} entreprises trouvées."
+      }
     }
   },
   "errors": {
