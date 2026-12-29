@@ -1,166 +1,377 @@
 # Scratchpad — MSP360 marketplace licensing and data usage
 
-Working context for [`PRD.md`](./PRD.md). Not a spec.
+Implementation notes for [the PRD](./PRD.md). The examples below are synthetic
+design inputs, not tenant captures, vendor price quotes or completed tests.
+Use [features.json](./features.json) and [tests.json](./tests.json) to track work.
 
-## Engineering handoff
+## Evidence and working baseline
 
-This card is an **adapter over the shipped Marketplace & Subscription Core**
-(`ee/docs/plans/2026-12-18-marketplace-subscription-core/`, contract `1.0`).
-The engineer implementing it should read, in order:
+- Reviewed through `47d9d106b8`. Core contract `1.0`.
+  See [contracts](../../../server/src/lib/integrations/marketplace/contracts.ts),
+  [runner](../../../server/src/lib/integrations/marketplace/runner.ts),
+  [author guide](../../guides/marketplace-adapter-author-guide.md) and
+  [example](../../examples/marketplace-adapter/independentFixtureAdapter.ts).
+- Depend on RMM phase 1 and RF01 (`2026-12-28-msp360-rmm-integration`),
+  **not** remote links or alert ticket completion.
+- [Managed Backup v2 schema](https://api.mspbackups.com/help/v2/swagger).
+  Reviewed snapshot SHA-256: `67E0F42D665A03F4943D2C7873997E23ADF4982C28D8A583542EFC4CBABC7A67`.
+  Check `paths` **and**
+  referenced `definitions` before updating mock shapes. Diff changed fields,
+  don't copy an entire response into a test.
+- `GET /api/Licenses` → array of `LicensesModels`, string `LicenseType`.
+  `CompanyModel.DefaultLicense` and `AllowedLicenses` use integers 0–33 and
+  -1. `LicenseSettings` has a different domain. No ordinal translation.
+- `PUT /api/Billing` returns `BillingModels` directly. Treat it as a filtered
+  report request, not a setter for `GET`. `PUT /api/Billing/Details` returns
+  `DetailModels`, not the `StatisticBilling` array. Confirm scoped semantics.
+- Secondary licensing descriptions (activation days, minimums, annual terms,
+  storage and ConnectWise/HaloPSA comparisons) are business context only.
+  Neither `ProviderAccountsModel` nor a customer's plan charge establishes
+  wholesale unit price, purchase date, commitment or cancellation deadline.
 
-1. `ee/docs/guides/marketplace-adapter-author-guide.md` — the contract, the
-   runner/adapter ownership table, sample normalized records, the runnable
-   conformance command, and the new-adapter checklist. MSP360 must pass it
-   unmodified.
-2. `ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts` — a
-   complete adapter built solely from public exports; the structural template.
-3. The RMM card's client
-   (`ee/server/src/lib/integrations/msp360/backupApiClient.ts`, delivered by
-   [`../2026-12-28-msp360-rmm-integration/PRD.md`](../2026-12-28-msp360-rmm-integration/PRD.md))
-   — reuse it; do not open a second Backup API HTTP layer.
-4. `packages/ee/src/lib/integrations/marketplace/registry.ts` — the CE stub,
-   which proves why no CE counterpart work is needed beyond not importing from
-   `ee/`.
+### Read-only MCP cross-check
 
-Hard rules inherited from the core: zero I/O and zero registration on module
-import; every measure declares units/value type/currency requirement;
-credentials are `tenant_secret_ref` only; `readPage` returns ≤ `pageSize`
-records with exact coverage; fingerprints via
-`computeMarketplaceContentFingerprint`; decimals via `normalizeExactDecimal`;
-`first_observed` never backdates; no imports from Billing/Products/Workflows/
-invoice rendering; conformance command exits 0; the ee-import counterpart guard
-and both typechecks pass.
+On 2026-12-28, read one result per query. No raw records, customer names,
+identifiers, contact fields, actual quantities, dates or network details belong
+in the fixtures. These are **MCP projections**, not REST v2 captures.
 
-## Upstream state check (2026-12-28, rebased onto `origin/main` `fc4bfb24c5`)
-
-Re-checked after 33 commits landed since first scoping (`dc7b7dbb2d`):
-
-- **Contract unchanged:** `MARKETPLACE_PROVIDER_CONTRACT_VERSION = '1.0'` in
-  `ee/server/src/lib/integrations/marketplace/contracts.ts`; still no live
-  provider registered on main — MSP360 remains the first. No marketplace core
-  file changed in the delta (`git log` over the marketplace paths is empty).
-  **The plan's shape is intact.**
-- **Open PR #5164 (AMP 2.13):** tenant export/import gains the marketplace
-  pricing tables. Until it merges,
-  `packages/jobs/src/lib/migrations/uncarriedRecords.ts` lists
-  `marketplace_pricing` as uncarried (policies, versions, assignments,
-  decisions, publications, review issues, contract_item_bindings,
-  quantity_applications, reconciliation issues, invoice evidence
-  snapshots/segments). Consequence for this card: acceptance re-check against
-  the AMP version current at implementation time, and the operator doc states
-  the tenant-transfer posture (PRD § 7 "Tenant portability").
-- **Capability keys** (`packages/core/src/lib/capability.ts`,
-  `capabilityKeys.ts` — currently `co-managed`, `co-managed-seat`,
-  `ticket-conversations`): marketplace is not a capability. We keep release
-  flags as the gate (PRD § 8, last decision).
-- **Worker touchpoints:** `ee/temporal-workflows/src/activities/job-activities.ts`
-  already carries `marketplace-reader-ingest` and
-  `marketplace-renewal-window-scan` job activities — the runner side is wired;
-  this card only registers the provider so those jobs find an adapter.
-- Related but non-blocking for this card: RMM settings moved to the shared
-  settings layout on main, and open PRs #5166 (settings lint widening) and
-  #5142 (RMM authz hardening) touch the RMM card's surface, not the
-  marketplace adapter's.
-
-## Decisions and dependencies
-
-- **Dependencies:** RMM card S1 (connection, secrets, company mapping table,
-  shared client, emulator base). Marketplace core S1–S9 shipped. No new tables
-  expected — phase 0 must confirm the core schema covers statement-per-month
-  and per-license-type pools without extension.
-- **Provider key:** `msp360`, identical to the RMM provider id, so settings,
-  docs and reports speak one name.
-- **Edition:** file placement under `ee/`. No CE counterpart beyond the
-  absence of registration (the core stub answers `edition_unavailable`).
-- **Feature flags:** rides `marketplace-core` / `marketplace-subscriptions`;
-  adds none.
-- **Read-only:** no license grant/release/revoke in v1 (core v1 is
-  provider-read-only; writes follow the core's own provisioning cards).
-- **Attribution:** company mappings created by the RMM card are the only
-  resolver seed. Unattributed stays at pool scope; no heuristics.
-- **Trials:** always separated from billable pools, explicitly labelled.
-
-## MSP360 evidence notes (vendor-side facts for the adapter)
-
-All from
-[`../2026-12-28-msp360-rmm-integration/evidence/msp360-managed-backup-api-v2.swagger.json`](../2026-12-28-msp360-rmm-integration/evidence/msp360-managed-backup-api-v2.swagger.json)
-unless marked otherwise. Auth: `POST /api/Provider/Login` `{UserName,Password}`
-→ `access_token`; spec declares an apiKey definition named `Token` (header),
-vendor docs and the vendor PowerShell module use `Authorization: Bearer` —
-same open item as the RMM card.
-
-| Endpoint | Adapter use | Shape notes |
+| Query | Observed fields | Synthetic checks to carry forward |
 |---|---|---|
-| `GET /api/Licenses?isAvailable=…` | `pool` + `assignment` consumption | Returns a keyed collection (the spec models it as a dictionary-ish object). Rows carry license id, license number, computer name, OS, license kind (trial/paid), in-use flag, type, expiration, transaction, user id. Aggregation to integer seat balances happens in the adapter; evidence keeps the rows |
-| `GET /api/Licenses/{id}` | row-level evidence for review deep links | |
-| `GET /api/Billing` | `statement` (money) + `gb_month` | `CurrentSpaceUsed` (daily-updated), `AverageSpaceUsed` (month, from plan info), `TotalRestore`, plus `StatisticBilling` per-user rows: user id/login/first/last, company name, average space, total restore volume, plan cost, storage cost, restore cost, total cost |
-| `PUT /api/Billing` | month + company selection before a read | Body accepts `CompanyName` and `Date`. It mutates session-ish filter state on the vendor side — reads must set the filter immediately before each `GET`, never assume a previous call's filter persisted |
-| `PUT /api/Billing/Details` | per-user detail detail rows | Accepts `UserID` + `Date` |
-| `GET /api/Packages` | storage quota terms for `offer` | Package id, GB amounts, Glacier option, user restore limit |
-| `GET /api/Companies` | company id/name for attribution + `LicenseSettings`/`DefaultLicense`/`AllowedLicenses` per company | Full list, unpaged. License enums are int 0..33 plus -1, vocabulary unpublished |
-| `GET /api/Accounts` | account posture for terms/currency | Settings include destination/storage configuration |
-| `GET /api/Monitoring[/{userId}]` | out of scope (operational), but the emulator models it so the RMM card's `isBackupAgent` and future backup fixtures can use it | Plan rows: names, statuses, sizes, durations |
+| `get_companies`, `get_users` | Paged `companies[]` / `users[]` with `total`; user `id`, nested `company.id`, `enabled`; company `storageLimit`, `storageUsageBackup`, `storageUsageApps` | Immutable company join candidate; test non-positive limits separately from zero actual usage. Do not assume units or map a missing id by email |
+| `get_computers`, RMM filter | `id`, `hid`, `company.id`, `userAccount.id`, `apps[].applicationId`; sampled RMM-only computer had no `backupLicense` | Missing optional object is not proof of zero purchased licenses. Distinguish HID and computer UUID |
+| `get_computers`, Backup filter and a separate Apple/Linux filter | Dual-app sample and Apple sample with `backupLicense.{licenseId,licenseType,activated,validUntil,autoRenew,isTrial,isFree,status,licenseKind,isExpired}` | `licenseType` numeric; statuses/kind need interpretation. Join on verified ids, not computer label. Host and app online flags may differ |
+| `get_storage_usage`, ordered by used bytes | `total`, `rows[]` with `policyId`, `companyId`, `userId`, `hid`, `storageAccountId`, `destinationId`, `usedBytes`, `unlimited`, `limitStatus` | Point-in-time user/destination/computer detail. Preserve multiple destinations; not historical `AverageSpaceUsed` |
+| `get_company_storage_usage`, same ordering | `companies[]` with `companyId`, `usedBytes`, `unassigned`; `companyCount`, `storageAccountCount` | Counts are distinct entities, not total rows. A full page needs another read. Include the unassigned bucket outside the distinct-company count |
 
-Vendor product/pricing context (secondary sources — help.mspbackups.com
-licensing pages and an OpenMSP review; treat as context, not quotes): RMM and
-Connect per endpoint; backup per workload/instance with distinct Desktop /
-Server / Ultimate / SQL / Exchange / VM types; postpayment billed by assigned
-days excluding trials, documented monthly/annual minimums; storage billed
-separately. MSP360's own ConnectWise and HaloPSA connectors explicitly sync
-**activated license quantities and costs** and **storage billing** — the closest
-behavioural spec of what "syncing licensing and data usage" means to this
-vendor, and the acceptance bar for this card.
+Both usage tool descriptions exclude AzureVM accounts and certain inherited
+Google Apps destinations. Do not force equality to storage-account totals.
+Company filters omit unassigned rows; search narrows detail **before**
+aggregation. Reconcile only matching scope, capture time and filters. The
+available MCP tools did not expose the REST license inventory, filtered monthly
+billing, package catalog or raw Agent stats. No vendor changes are required.
 
-## Open items to close in phase 0 (live tenant)
+## Fixture ledger
 
-- [ ] Units: what scale are `CurrentSpaceUsed`/`AverageSpaceUsed`/package GBs
-      (bytes? MB? GB?), and do statement costs reconcile to an actual invoice
-      line-for-company?
-- [ ] License-type vocabulary: the 34-value enum and which types are billable
-      seats vs workload-based vs trial.
-- [ ] Does `GET /api/Licenses` reflect RMM endpoint licenses, backup licenses
-      only, or both? (The billing minimums suggest one account-wide posture.)
-- [ ] Is there any per-day history for usage, or only the daily-refreshed
-      snapshot? (Determines whether `gb_month` is the only feasible measure or
-      whether dated daily observations can be accumulated by the adapter.)
-- [ ] `PUT /api/Billing` filter semantics: scoped to the token, to the session,
-      or global? Two concurrent readers must not clobber each other's filter —
-      if it is global, the runner must serialize the two readers for this
-      provider and the adapter must say so via capabilities.
-- [ ] Currency of cost fields and whether it is discoverable.
-- [ ] Whether MSP360 partner/reseller wholesale pricing is available by API at
-      all (expected: no).
+### MF00 — manual evidence gates (T014, T015)
 
-## Emulator plan (shared with the RMM card)
+For each row record source and version, date, scope, field paths and types,
+nullable/absent behavior, timezone/units, redacted reconciliation outcome,
+owner, reviewer and status (`confirmed`, `blocked`, `unsupported`). Keep
+only schema notes and regenerated examples. Do not save raw credentials,
+responses, files, personal or commercial data. A production failure is not
+required: exercise faults and state changes against synthetic data.
 
-One package `@alga-psa/emulator-msp360` (port 4160) serves both surfaces. This
-card extends its core with licenses, packages, billing-month state and
-per-company statistics, plus controls (`set-license-count`,
-`set-license-rows`, `issue-storage-usage`, `advance-billing-month`,
-`set-billing-cost`, `expire-license`) and faults (`auth-expiry-mid-walk`,
-`billing-filter-clobber`, `licenses-shape-drift`). Scenario
-`msp360-license-lifecycle.yaml`: 40-seat pool → 36 assigned → trial rows →
-mid-month release → month advance → statement appears → conformance modes all
-green. CI: the adapter is exercised by the marketplace conformance command
-inside the existing marketplace test lane, and the emulator wire tests stay in
-the emulator workspace.
+| Owner | What would close the question | If not proven |
+|---|---|---|
+| RMM maintainer | Direct login field, Backup header, read permissions, rotation and stable account identity; verify account-change detection | No reuse of existing mappings across reconnect |
+| License reviewer | Compare unfiltered, `isAvailable=true` and `false` id sets with console paid, available, free, trial, expired and RMM-only rows. Identify duplicate, type and lifecycle rules | No authoritative paid count, inferred removal or purchase term |
+| Integration maintainer | Same scoped ids across license/user/computer/report; determine `UsersModels.Company` format, renamed and unassigned behavior | Hold ambiguous attribution at pool scope |
+| Billing reviewer | Compare a known closed company month, current month and month boundary; verify reporting timezone, date selection, date echo if any, finality and history | Provisional display only, no retroactive quantities |
+| Billing reviewer | Reconcile each counter independently to known units and scale, including GB vs GiB; compare like-for-like detail and rollup | No usage conversion, no monthly billing from a current snapshot |
+| Finance approver | Match cost components to supplier document, unit rate, currency, minimum, tax and correction policy. Identify customer vs supplier side | No markup, derived sell price or automatic publication |
+| Operator | Confirm documented reporting PUT is non-mutating, isolated across concurrent scopes and allowed for read-only integration | Disable filtered reports if unsafe; never fall back to unfiltered company data |
 
-## Gotchas
+### MF01 — shared host and tenant factory (T001, T002, T011, T016)
 
-- The dictionary-shaped license collection in the spec was produced by a .NET
-  serializer quirk (`Count/IsFixedSize/Keys/Values`); the live payload is
-  almost certainly a plain array or a keys→values map. Parse defensively;
-  phase 0 settles it. The emulator's `licenses-shape-drift` fault exists for
-  exactly this.
-- `PUT /api/Billing` is a stateful filter mutation masquerading as a read
-  helper. Never fire `GET /api/Billing` without an immediately preceding `PUT`
-  in the same reader pass.
-- Statement costs are per reporting month; the core's rule that the first poll
-  must not backdate to the invoice-period start still applies — observe the
-  month you fetched, with its own effective basis.
-- Do not double-count: plan cost + storage cost + restore cost sum to total
-  cost per row; bind whichever authority the policy selects, and let the core
-  dedupe by fingerprint/revision rather than pre-summing in the adapter.
-- License "release" is not an event you can see between two polls as a delta
-  with certainty — a row disappearing is only removal evidence under an
-  explicitly complete authoritative scope. Mark partial walks incomplete.
+Depend on RMM RF01: clock `2026-12-01T00:00:00Z`, companies `Fixture A`
+through `Fixture D`, UUIDs `00000000-0000-4000-8000-000000000001` through
+`00000000-0000-4000-8000-000000000004`. A and B mapped to separate clients,
+C discovered but unmapped, D disabled. Keep the RMM 25-host inventory
+unchanged. Synthetic licenses are independent of host count.
+
+The emulator owns wire data; the DB factory owns tenants, users, RMM and
+marketplace connections, sources, permissions, mappings, products and contract
+items. Use stable aliases in expectations, fresh physical keys per test.
+Tenant beta repeats alpha's external ids with unrelated clients. Add a second
+account and namespace as **isolation tests**, not a multi-account product.
+
+Start an in-process `EmulatorHost` with only `msp360`, dynamic control and
+wire ports. Set both deployment overrides to its origin; no live fallback.
+Use injected test-only secret references and client dependencies. Reset
+clock, auth, pages, faults, registry, journal and seeded state between cases;
+tear down host, DB and environment in `finally`. Confirm zero outbound
+traffic on import/discovery, CE, missing flags and denied work.
+
+### MF02 — inventory and offers (T003, T004, T017)
+
+Generate stable ids in the emulator. `FixtureSeat` below is deliberately not
+a claimed real license type. The test profile declares a verified synthetic
+seat vocabulary and reporting scope. Baseline is one complete array of 45:
+
+| Id range | Count | Flags / subject | Expected contribution |
+|---|---:|---|---|
+| L01–L20 | 20 | paid, taken, user UA → A | 20 assigned to A |
+| L21–L36 | 16 | paid, taken, user UB → B | 16 assigned to B |
+| L37–L40 | 4 | paid, available, no user | 4 spare paid seats, no assignment |
+| L41–L45 | 5 | trial, taken, UA | 5 labelled trials, zero paid or billable |
+
+Expected: `paid_capacity=40`, `taken_seats=36`, `available_seats=4`,
+`trial_seats=5`. One paid funding identity, one paid pool, 36 paid
+assignment subjects. Do not sum four measures. A free entitlement is not
+the same as spare **paid** capacity. Include disabled package, enabled package
+with `StorageLimit`, `RestoreLimit`, `UseRestoreLimit`, Glacier option and
+`Cost`, package rename, quota change and a second type. Re-labeling keeps
+the id; changing quota must change the terms evidence. Neither is usage.
+
+Run independently: available-only result, overlapping filtered lists,
+duplicate/conflicting ID, unknown string, missing flag, trial conversion,
+expired or free non-trial, recycled license number, workload license and
+unrecognized envelope. Only count unique eligible ids. A missing required
+classification invalidates affected totals even where valid siblings survive.
+
+### MF03 — attribution and remap (T004, T010, T015, T018)
+
+Use distinct user GUIDs UA/UB/UC/UD consistently across sources.
+`LicensesModels.UserID` → `UsersModels.ID` → verified company →
+`CompanyModel.Id` → tenant/integration mapping. Check `StatisticBilling.UserId`
+independently. Include duplicate computer names, user without company, unknown
+user, same-name companies, inconsistent id/name pair, vendor rename, mapping
+change between read and commit and disabled D.
+
+Move L36 from UB to UC **without changing taken count**. Assert
+20 A + 15 B + 1 unattributed + 4 available = 40 paid. The unallocated assignment is
+not another unused seat. No C charge. For a seeded affected binding check
+one reconciliation issue after repeated evaluations. Without a binding check
+sync diagnostics, not a guaranteed issue. Map C, approve attribution, re-run:
+20 A + 15 B + 1 C + 4 available. No new license or historic invoice rewrite.
+
+Projection-only comparison: generate a braced HID with only RMM, a dual-app
+computer with numeric license code and a Mac whose Backup app is offline.
+Keep `isFree`, `isTrial`, `isExpired`, auto-renew and availability independent.
+Do not teach the REST parser to accept MCP shapes without REST evidence.
+
+### MF04 — scoped reporting (T003, T005, T012, T019)
+
+Use a closed November 2026 and a provisional December, in UTC for the base
+case. Request `PUT /api/Billing` with `CompanyName: "Fixture A"` and
+`Date: "2026-11-01T00:00:00Z"`. Return A's `BillingModels` **in that
+response**. Separately test current `GET` with distinct values. Interleave
+A-November, B-December and B-November; the journal must show exact request
+scope, no dependent GET and no state leakage. A blank company or invalid
+date must not widen a targeted query. Missing month echo requires separate
+period validation, not an invented response field.
+
+Synthetic wire row for the A response (numbers are fake; the fixture profile
+alone defines the scale and currency):
+
+```json
+{
+  "CurrentSpaceUsed": 130,
+  "AverageSpaceUsed": 120,
+  "TotalRestore": 3,
+  "StatisticBilling": [{
+    "UserId": "10000000-0000-4000-8000-000000000001",
+    "CompanyName": "Fixture A",
+    "AverageSpace": 120,
+    "TotalVolumeRestore": 3,
+    "PlanCost": 10,
+    "StorageCost": 24,
+    "RestoreCost": 1.5,
+    "TotalCost": 35.5
+  }]
+}
+```
+
+For B use current 90, average 80, restore 2; components 6 + 16 + 1 = 23.
+Combined controls: current 220, average 200, restore 5, cost 58.50, of which
+40 is storage. Do not ingest the rollup and the same detail as additive
+facts. `PUT /api/Billing/Details` uses `UserID`, not `UserId`; return byte
+totals and `UserDetailList` separately. No N+1 detail calls by default.
+
+### MF05 — units, windows and sparse reports (T005, T015, T020)
+
+- Base profile explicitly assumes decimal GB for current/restore and a
+  monthly average expressed as GB-month. Remove the scale: expect a hold,
+  not the same conversion. Inject empty month, explicit zero, null,
+  missing field, stale reading, current-only report and late arrival.
+- Verify the half-open month boundary just before and at the next local
+  midnight, a DST-changing timezone, leap February, year rollover and a
+  first poll mid-month. Retain original observation time on replay.
+- Separate MCP-shaped oracle: A has two rows for the same user/HID on
+  different destinations (1,000,000,000 and 500,000,000 bytes), B has
+  2,000,000,000, unassigned has 250,000,000. Four detail rows, three
+  groups, two distinct companies, 3,750,000,000 bytes. At limit two the
+  grouped second page matters. Verify a company-only filter, unlimited
+  destination, at-limit and over-limit states, and an excluded destination.
+  These are byte snapshots, never a substitute monthly charge.
+
+### MF06 — monetary evidence (T006, T009, T021)
+
+Supply an approved synthetic currency and supplier document **outside**
+the wire body. Compare the MF04 control sums. Test component mismatch,
+missing or mixed ISO codes, unexpected credit, currency disagreement with
+contract, `0.1` + `0.2`, six vs seven decimals, overflow, an int64 above
+JS safe integer and fractional seats. No binary float accumulation.
+Verify `totalAmount` vs `unitAmount` and missing vs explicit zero.
+
+Positive core pricing control: with separately verified 0.20 cost per GB-month
+and a 25% markup the unit sell rate is 0.25; A 120 → 30.00, B 80 → 20.00
+before tax. Do not add plan/restore or the control total. A 20% target
+margin gives the same price by a different formula. A 25% **margin** must
+not be mistaken for 25% markup. Without approved supplier evidence keep the
+report informational. Customer charges must never feed back as supplier cost.
+
+### MF07 — normalized examples and replay (T008, T017, T022)
+
+Expected projections for one scope. Expand aliases in fixtures. Each record
+also needs matching `subject.entityFamily`, `accountScope`, `providerNamespace`,
+`observedAt`, `effective`, stable `sourceEvidenceRef`, `valueStatus` and
+`contentFingerprint`. Generate through public helpers; compare decoded values
+independently of the adapter. Blank amount/currency means absent, not zero.
+
+| Family / external id | Measure / unit | Selected expected values |
+|---|---|---|
+| `offer` / `license:FixtureSeat` | `offer_terms` / `term` | stable vendor SKU; no price |
+| `subscription_term` / `capacity:FixtureSeat` | `paid_capacity` / `seat` | `quantityValue="40.000000"`, `offerExternalId="license:FixtureSeat"`; no invented dates |
+| `pool` / `pool:FixtureSeat` | `taken_seats` / `seat` | `"36.000000"`; available and trials separate |
+| `assignment` / `assignment:L01` | `assigned_seats` / `seat` | `"1.000000"`, `poolExternalId="pool:FixtureSeat"`, stable assignee, company A |
+| `statement` / `report:2026-11:A:UA` | `storage_average` / `gb_month` | `"120.000000"`, `[2026-11-01,2026-12-01)` UTC for verified November |
+| Same report subject | `storage_cost` / `currency_unit` | `totalAmount="24.000000"`, fixture currency, no synthetic unit rate |
+
+The canonical fingerprint excludes `observedAt` but includes effective
+timestamps, revision, subject parent, evidence reference and values. It does
+not include arbitrary metadata or `assigneeExternalId`. Prove a reassignment
+changes a canonical field. Avoid using poll time in a ref. For first-observed
+records fingerprint the source fact before the runner anchors its timestamp.
+Replay with reordered rows and a later clock; compare inserted and deduplicated
+counts. Test 20→19→20 and A→B→A. A static value-only digest can lose the
+return transition. Require a verified revision or deterministic transition
+identity tied to prior accepted evidence; if unavailable, block automatic
+application of that stream until solved, not a random UUID per poll.
+
+### MF08 — bounded walks, conflicts and removal (T006, T008, T023, T024)
+
+Seed five normalized records and page size two. Expected sizes 2/2/1; cursor
+at 2, 4, null. Include a single vendor row expanding across a page, reordered
+input, invalid or foreign cursor, repeated cursor, restart and changed snapshot
+between reads. Confirm exact coverage and no skipped or duplicated facts.
+Exercise `maxPages=1` as a separate truncation case.
+
+Pause just after page one commits. Fail page two; inspect run history,
+staged vs committed pages, last complete coverage and lease release. Resume
+with unchanged data, then repeat with changed data and require controlled
+replay. Run competing workers, expired lease and stale CAS loser. An accepted
+page increments version once; a rejected transaction does not. Compare
+observation counts and billed effects separately from checkpoint versions.
+
+Remove one id from a verified complete eligible snapshot and repeat from a
+fresh baseline with filtered, incomplete, rejected, non-authoritative and
+different-window data. Only the eligible absence policy permits inference.
+For `explicit_only`, absence alone never removes. A confirmed release row
+with `IsTaken=false` is an explicit quantity change, not a disappeared license.
+
+### MF09 — failure, isolation and permissions (T002, T006, T011, T016, T025)
+
+Inject 401 on a later read then success; 401 again after re-login; 429 with
+and without `Retry-After`; 503; timeout; malformed envelope; redirect;
+oversize response and wrong-company report. Verify attempts, bounded virtual
+delay, `MarketplaceReaderError` classification, safe field rejection and
+absence of fallback calls. Scan logs, persisted metadata, checkpoints, errors,
+workflow payloads and customer output for synthetic credential and PII canaries.
+
+Exercise CE, EE flags off/on independently, settings reader/editor, billing
+reader/editor, invoice-only access, low tier, missing source, foreign source,
+paused connection, revoked entitlement after enqueue, credential rotation,
+disconnection, cold worker and same external ids in tenant beta. Count calls
+to both HTTP and secret resolution. Denied jobs cannot invoke a reader; a
+missing required ref fails preflight without contacting MSP360.
+
+### MF10 — full billing path (T009, T026)
+
+Use `ee/tests/integration/marketplaceSharedPoolCutover.integration.test.ts`
+for the migrated-DB setup pattern. Exercise real operations, not inserts
+straight into observation or invoice tables. Use separate bindings/contracts
+for competing authorities, not overlapping rules on one item.
+
+1. Run both readers. Map product, funding subscription and pool, add funding
+   link, approve A/B shares, bind A and B and inspect pool capacity.
+2. Base period `[2026-12-01, 2027-01-01)` UTC. Release L20 on December 16 at
+   00:00. For assigned daily proration A has 20 × 15 + 19 × 16 = 604 seat-days;
+   B has 16 × 31 = 496. At a synthetic 31 per seat/month the before-tax
+   assigned amounts are 604 and 496. A's full-period baseline was 620, so
+   adjustment is -16 if already billed on that baseline. Do not apply twice.
+3. Compare unchanged purchased 40 and residual 4→5. Repeat against fixed
+   `contracted`, `cost_only`, `procured` and non-prorating controls. A held
+   unsupported path cannot be marked as passing the positive test.
+4. Exercise MF06 on a separate storage line. Trace input through core-supported
+   quantity and cost paths, pricing decision, draft, snapshot and customer
+   presentation. Block unsupported fractional binding or missing cost authority.
+
+### MF11 — issue and invoice corrections (T010, T027)
+
+Evaluate MF03 twice. Check issue identity, occurrence history, acknowledge,
+map, retry and resolve with appropriate roles. Include stale and conflicting
+evidence. Correct the November storage value before issue and then after
+finalization. Compare persisted snapshot and segment identities, totals,
+invoice HTML/PDF and authorized portal output. No duplicate adjustment,
+restatement, other-client data, raw identity or supplier margin disclosure.
+
+### MF12 — renewal and workflow (T028)
+
+Run a monthly term with neither deadline (no occurrence), a real cancellation
+date ahead of renewal (cancellation wins), renewal-only (labelled fallback),
+an expired term and disabled rule. Evaluate before, at and after the lead
+boundary twice. Compare business occurrence keys, not generated job ids.
+Replaying a sync must not send a second workflow event for the same window.
+
+### MF13 — portability and rollback (T029)
+
+Use upstream `server/test-utils/marketplacePricingFixture.ts` with the
+`stays` cases and `server/src/lib/migrations/ampWorkspaceMarketplacePricing.db.test.ts`
+after integrating #5164. Export tenant A and import into a clean destination.
+Check exclusion counts, disabled renewal rules, held assignments, finalized
+segments, omitted drafts and missing provider credentials. No network calls
+until reconnection and review. Repeat with an older supported export. Pause
+ingestion during correction and verify RMM inventory and historical invoice
+views survive. Document any manual mapping rebuild.
+
+### MF14 — CI and release evidence (T007, T012, T013, T030)
+
+Use `packages/emulators/msp360/tests/` for wire tests, the EE integration
+directory for reader/transport tests, and existing `server/src/test/integration/marketplace*`
+suites as the core assertion reference. Keep scalar normalization and mapper
+fixtures in unit tests. The YAML drives vendor state, **not** Alga billing.
+
+| Planned control | State change and independent observation |
+|---|---|
+| `set-license-count`, `set-license-rows` | Generate base cohort or replace explicit rows. Inspect both availability variants and deterministic ids |
+| `release-license`, `expire-license` | Change one synthetic license only; distinguish release, expiry and disappearance. Emulator controls, not vendor API writes |
+| `set-package`, `issue-storage-usage` | Change quota vs consumption independently; verify current, monthly and restore fields |
+| `advance-billing-month`, `set-billing-cost` | Freeze prior fixture values, open next month, then explicitly revise one selected report |
+| `auth-expiry-mid-walk`, `licenses-shape-drift`, `billing-scope-mismatch` | Target one request, verify the journal and reset; use inherited rate, timeout and transport faults |
+
+Scenario `packages/emulators/suite/scenarios/msp360-license-lifecycle.yaml`:
+reset → seed MF02 → assert 40/36/4 plus 5 trial → release → assert 40/35/5
+→ advance month → fetch report → revise one cost → replay → reset. Run the
+RMM scenario before and after. Confirm no changed company ids, leaked faults
+or duplicate catalog entries. Update `packages/emulators/PROTOCOL_PARITY.md`
+with documented routes, chosen emulator behavior and unresolved live gates.
+
+## Verification sequence
+
+Planned commands from repository root **after implementation**. These are
+not results from this planning review.
+
+```sh
+npm run marketplace:conformance -- --mode all
+npm run marketplace:conformance -- --adapter ee/server/src/__tests__/integration/fixtures/msp360/adapter.ts --mode all --page-size 2
+npm run guard:ee-import-counterparts
+npm run typecheck --workspace server
+npm run typecheck --workspace ee/server
+npm run test:i18n
+```
+
+Provide the test adapter module as a mode map (`procurement`, `consumption`,
+`combined`) using the real factory and injected synthetic transport, directory
+and credential resolution. No module import may start a server. The CLI
+creates its own migrated PostgreSQL database and synthetic scopes. Supply a
+compact complete first snapshot stream in every mode, at least one accepted
+observation per stream and evidence valid at `2026-12-20T00:00:00Z` that
+becomes stale by `2027-06-01T00:00:00Z`. Do not weaken coverage assertions or pretend a live partial
+feed is authoritative. Run the larger lifecycle separately over HTTP.
+
+In CI retain the mode report, scenario result, redacted request counts,
+pre/post evidence and invoice assertions, and list of blocked capabilities.
+No live secrets, network dependency on MSP360 or production fixtures. Confirm
+the guide, runbook and parity section agree with enabled behavior before
+handing off to a billing reviewer.

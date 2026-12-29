@@ -2,92 +2,211 @@
   {
     "id": "T001",
     "slice": "S1",
-    "description": "Registration contract: importing the adapter module performs no I/O and leaves the default provider registry empty; discovery returns frozen capabilities naming both reader kinds without touching readers or secrets; contract version is 1.0; credential requirements carry storageMode tenant_secret_ref with no raw values",
+    "description": "MF01: import leaves the default registry empty. Bootstrap settings and worker registries independently twice, reject a conflicting descriptor, and discover frozen contract 1.0 metadata without reader calls or secret access.",
     "implemented": false,
     "featureIds": ["F002", "F003"]
   },
   {
     "id": "T002",
     "slice": "S1",
-    "description": "Connection bridging: with the RMM card's connection configured, the marketplace runner resolves the same tenant secrets and marks the same connection; disconnecting disconnects both surfaces; CE builds register nothing and answer edition_unavailable",
+    "description": "MF01/MF09: repeat setup against the active RMM integration. Verify one marketplace connection with the requested sources and Backup references only. Reject foreign, inactive or changed accounts. Rotation requires retest; disconnect leaves history intact.",
     "implemented": false,
-    "featureIds": ["F003", "F002"]
+    "featureIds": ["F003", "F014"]
   },
   {
     "id": "T003",
     "slice": "S2",
-    "description": "Procurement pages against the emulator: offers carry stable namespaced ids across syncs; terms are reconciliation-cycle for monthly postpayment with the documented minimums as floor evidence; each statement is dated to its reporting month and company-filtered, with the Billing filter set immediately before every read",
+    "description": "MF02/MF04: replay renamed packages, changed quota, disabled offers and a second type. Preserve product identity, revise changed terms, fund only verified paid capacity, and keep dated statements separate from configured limits.",
     "implemented": false,
-    "featureIds": ["F004"]
+    "featureIds": ["F004", "F019"]
   },
   {
     "id": "T004",
     "slice": "S3",
-    "description": "Consumption pages against the emulator: a 40-seat pool with 36 taken forms one integer pool with the residual visible at pool scope; five trial rows never join the billable pool; a mid-month release produces exactly one dated change; assignments resolve only through existing company mappings and unattributed shares remain at pool scope",
+    "description": "MF02/MF03: 45 unique rows yield 40 paid capacity, 36 assignments split A 20/B 16, four available and five separate trials. An unmapped taken license does not become available or billable.",
     "implemented": false,
-    "featureIds": ["F005"]
+    "featureIds": ["F005", "F020"]
   },
   {
     "id": "T005",
     "slice": "S3",
-    "description": "Storage measures: CurrentSpaceUsed and AverageSpaceUsed land as distinct measures with distinct effective-date bases and declared units; TotalRestore carries its own measure; nothing is backdated to the invoice-period start on a first poll",
+    "description": "MF04/MF05: independently reconcile 220 current, 200 monthly average and 5 restored in the synthetic profile. Do not combine snapshots, rollups and detail. Removing the scale blocks conversion.",
     "implemented": false,
-    "featureIds": ["F005", "F006"]
+    "featureIds": ["F015", "F021"]
   },
   {
     "id": "T006",
     "slice": "S4",
-    "description": "Vocabulary and error handling: an unknown license type yields a structured row rejection with evidence reference and no pool mutation; a 429 or timeout classifies retryable and the runner resumes from the last checkpoint; an auth failure mid-walk re-logs in once and resumes at the offset rather than restarting",
+    "description": "MF06/MF08/MF09: verify unsupported measure, invalid numeric row, malformed page, timeout, 429, 503 and 401 classifications. One re-login retries the exact request. Exhaustion stops without committing the failed page.",
     "implemented": false,
-    "featureIds": ["F006", "F007"]
+    "featureIds": ["F006", "F007", "F015", "F017"]
   },
   {
     "id": "T007",
-    "slice": "S5",
-    "description": "Conformance: npm run marketplace:conformance exits 0 for the adapter in procurement, consumption and combined modes, and the msp360-license-lifecycle scenario replays green against a host serving only the msp360 emulator",
+    "slice": "S5b",
+    "description": "MF14: run the actual adapter mode map through procurement, consumption and combined conformance with page size two. Check accepted evidence per stream, replay, rejection, scope isolation, complete vs partial coverage and stale resolution.",
     "implemented": false,
-    "featureIds": ["F008", "F007"]
+    "featureIds": ["F008", "F018"]
   },
   {
     "id": "T008",
     "slice": "S6",
-    "description": "Idempotency and checkpoints: re-running an identical sync creates no new revisions and advances no checkpoint twice; a late-arriving older observation is admitted without clobbering the newer value; dedup keys survive a provider identity collision across tenants",
+    "description": "MF07/MF08: replay identical evidence with reordered input and later observation time. No new facts or effects, one checkpoint version increment per committed page. Older evidence cannot replace newer state or cross tenant boundaries.",
     "implemented": false,
-    "featureIds": ["F009"]
+    "featureIds": ["F009", "F016", "F017"]
   },
   {
     "id": "T009",
     "slice": "S6",
-    "description": "Binding and billing proof: a scripted binding of a seats-follow-allocated contract line to the license pool turns a mid-period release into dated quantity segments with correct true-up; a storage line priced by a markup policy bills from statement cost; both invoice evidence snapshot segments carry company attribution and sell-side-safe fields",
+    "description": "MF06/MF10: run the full migrated-DB path through funding, binding and invoicing. Assert A's single December 16 release, B unchanged, and one residual. Separately prove approved storage pricing or a hold with no incompatible invoice line.",
     "implemented": false,
-    "featureIds": ["F009"]
+    "featureIds": ["F009", "F022", "F023", "F024"]
   },
   {
     "id": "T010",
     "slice": "S6",
-    "description": "Issue queue: licenses for an unmapped company open exactly one reconciliation issue across repeated syncs, produce no charge, and resolve cleanly once the company is mapped and evidence re-flows",
+    "description": "MF03/MF11: unbound attribution failure appears in sync health. Re-evaluate an affected binding twice for one open issue, no C charge. Acknowledge, map, approve and retry; resolve without duplicate charges.",
     "implemented": false,
-    "featureIds": ["F010"]
+    "featureIds": ["F010", "F020"]
   },
   {
     "id": "T011",
     "slice": "S6",
-    "description": "Flag posture: with marketplace-core off, no surface this card lights up is present in Community Edition or inert-but-absent in Enterprise, and the runner performs zero MSP360 requests",
+    "description": "MF01/MF09: verify CE, all four EE flag combinations, unavailable flag evaluation and missing integration or advanced asset entitlement. Verify settings, subscription surfaces and job access separately; denied paths make zero vendor requests.",
     "implemented": false,
-    "featureIds": ["F002", "F003"]
+    "featureIds": ["F002", "F013"]
   },
   {
     "id": "T012",
-    "slice": "S5",
-    "description": "Emulator wire contract: licenses payload shape variants (plain array versus keyed map) are served and faulted, the billing filter clobber fault reproduces the stateful-filter hazard, and month advance plus cost controls change only what their descriptions claim",
+    "slice": "S5a",
+    "description": "MF04/MF14: test array vs invalid envelope, scope mismatch, auth expiry and isolated month/cost controls. Replay both lifecycle scenarios from reset in either order, checking journal, stable ids, clocks and RMM state.",
     "implemented": false,
-    "featureIds": ["F007"]
+    "featureIds": ["F007", "F008", "F019"]
   },
   {
     "id": "T013",
     "slice": "S7",
-    "description": "Guard and typecheck gates: the ee-import counterpart guard, server typecheck, ee/server typecheck and translation validation all pass with the adapter and docs added",
+    "description": "MF14: run the EE import counterpart guard, both server typechecks and translation checks. Compare localized activation, partial, stale, retry and hold states to the operator runbook and capability matrix.",
     "implemented": false,
-    "featureIds": ["F011", "F012"]
+    "featureIds": ["F011", "F012", "F027"]
+  },
+  {
+    "id": "T014",
+    "slice": "S0",
+    "description": "MF00 manual: verify login response, accepted header and account boundary. Compare omitted, true and false availability filters against known inventory, including RMM-only, free, trial and expired cases. Record unsupported classifications explicitly.",
+    "implemented": false,
+    "featureIds": ["F001"]
+  },
+  {
+    "id": "T015",
+    "slice": "S0",
+    "description": "MF00/MF03/MF05 manual: verify user/company joins, filtered report safety, month boundaries, scale, currency and closed-period supplier reconciliation. Record evidence by field; MCP-only comparisons cannot approve REST or billing.",
+    "implemented": false,
+    "featureIds": ["F001", "F019", "F020", "F023"]
+  },
+  {
+    "id": "T016",
+    "slice": "S1",
+    "description": "MF01/MF09: cold-start the registered job via the actual worker. Compare permitted manual run and retry with paused, revoked after enqueue, stale rotation, wrong tenant and missing source. No implicit schedule or inventory shutdown.",
+    "implemented": false,
+    "featureIds": ["F002", "F003", "F013", "F014"]
+  },
+  {
+    "id": "T017",
+    "slice": "S4",
+    "description": "MF02/MF07: assert family-specific values, subject links and canonical units. Duplicate or conflicting ids, recycled numbers, trial conversion, unknown strings and numeric company codes must not produce fictitious paid capacity.",
+    "implemented": false,
+    "featureIds": ["F004", "F005", "F006", "F016"]
+  },
+  {
+    "id": "T018",
+    "slice": "S3",
+    "description": "MF03: test exact id, unique name, rename, duplicate name, absent user, conflicting evidence, disabled D and remap during a read. Preserve 20 A, 15 B, one unattributed and four available until C is approved. Do not join on labels or infer seats from installed apps.",
+    "implemented": false,
+    "featureIds": ["F005", "F020"]
+  },
+  {
+    "id": "T019",
+    "slice": "S2",
+    "description": "MF04: interleave A/B across two months. Assert exact PUT body, direct report consumption, independent current GET and optional detail UserID casing. Reject widened or contradictory scope; do not infer finality.",
+    "implemented": false,
+    "featureIds": ["F006", "F019"]
+  },
+  {
+    "id": "T020",
+    "slice": "S3",
+    "description": "MF05: test DST, leap February, year boundary, late reports, explicit zero vs absent, stale and mid-month first observation. Projection-only control has four rows, three groups and 3750000000 bytes, not a monthly quantity.",
+    "implemented": false,
+    "featureIds": ["F015", "F021"]
+  },
+  {
+    "id": "T021",
+    "slice": "S6",
+    "description": "MF06: reconcile 35.50 + 23.00 = 58.50, storage component 40.00. Verify markup vs margin and approved sell rates. Hold mismatched currency, customer charges and unreconciled totals. Exercise unsafe int64, scale, credit and fractional-seat rejection.",
+    "implemented": false,
+    "featureIds": ["F015", "F023"]
+  },
+  {
+    "id": "T022",
+    "slice": "S4",
+    "description": "MF07: verify 20 to 19 to 20, A to B to A and corrected then restored report values. Persist each real transition once, not once per poll. Block automatic application if the source cannot distinguish revisions.",
+    "implemented": false,
+    "featureIds": ["F016"]
+  },
+  {
+    "id": "T023",
+    "slice": "S4",
+    "description": "MF08: five normalized records yield pages 2/2/1. Interrupt page two and resume on another worker. Test expired lease, competing CAS loser, max-pages stop, foreign or stuck cursor and changed digest. Preserve committed evidence without billing an incomplete walk.",
+    "implemented": false,
+    "featureIds": ["F017", "F018"]
+  },
+  {
+    "id": "T024",
+    "slice": "S4",
+    "description": "MF08: compare eligible complete absence with explicit-only, filtered, rejected, different-window and partial snapshots. Only the eligible scope infers removal. Explicit release changes assignment and availability without reducing capacity.",
+    "implemented": false,
+    "featureIds": ["F005", "F018"]
+  },
+  {
+    "id": "T025",
+    "slice": "S6",
+    "description": "MF09: matrix settings, billing, invoice and client permissions across tenants. Reject arbitrary, missing and undeclared secret refs. Verify synthetic canaries absent from diagnostics, jobs, checkpoints, persisted evidence, events and portal responses.",
+    "implemented": false,
+    "featureIds": ["F003", "F013", "F024"]
+  },
+  {
+    "id": "T026",
+    "slice": "S6",
+    "description": "MF10: compare assigned 604/496 seat-days and a single -16 adjustment against an already billed A baseline. Test fixed, cost-only, procured and non-prorating controls, invalid overlaps, missing funding link and incompatible storage units.",
+    "implemented": false,
+    "featureIds": ["F009", "F022", "F023"]
+  },
+  {
+    "id": "T027",
+    "slice": "S6",
+    "description": "MF11: correct draft then finalized evidence and remap. Compare immutable issued snapshot, segment totals, permitted adjustment, rendered appendix and client portal. No supplier costs or other clients in customer output.",
+    "implemented": false,
+    "featureIds": ["F010", "F024"]
+  },
+  {
+    "id": "T028",
+    "slice": "S6",
+    "description": "MF12: scan twice before, at and after the lead boundary. Check cancellation precedence, renewal fallback, expired and disabled cases, no dates and no duplicate workflow occurrence.",
+    "implemented": false,
+    "featureIds": ["F025"]
+  },
+  {
+    "id": "T029",
+    "slice": "S6",
+    "description": "MF13: export and import supported AMP versions. Compare omitted operational records, inactive dependent rules, disabled renewals and retained final segments. No credentials or automatic provider calls before explicit review.",
+    "implemented": false,
+    "featureIds": ["F026", "F024"]
+  },
+  {
+    "id": "T030",
+    "slice": "S7",
+    "description": "MF14: follow the runbook from a disabled tenant through two periods, inject drift, suspend application and recover. Verify retained invoices, independent RMM, parity ledger, redacted CI artifacts and sign-off per enabled measure.",
+    "implemented": false,
+    "featureIds": ["F011", "F012", "F026", "F027"]
   }
 ]

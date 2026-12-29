@@ -1,85 +1,191 @@
 [
   {
     "id": "F001",
-    "description": "Phase 0: on a live MSP360 tenant, confirm billing field units, invoice reconciliation per company, the license-type enum vocabulary, the licenses payload shape, whether RMM endpoint licenses appear in GET /api/Licenses, and the scope of the PUT /api/Billing filter mutation; record answers in SCRATCHPAD.md",
+    "slice": "S0",
+    "description": "Record field-level evidence for account identity, license scope, company attribution, terms, report isolation, units, currency and supplier reconciliation. Distinguish direct verification, MCP projections and synthetic examples.",
     "implemented": false,
-    "prdRefs": ["Section 2", "Open items"]
+    "prdRefs": ["Wire contract", "What the live MCP samples establish", "8. Decisions and release risks"]
   },
   {
     "id": "F002",
     "slice": "S1",
-    "description": "Register provider msp360 against marketplace contract 1.0 with procurement and consumption readers, capability metadata only at discovery, zero I/O and zero registration on module import, and credentials declared as tenant_secret_ref reusing the RMM card's Backup API secrets",
+    "description": "Expose contract 1.0 procurement and consumption descriptors through an explicit, idempotent EE bootstrap for settings and workers. Keep imports and discovery free of I/O and tenant state.",
     "implemented": false,
-    "prdRefs": ["Section 2", "Decisions"]
+    "prdRefs": ["Registration, connection and job lifecycle", "Capability matrix and normalized records"]
   },
   {
     "id": "F003",
     "slice": "S1",
-    "description": "Connection bridging: the marketplace runner consumes the msp360 connection and tenant secrets created by the RMM card through the existing rmm_integrations row, with no second credential copy and no second HTTP layer",
+    "description": "Provision marketplace connections and sources through core operations against the active tenant's RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
     "implemented": false,
-    "prdRefs": ["Section 2"]
+    "prdRefs": ["Registration, connection and job lifecycle"]
   },
   {
     "id": "F004",
     "slice": "S2",
-    "description": "Procurement reader: license-type and storage-quota offers with stable namespaced identities, reconciliation-cycle subscription terms with postpayment floor semantics, and dated per-month statements from the Billing endpoints with company filtering applied immediately before each read",
+    "description": "Read license and package offers, verified subscription funding and period statements. Preserve stable product identity across renames; never infer purchased capacity or price from company configuration.",
     "implemented": false,
-    "prdRefs": ["Section 2", "Section 3"]
+    "prdRefs": ["Capability matrix and normalized records", "Product and pool setup"]
   },
   {
     "id": "F005",
     "slice": "S3",
-    "description": "Consumption reader: integer seat pools aggregated per license type with trial rows separated as their own labelled observation, assignments attributed only through existing company mappings, gb_month storage usage keeping daily and monthly measures with distinct date bases, and removal inferred only under explicitly complete authoritative scopes",
+    "description": "Report taken and available balances and one assignment per eligible paid license. Separate trial evidence, free entitlements, expired rows, unknown types and unattributed usage.",
     "implemented": false,
-    "prdRefs": ["Section 2", "Decisions"]
+    "prdRefs": ["Company attribution", "Capability matrix and normalized records"]
   },
   {
     "id": "F006",
     "slice": "S4",
-    "description": "Measure vocabulary handling: explicit units, value types and currency requirements per measure, unknown license types become row-level rejections rather than silent zeros, and MarketplaceReaderError classification for retryable, invalid-credentials and unsupported-measure failures",
+    "description": "Decode documented envelopes, classify credential, retryable and unsupported-measure errors, and reject malformed rows without making affected totals authoritative.",
     "implemented": false,
-    "prdRefs": ["Section 2"]
+    "prdRefs": ["Wire contract", "Pagination, checkpoints and failures"]
   },
   {
     "id": "F007",
-    "slice": "S5",
-    "description": "Emulator extension on the shared msp360 package: licenses, packages, per-company billing statistics and billing-month state wire surface, controls for license counts, storage usage, month advance and cost, and faults for mid-walk auth expiry, billing-filter clobber and licenses payload shape drift",
+    "slice": "S5a",
+    "description": "Extend the shared RMM emulator with deterministic license lists, packages, users, report responses, lifecycle controls, request journal, reset and targeted faults.",
     "implemented": false,
-    "prdRefs": ["Section 6 S5", "Emulator plan"]
+    "prdRefs": ["CI and emulator", "Wire contract"]
   },
   {
     "id": "F008",
-    "slice": "S5",
-    "description": "Conformance in CI: the adapter passes npm run marketplace:conformance in procurement, consumption and combined modes, and the msp360-license-lifecycle scenario runs green, both wired into existing lanes with no new workflow",
+    "slice": "S5b",
+    "description": "Add a fixture-backed adapter mode map exercising real readers and normalization. Run conformance on migrated PostgreSQL and both lifecycle scenarios in existing CI lanes.",
     "implemented": false,
-    "prdRefs": ["Section 6 S5", "Section 7"]
+    "prdRefs": ["CI and emulator", "Required proof"]
   },
   {
     "id": "F009",
     "slice": "S6",
-    "description": "End-to-end proof against the emulator through real application and database paths: sync runs commit evidence, pools form with residuals visible exactly once, a scripted operator binding drives one dated contract quantity change, and an invoice evidence snapshot segment appears with company attribution",
+    "description": "Prove the operations-to-invoice path using mapped subjects, subscription funding, pool links, authorized allocations and dated bindings. Show residual capacity once.",
     "implemented": false,
-    "prdRefs": ["Section 6 S6", "Section 7"]
+    "prdRefs": ["Product and pool setup", "Quantity authority", "Required proof"]
   },
   {
     "id": "F010",
     "slice": "S6",
-    "description": "Reconciliation behaviour: an unmapped company's licenses open exactly one issue across repeated syncs and produce no charge, and identical re-syncs advance no checkpoint twice and create no new revisions",
+    "description": "Expose attribution problems in sync health; reconcile a bound unresolved identity to one issue. Support review, remap, retry and resolution without double charging.",
     "implemented": false,
-    "prdRefs": ["Section 5", "Section 7"]
+    "prdRefs": ["Company attribution", "Settings and triage"]
   },
   {
     "id": "F011",
     "slice": "S7",
-    "description": "Operator documentation at docs/integrations/msp360-marketplace.md covering the credential reuse, what syncs and what does not, trial and unattributed handling, and the assumed-list naming measures that are emulator-verified only",
+    "description": "Publish an operator runbook for activation, measured capabilities, attribution, statement checks, retries, reconnect, transfer and safe suspension.",
     "implemented": false,
-    "prdRefs": ["Section 6 S7", "Section 7"]
+    "prdRefs": ["Rollout and rollback", "Users and flows"]
   },
   {
     "id": "F012",
-    "slice": "S1",
-    "description": "Adapter author guide update naming msp360 as the first live provider with its capability matrix and sample normalized records",
+    "slice": "S7",
+    "description": "Update the adapter author guide and emulator parity ledger with verified shapes, normalized examples, proposed capabilities and unresolved gates, without live customer data.",
     "implemented": false,
-    "prdRefs": ["Section 7"]
+    "prdRefs": ["Rollout and rollback", "CI and emulator"]
+  },
+  {
+    "id": "F013",
+    "slice": "S1",
+    "description": "Enforce edition, flags, tenant entitlements and action-specific permissions in setup and execution. Revalidate connection and source when sessionless work runs.",
+    "implemented": false,
+    "prdRefs": ["Edition, authorization and data handling"]
+  },
+  {
+    "id": "F014",
+    "slice": "S1",
+    "description": "Execute manual sync and retry through the registered ingest job. Block queued or resumed work on pause, changed account, disconnect or stale credential generation. Preserve independent RMM inventory.",
+    "implemented": false,
+    "prdRefs": ["Registration, connection and job lifecycle", "Settings and triage"]
+  },
+  {
+    "id": "F015",
+    "slice": "S4",
+    "description": "Validate lossless numeric tokens, integer seats, decimal scale, unit, sign and currency before fingerprinting. Keep unsupported, missing, stale, removed and explicit zero distinct.",
+    "implemented": false,
+    "prdRefs": ["Identity, amounts and dates", "Capability matrix and normalized records"]
+  },
+  {
+    "id": "F016",
+    "slice": "S4",
+    "description": "Use scope-bound subject keys and evidence references. Deduplicate replay without losing real reassignments, return transitions, older evidence or revised reports.",
+    "implemented": false,
+    "prdRefs": ["Identity, amounts and dates"]
+  },
+  {
+    "id": "F017",
+    "slice": "S4",
+    "description": "Bound normalized pages after expansion. Validate checkpoint scope, source digest, window and progress across workers; stop safely on stale snapshot or cursor drift.",
+    "implemented": false,
+    "prdRefs": ["Pagination, checkpoints and failures"]
+  },
+  {
+    "id": "F018",
+    "slice": "S4",
+    "description": "Declare exact per-stream coverage and removal semantics. Infer absence only for verified complete authoritative scopes with an eligible policy; distinguish explicit release.",
+    "implemented": false,
+    "prdRefs": ["Pagination, checkpoints and failures", "Required proof"]
+  },
+  {
+    "id": "F019",
+    "slice": "S2",
+    "description": "Read scoped reports from the Billing PUT response itself. Validate company, month and finality independently and quarantine conflicting or unverified reports.",
+    "implemented": false,
+    "prdRefs": ["Wire contract", "Identity, amounts and dates"]
+  },
+  {
+    "id": "F020",
+    "slice": "S3",
+    "description": "Resolve license and reporting users through scoped company mappings. Require unique directory matches and effective-dated approval for changes; do not guess a client.",
+    "implemented": false,
+    "prdRefs": ["Company attribution"]
+  },
+  {
+    "id": "F021",
+    "slice": "S3",
+    "description": "Represent current storage, monthly average and restore separately with verified scales, timezone boundaries and period metadata. Do not add summary and detail or backdate a first observation.",
+    "implemented": false,
+    "prdRefs": ["Capability matrix and normalized records", "Identity, amounts and dates"]
+  },
+  {
+    "id": "F022",
+    "slice": "S6",
+    "description": "Demonstrate assigned, procured, contracted and cost-only authorities on separate contracts with prorating and non-prorating controls. Prevent repeated applications and overlapping authorities.",
+    "implemented": false,
+    "prdRefs": ["Quantity authority", "Monetary and storage acceptance gate"]
+  },
+  {
+    "id": "F023",
+    "slice": "S6",
+    "description": "Reconcile cost components against supplier evidence. Prove compatible fractional quantity and approved unit-cost inputs before applying markup or margin; leave unsupported storage evidence unbilled.",
+    "implemented": false,
+    "prdRefs": ["Monetary and storage acceptance gate"]
+  },
+  {
+    "id": "F024",
+    "slice": "S6",
+    "description": "Retain finalized invoice snapshots across corrections and remaps. Restrict client-facing segments to authorized sell-side facts and redact sensitive data from operational outputs.",
+    "implemented": false,
+    "prdRefs": ["Settings and triage", "Edition, authorization and data handling"]
+  },
+  {
+    "id": "F025",
+    "slice": "S6",
+    "description": "Use verified cancellation or renewal dates for workflow occurrences. Suppress invented deadlines and duplicate events on repeated scans.",
+    "implemented": false,
+    "prdRefs": ["Renewal"]
+  },
+  {
+    "id": "F026",
+    "slice": "S6",
+    "description": "Prove selective AMP portability, inactive imported rules, retained finalized evidence and explicit reauthorization before re-reading provider data.",
+    "implemented": false,
+    "prdRefs": ["Tenant portability", "Rollout and rollback"]
+  },
+  {
+    "id": "F027",
+    "slice": "S7",
+    "description": "Gate release on compatibility checks, translated operator states, evidence review by measure, safe rollback and a documented recovery drill.",
+    "implemented": false,
+    "prdRefs": ["Required proof", "Rollout and rollback", "8. Decisions and release risks"]
   }
 ]
