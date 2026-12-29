@@ -1,0 +1,239 @@
+[
+  {
+    "id": "T001",
+    "description": "RF01-RF03 wire contract: static RMM bearer (no grant), Backup login and separate header modes, fleet query vs Backup path paging, stat envelopes, per-device routes and each documented fault including drift, timeout and malformed identities.",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F020",
+      "F006"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "RF02 connection lifecycle: save makes no request, settings return presence only, Backup failure reports the successful RMM probe but blocks activation and inventory writes. Persistent 401 shows reconnect guidance; both current probes must pass.",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F005",
+      "F006"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Company discovery and mapping: discovery lists companies with their MSP360 ids and creates no clients and enables no sync; rediscovery after a vendor rename updates names and preserves mappings; removing a company leaves its assets alone; re-mapping a company to another client routes through the existing move-assets confirmation",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Device sync against the emulator with a real migrated database: mapped companies produce assets with every mapped field; hosts of unmapped companies are never written; hosts with no Backup company appear in the Unmapped report; a braces/case-different hid still joins; a second sync creates no duplicates and updates changed fields only",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F008",
+      "F009",
+      "F010",
+      "F011"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Sync safety: a partial or failed walk writes nothing at all; duplicate hids across pages are rejected before ingest; a mapping whose client changed mid-run is re-checked under lock and that company's ingest is skipped; a host absent from a listing is left alone",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F009",
+      "F011"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Rate limiting and budget: a 429 is retried after Retry-After without failing the sync; the throttle is shared across both hosts and across sync, alert poll and interactive refresh; a manual sync's inline software calls never exceed the configured inline cap",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F006",
+      "F013",
+      "F014"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "RF06: one scheduled fleet walk, bounded oldest-first writes, no per-device fan-out. Check omitted vs explicitly empty software, failed last page, targeted refresh, preserved timestamps and OS vs application updates.",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "RF08: register a dedicated MSP360 strategy on the shared EE device schedule. Check provider imports do not depend on another adapter. Enabling it refreshes assets without manual action; CE exposes no provider.",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F012",
+      "F004"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "RF09: directory-listed RMM-only, confirmed dual-app, Backup offline and unknown installation evidence. Require positive installation, not directory presence, for Backup links. Verify HTTPS origins and zero network calls from remoteControlTypes.",
+    "implemented": false,
+    "slice": "S2",
+    "featureIds": [
+      "F015",
+      "F016"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Remote Access UI: operator template links render alongside provider links in the same dropdown; an asset with neither source shows the existing none-available state rather than a broken button; launch requires asset update plus the rmm execute-command permission",
+    "implemented": false,
+    "slice": "S2",
+    "featureIds": [
+      "F017",
+      "F015"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Alert lifecycle against the emulator: a host taken offline past the grace period opens exactly one ticket across repeated polls; recovery closes it; pending-reboot, active-alert and critical-SMART signals each trigger and recover; a partial or failed stat page produces uncertain evidence and opens nothing",
+    "implemented": false,
+    "slice": "S3",
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Alert scheduling and rules UI: enabling any signal creates the polling schedule and clearing the last one retires it; signals are opt-in per integration; the rule editor hides the reset-when-ticket-closes switch for msp360; unmapped companies produce no observations",
+    "implemented": false,
+    "slice": "S3",
+    "featureIds": [
+      "F019",
+      "F018"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Edition and CE stub coverage: the Community Edition build contains no MSP360 provider code, the tile is absent, the strategy and settings actions resolve to inert stubs, and the EE-import counterpart guard passes",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Secret hygiene: neither the RMM bearer nor the Backup password nor a console URL appears in logs, error messages, settings responses or asset metadata, asserted by scanning captured output of an emulator-driven sync",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F006",
+      "F010",
+      "F015"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "RF08: every new label resolves in its English namespace and translated locales. Check generated xx and yy markers and preserved interpolation placeholders in both pseudo-locales.",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "CI wiring: the emulator suite test asserts msp360 is present with defaultPort 4160 and a unique port, the e2e workflow's emulator test list and image pin include it, and the lifecycle scenario runs green against a host started with only the msp360 emulator",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F021",
+      "F020"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Documentation accuracy: docs/integrations/msp360.md names every behaviour that is emulator-verified only, and PROTOCOL_PARITY.md's MSP360 section distinguishes documented facts from emulator choices, cross-checked against the OpenAPI snapshots in evidence/",
+    "implemented": false,
+    "slice": "S1",
+    "featureIds": [
+      "F022",
+      "F021"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Authorization and entitlement: settings actions deny a user without system_settings and a tenant without ADVANCED_ASSETS, presenting as not-found; the sessionless device-sync strategy and the alert fetcher refuse to call the vendor for a non-entitled tenant; remote launch requires rmm:execute_command, and a user without it gets no launch even though the entries still render",
+    "implemented": false,
+    "slice": "S3",
+    "featureIds": [
+      "F005",
+      "F018",
+      "F012",
+      "F015"
+    ]
+  },
+  {
+    "id": "T019",
+    "slice": "S0",
+    "description": "RF00 manual gate: compare direct and projected schemas, auth mode, state vocabulary, timestamps, units, paging, platform membership and URL templates with reviewed field evidence. Record confirmed versus blocked per behavior; no tenant captures in git.",
+    "implemented": false,
+    "featureIds": ["F001", "F002", "F003", "F022"]
+  },
+  {
+    "id": "T020",
+    "slice": "S1",
+    "description": "RF01/RF03/RF04: discover 21 Windows, 2 macOS and 2 Linux endpoints in both cases. Assert 21 joins and 16 assets with the Windows-only list, 23 joins and 18 assets with verified Mac and Linux attribution. Check authorized report details, refresh, tenant isolation, ambiguous joins, failed walks and replay.",
+    "implemented": false,
+    "featureIds": ["F007", "F008", "F009", "F020", "F024"]
+  },
+  {
+    "id": "T021",
+    "slice": "S1",
+    "description": "RF02/RF08/RF12: rotate during test, revoke entitlement after enqueue, disconnect mid-run and restore without secrets. Verify stale success cannot reactivate, canceled work cannot write, credentials never cross tenants and explicit reconnection is required.",
+    "implemented": false,
+    "featureIds": ["F005", "F006", "F012", "F025"]
+  },
+  {
+    "id": "T022",
+    "slice": "S1",
+    "description": "RF05/RF06: refresh a scoped host, compare snapshot and persisted fields, disk-only change, manual serial preservation, contact assignment, software update and failure. Wrong client or mismatched response id produces no writes.",
+    "implemented": false,
+    "featureIds": ["F010", "F011", "F013", "F026"]
+  },
+  {
+    "id": "T023",
+    "slice": "S1",
+    "description": "RF07: count 31-32 required calls for 1,000 hosts at 100 per page, compare ingested ids and measure enrichment separately. Verify six alert walks vs one hourly inventory walk, unchanged non-alert timestamps, slower schedules, bounded retries and independent tenants.",
+    "implemented": false,
+    "featureIds": ["F006", "F009", "F014", "F024"]
+  },
+  {
+    "id": "T024",
+    "slice": "S2",
+    "description": "RF09: hide unverified templates, reject stale permission or membership at launch, verify encoded id and exact HTTPS origin independently of deployment overrides. Keep operator links and empty state functional.",
+    "implemented": false,
+    "featureIds": ["F015", "F016", "F017"]
+  },
+  {
+    "id": "T025",
+    "slice": "S3",
+    "description": "RF10: run 24h and 72h thresholds together with immediate alerts, multiple live ids, conflicting times, evidence gaps, missing and failed scopes. Assert condition state, held ids, outbox transitions and ticket counts with auto-resolution on/off. Regression-check existing grace behavior.",
+    "implemented": false,
+    "featureIds": ["F018", "F019", "F027"]
+  },
+  {
+    "id": "T026",
+    "slice": "S1",
+    "description": "RF11/RF12: rerun the lifecycle from reset and compare stable ids, counts and call journal. Verify transferred tenant is inert until credentials and mappings are reviewed; cross-check parity and operator docs against the evidence ledger.",
+    "implemented": false,
+    "featureIds": ["F021", "F022", "F024", "F025"]
+  }
+]

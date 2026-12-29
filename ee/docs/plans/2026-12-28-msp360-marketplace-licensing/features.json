@@ -1,0 +1,191 @@
+[
+  {
+    "id": "F001",
+    "slice": "S0",
+    "description": "Record field-level evidence for account identity, license scope, company attribution, terms, report isolation, units, currency and supplier reconciliation. Distinguish direct verification, MCP projections and synthetic examples.",
+    "implemented": false,
+    "prdRefs": ["Wire contract", "What the live MCP samples establish", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F002",
+    "slice": "S1",
+    "description": "Expose contract 1.0 procurement and consumption descriptors through an explicit, idempotent EE bootstrap for settings and workers. Keep imports and discovery free of I/O and tenant state.",
+    "implemented": false,
+    "prdRefs": ["Registration, connection and job lifecycle", "Capability matrix and normalized records"]
+  },
+  {
+    "id": "F003",
+    "slice": "S1",
+    "description": "Provision marketplace connections and sources through core operations against the active tenant's RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
+    "implemented": false,
+    "prdRefs": ["Registration, connection and job lifecycle"]
+  },
+  {
+    "id": "F004",
+    "slice": "S2",
+    "description": "Read license and package offers, verified subscription funding and period statements. Preserve stable product identity across renames; never infer purchased capacity or price from company configuration.",
+    "implemented": false,
+    "prdRefs": ["Capability matrix and normalized records", "Product and pool setup"]
+  },
+  {
+    "id": "F005",
+    "slice": "S3",
+    "description": "Report taken and available balances and one assignment per eligible paid license. Separate trial evidence, free entitlements, expired rows, unknown types and unattributed usage.",
+    "implemented": false,
+    "prdRefs": ["Company attribution", "Capability matrix and normalized records"]
+  },
+  {
+    "id": "F006",
+    "slice": "S4",
+    "description": "Decode documented envelopes, classify credential, retryable and unsupported-measure errors, and reject malformed rows without making affected totals authoritative.",
+    "implemented": false,
+    "prdRefs": ["Wire contract", "Pagination, checkpoints and failures"]
+  },
+  {
+    "id": "F007",
+    "slice": "S5a",
+    "description": "Extend the shared RMM emulator with deterministic license lists, packages, users, report responses, lifecycle controls, request journal, reset and targeted faults.",
+    "implemented": false,
+    "prdRefs": ["CI and emulator", "Wire contract"]
+  },
+  {
+    "id": "F008",
+    "slice": "S5b",
+    "description": "Add a fixture-backed adapter mode map exercising real readers and normalization. Run conformance on migrated PostgreSQL and both lifecycle scenarios in existing CI lanes.",
+    "implemented": false,
+    "prdRefs": ["CI and emulator", "Required proof"]
+  },
+  {
+    "id": "F009",
+    "slice": "S6",
+    "description": "Prove the operations-to-invoice path using mapped subjects, subscription funding, pool links, authorized allocations and dated bindings. Show residual capacity once.",
+    "implemented": false,
+    "prdRefs": ["Product and pool setup", "Quantity authority", "Required proof"]
+  },
+  {
+    "id": "F010",
+    "slice": "S6",
+    "description": "Expose attribution problems in sync health; reconcile a bound unresolved identity to one issue. Support review, remap, retry and resolution without double charging.",
+    "implemented": false,
+    "prdRefs": ["Company attribution", "Settings and triage"]
+  },
+  {
+    "id": "F011",
+    "slice": "S7",
+    "description": "Publish an operator runbook for activation, measured capabilities, attribution, statement checks, retries, reconnect, transfer and safe suspension.",
+    "implemented": false,
+    "prdRefs": ["Rollout and rollback", "Users and flows"]
+  },
+  {
+    "id": "F012",
+    "slice": "S7",
+    "description": "Update the adapter author guide and emulator parity ledger with verified shapes, normalized examples, proposed capabilities and unresolved gates, without live customer data.",
+    "implemented": false,
+    "prdRefs": ["Rollout and rollback", "CI and emulator"]
+  },
+  {
+    "id": "F013",
+    "slice": "S1",
+    "description": "Enforce edition, flags, tenant entitlements and action-specific permissions in setup and execution. Revalidate connection and source when sessionless work runs.",
+    "implemented": false,
+    "prdRefs": ["Edition, authorization and data handling"]
+  },
+  {
+    "id": "F014",
+    "slice": "S1",
+    "description": "Execute manual sync and retry through the registered ingest job. Block queued or resumed work on pause, changed account, disconnect or stale credential generation. Preserve independent RMM inventory.",
+    "implemented": false,
+    "prdRefs": ["Registration, connection and job lifecycle", "Settings and triage"]
+  },
+  {
+    "id": "F015",
+    "slice": "S4",
+    "description": "Validate lossless numeric tokens, integer seats, decimal scale, unit, sign and currency before fingerprinting. Keep unsupported, missing, stale, removed and explicit zero distinct.",
+    "implemented": false,
+    "prdRefs": ["Identity, amounts and dates", "Capability matrix and normalized records"]
+  },
+  {
+    "id": "F016",
+    "slice": "S4",
+    "description": "Use scope-bound subject keys and evidence references. Deduplicate replay without losing real reassignments, return transitions, older evidence or revised reports.",
+    "implemented": false,
+    "prdRefs": ["Identity, amounts and dates"]
+  },
+  {
+    "id": "F017",
+    "slice": "S4",
+    "description": "Bound normalized pages after expansion. Validate checkpoint scope, source digest, window and progress across workers; stop safely on stale snapshot or cursor drift.",
+    "implemented": false,
+    "prdRefs": ["Pagination, checkpoints and failures"]
+  },
+  {
+    "id": "F018",
+    "slice": "S4",
+    "description": "Declare exact per-stream coverage and removal semantics. Infer absence only for verified complete authoritative scopes with an eligible policy; distinguish explicit release.",
+    "implemented": false,
+    "prdRefs": ["Pagination, checkpoints and failures", "Required proof"]
+  },
+  {
+    "id": "F019",
+    "slice": "S2",
+    "description": "Read scoped reports from the Billing PUT response itself. Validate company, month and finality independently and quarantine conflicting or unverified reports.",
+    "implemented": false,
+    "prdRefs": ["Wire contract", "Identity, amounts and dates"]
+  },
+  {
+    "id": "F020",
+    "slice": "S3",
+    "description": "Resolve license and reporting users through scoped company mappings. Require unique directory matches and effective-dated approval for changes; do not guess a client.",
+    "implemented": false,
+    "prdRefs": ["Company attribution"]
+  },
+  {
+    "id": "F021",
+    "slice": "S3",
+    "description": "Represent current storage, monthly average and restore separately with verified scales, timezone boundaries and period metadata. Do not add summary and detail or backdate a first observation.",
+    "implemented": false,
+    "prdRefs": ["Capability matrix and normalized records", "Identity, amounts and dates"]
+  },
+  {
+    "id": "F022",
+    "slice": "S6",
+    "description": "Demonstrate assigned, procured, contracted and cost-only authorities on separate contracts with prorating and non-prorating controls. Prevent repeated applications and overlapping authorities.",
+    "implemented": false,
+    "prdRefs": ["Quantity authority", "Monetary and storage acceptance gate"]
+  },
+  {
+    "id": "F023",
+    "slice": "S6",
+    "description": "Distinguish fixed, per-GB and combined customer charges from supplier amounts, including scoped overrides. Prove compatible fractional quantity and independently approved unit costs before markup or margin; leave unsupported evidence unbilled.",
+    "implemented": false,
+    "prdRefs": ["Monetary and storage acceptance gate"]
+  },
+  {
+    "id": "F024",
+    "slice": "S6",
+    "description": "Retain finalized invoice snapshots across corrections and remaps. Restrict client-facing segments to authorized sell-side facts and redact sensitive data from operational outputs.",
+    "implemented": false,
+    "prdRefs": ["Settings and triage", "Edition, authorization and data handling"]
+  },
+  {
+    "id": "F025",
+    "slice": "S6",
+    "description": "Use verified cancellation or renewal dates for workflow occurrences. Suppress invented deadlines and duplicate events on repeated scans.",
+    "implemented": false,
+    "prdRefs": ["Renewal"]
+  },
+  {
+    "id": "F026",
+    "slice": "S6",
+    "description": "Prove selective AMP portability, inactive imported rules, retained finalized evidence and explicit reauthorization before re-reading provider data.",
+    "implemented": false,
+    "prdRefs": ["Tenant portability", "Rollout and rollback"]
+  },
+  {
+    "id": "F027",
+    "slice": "S7",
+    "description": "Gate release on compatibility checks, translated operator states, evidence review by measure, safe rollback and a documented recovery drill.",
+    "implemented": false,
+    "prdRefs": ["Required proof", "Rollout and rollback", "8. Decisions and release risks"]
+  }
+]
