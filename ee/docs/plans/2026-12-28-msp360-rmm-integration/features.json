@@ -13,7 +13,7 @@
   {
     "id": "F002",
     "slice": "S0",
-    "description": "Phase 0: settle the Backup API auth contract (Token header vs Authorization Bearer), token lifetimes, and whether the computers listing is Windows-only; record answers in SCRATCHPAD.md",
+    "description": "Phase 0: verify Backup token and header behavior. Check RMM discovery, field coverage and stable company joins separately on Windows, macOS and Linux, including RMM-only hosts and the per-HID read.",
     "implemented": false,
     "prdRefs": [
       "Open questions",
@@ -72,7 +72,7 @@
   },
   {
     "id": "F008",
-    "description": "Host-to-company attribution by normalized hid join against the Backup computer listing, producing a per-run attribution map and an Unmapped report that names every unattributed host without writing it",
+    "description": "Discover all RMM hosts independently of the Backup list. Join verified membership by normalized HID on all three platforms. Show unresolved host details to authorized account-wide operators without writing client assets.",
     "implemented": false,
     "slice": "S1",
     "prdRefs": [
@@ -119,7 +119,7 @@
   },
   {
     "id": "F013",
-    "description": "Software inventory: always on single-asset refresh, budgeted oldest-first rotation on scheduled runs, and a bounded inline cap so a manual sync cannot consume the whole request budget",
+    "description": "Use paged fleet software reads for scheduled sync, budget oldest-first writes, cap inline work and use per-HID requests for targeted refresh. Preserve known inventory on incomplete coverage.",
     "implemented": false,
     "slice": "S1",
     "prdRefs": [
@@ -129,7 +129,7 @@
   },
   {
     "id": "F014",
-    "description": "Settings for requests-per-minute, software-per-run, and whether the expensive patch and alert stats are requested, each clamped and labelled with its cost",
+    "description": "Expose rate, software write budget and optional fleet update detail. Enforce provider-specific scheduled read intervals without changing the shared scheduler or treating hourly stats as new on each alert poll.",
     "implemented": false,
     "slice": "S1",
     "prdRefs": [

@@ -52,8 +52,9 @@ either re-keys its asset inventory or runs a side script.
   credentials, tests the connection, and sees the integration go active.
 - MSP360 companies are discovered and mapped to Alga clients explicitly,
   including **Add new client** from the picker.
-- Endpoints of mapped companies become assets and stay current through the
-  shared scheduled device sync.
+- Discover **Windows, macOS and Linux** RMM endpoints, including RMM-only
+  hosts. Endpoints with verified client mappings become assets and stay
+  current through the shared scheduled device sync.
 - Installed software is ingested into the shared software inventory without
   exhausting MSP360's polling budget.
 - A technician opening **Remote Access** on an MSP360 asset gets working links:
@@ -121,27 +122,35 @@ describes a separate projection, not the REST response schema.
 | Alerts | Polled inside `summary/latest`: `alerts[]` with `alertId`, `type`, `state`, `title`, `message`, `data`, `beginUtcTime`, `endUtcTime`, `isLiveAlert`, `isNewAlert`, `postAction`, plus `pendingReboot`, `cpu`, `ram`, `hdd`, `antivirus`, `smart`, `temperature` | **No webhooks and no push to external URLs.** Vendor guidance: poll alerts every 10 min, other stats every 60 min. `type`/`state` vocabularies unpublished |
 | Companies (Backup API) | `GET /api/Companies` → `CompanyModel { Id (uuid), Name, StorageLimit, LicenseSettings, DefaultLicense, AllowedLicenses }` | The only source of a stable company id. Not in the RMM API |
 | Computer→company (Backup API) | `GET /api/Computers/{offset}/{count}` → object; path paging, no documented row schema | Verify `ComputerHID`, company id or `CompanyName`, response envelope and platform coverage. Test the documented Windows-only restriction |
-| Backup auth | `POST /api/Provider/Login` `{UserName, Password}` → object | Verify the token field and accepted header. Swagger declares `Token`; check `Authorization: Bearer` separately |
+| Backup auth | `POST /api/Provider/Login` `{UserName, Password}` → object | The [vendor example](https://help.mspbackups.com/mbs-api-specification/managed-backup-api/get-started-api) reads `access_token` and uses `Authorization: Bearer`. Swagger declares `Token`. Verify separately; never send both |
 | Rate limits | None published on either host | Treat the vendor's polling guidance as the de-facto budget |
 | Regions | Single host pair (`api.rmm.mspbackups.com`, `api.mspbackups.com`) | No regional selection |
 
 ## Reuse map
 
-| Piece | Reuse | New for MSP360 |
-|---|---|---|
-| Settings tile and server actions | `Action1IntegrationSettings.tsx`, `action1Actions.ts` (edition gate, tier gate, permission gate, advisory-locked credential save, test-connection activation) | Two credential sets (RMM bearer + Backup user/password) and two base URLs |
-| HTTP client hardening | `action1ApiClient.ts` (HTTPS only, redirects off, size and time limits, sanitized errors, per-tenant cached client, throttle, 429 handling) | Two-host client; no token refresh for RMM, re-login for Backup on 401 |
-| Organization discovery and mapping | `discoverAction1Companies`, `rmm_organization_mappings`, `RmmOrganizationClientChangeDialog`, `QuickAddClient.initialClientName` | Discovery reads the Backup API; membership is derived by the `hid` join, not by a per-organization listing |
-| Asset ingestion | `ingestNormalizedRmmDeviceSnapshot`, `applyRmmSignedInUserAssignment` | `mapMsp360Host` merging `host/latest` + `hdd/latest` + Backup company |
-| Scheduled refresh | `rmm-device-sync` job, `RmmDeviceSyncSettings`, schedule reconciler | One `deviceSyncStrategy.ts`, two list entries |
-| Software inventory | `shared/rmm/softwareInventory.ts` (`syncAssetSoftwareList`) | Budgeted rotation, oldest first |
-| Remote access | `RmmAssetDeviceActions.remoteControlTypes` / `remoteControlUrl`, `RemoteAccessButton`, operator template links in `asset_remote_access_links`, `rmm:execute_command` gate | Provider-owned deep links, derived locally; one entry in `PROVIDER_CONNECTION_ORDER` |
-| Alert tickets | `reconcileConditionObservations`, the `rmm-alert-reconciliation` job, `PROVIDERS_WITHOUT_ALERT_RESET` (UniFi's treatment) | Observation builder from `summary/latest` |
-| Provider registration | The hand-maintained lists Action1's plan lists | Mechanical; listed under Requirements |
+The [Action1 plan](../2026-12-04-action1-rmm-integration/PRD.md#reuse-map)
+names Xcitium as a precedent, but Action1 implements its own settings, actions
+and HTTP client. Follow that distinction here: **import shared Alga modules,
+not another vendor's adapter**. The [Tanium plan](../2026-04-06-tanium-rmm-integration/PRD.md#goals)
+explains why transport and authentication stay separate from shared ingestion.
 
-Not reusable: the provider-emitted alert seam (`alertAdapter.ts`,
-`alertIngestion.ts`). MSP360 emits nothing, so the observation-derived path is
-the right one, exactly as for Action1 and UniFi.
+| Piece | Shared Alga code or contract to use directly | Owned by MSP360 |
+|---|---|---|
+| Settings and actions | Shared settings layout, `withAuth`, tier and permission helpers, tenant DB and secret store | `Msp360IntegrationSettings.tsx` and `msp360Actions.ts`: advisory-locked save, two credential sets, dual probe, disconnect and reconnect |
+| HTTP clients | Tenant secret references and deployment configuration conventions | `rmmApiClient.ts` and `backupApiClient.ts`: distinct origins, schemas and auth; share one tenant throttle, redirect policy, limits and error sanitization within MSP360 |
+| Company mapping | `rmm_organization_mappings`, `RmmOrganizationClientChangeDialog`, `QuickAddClient`, `moveRmmOrganizationAssets` | `companyResolution.ts` and `service.ts`: discover Backup companies, join normalized HID, reject ambiguous membership |
+| Asset ingestion | `NormalizedRmmExternalDeviceSnapshot`, `ingestNormalizedRmmDeviceSnapshot` | `mappers.ts`: combine host, disk and company facts. Pass `extension.currentUser` once; ingestion already calls `applyRmmSignedInUserAssignment` |
+| Scheduled refresh | `rmm-device-sync`, `RmmDeviceSyncSettings`, schedule reconciler and worker registry | `deviceSyncStrategy.ts`: establish tenant context, authorize and call the same sync service as manual refresh. No separate scheduler |
+| Software inventory | `syncAssetSoftwareList` from `@alga-psa/shared/rmm/softwareInventory` | Validate fleet pages, group by HID and rotate bounded writes; targeted refresh by HID |
+| Remote access | `RmmAssetDeviceActions`, `RemoteAccessButton`, operator templates and existing access checks | `assetDeviceActions.ts`: scoped refresh and verified console links. Register display order only |
+| Alert tickets | `RmmAlertAutomationSettings`, `rmm-alert-reconciliation`, `reconcileConditionObservations` and existing ticket rules | `alerts/reconciliationFetcher.ts`: poll `summary/latest`, normalize signals and preserve uncertainty. Register as a provider without alert reset |
+| Registration | Existing provider, settings, worker and CE entry points | Add `msp360` entries per the registration checklist; no changes to another vendor's modules |
+
+Do not copy provider-specific OAuth, regional configuration, session launch
+or webhook code. MSP360 exposes polled alert state, so use the shared
+condition lifecycle, not Xcitium's provider-emitted event adapter.
+The Marketplace consumer may reuse the **same provider's** Backup transport
+and company resolver, not its settings actions, RMM token or device sync.
 
 ## Design
 
@@ -180,8 +189,8 @@ packages/emulators/msp360/ one emulator package, two wire shells (see CI)
 - Saving makes no request and leaves the integration inactive. A successful
   connection test — one `GET /api/v1/computers/stat/host/latest?pageSize=1`
   **and** one `POST /api/Provider/Login` + `GET /api/Companies` probe —
-  marks it active. Both halves must pass: an RMM-only tenant can sync nothing
-  useful because no host can be attributed to a client.
+  marks it active. Both credentials are required for automatic client
+  attribution. A device does not need a Backup agent to qualify for inventory.
 - The RMM bearer is cached per tenant for the life of the process and, on 401,
   dropped and retried once with the stored token (there is no refresh call). A
   persistent 401 marks the connection unhealthy with an actionable message —
@@ -196,8 +205,15 @@ packages/emulators/msp360/ one emulator package, two wire shells (see CI)
 
 ### Rate limiting
 
-One throttle per tenant covers **both** hosts, because the vendor's guidance is
-a cadence, not a quota: alerts every 10 minutes, other statistics every 60.
+One throttle per tenant covers **both** hosts. [MSP360's guidance](https://help.mspbackups.com/mbs-api-specification/rmm-api/rmm-api-best-practices)
+is a refresh cadence, not a quota. Use existing per-integration schedules:
+opt-in inventory defaults to 60 minutes, and enabled alerts should request
+10 minutes explicitly (the shared poller defaults to 15). Preserve slower
+operator intervals. Enforce the 60/10-minute floors for scheduled MSP360
+reads without changing other providers' intervals. A too-early tick must not
+advance the last successful observation. Explicit single-device refresh is
+separate from scheduled polling.
+
 Default 30 requests/minute, configurable in `settings.msp360.requestsPerMinute`
 (clamped 5–120), so a manual sync of a large fleet does not starve the alert
 poll. On 429 the client waits for `Retry-After` if present, else exponential
@@ -226,10 +242,19 @@ against the console. Block inventory writes if the join cannot be established.
 - Each sync run builds a `normalized hid → company id` map from the Backup
   computer listing. Normalize GUIDs (strip surrounding braces, lowercase)
   before joining and store the normalized value as `externalDeviceId`.
-- A host whose `hid` matches no backup computer lands in an **Unmapped** bucket
-  in the sync report; it is never written under a guessed client. Mac and Linux
-  hosts are the expected population there if the Backup listing really is
-  Windows-only (phase 0 measures it).
+- **Discovery and attribution are separate.** The [RMM agent supports all
+  three platforms](https://help.mspbackups.com/remote-management/rmm-service/about-rmm).
+  Start with the RMM fleet, never the Backup list. The [v2 computer listing](https://help.mspbackups.com/mbs-api-specification/managed-backup-api/methods/get-apicomputers)
+  documents Windows only. That is a limitation of one lookup, not an OS
+  filter. Test the [per-HID read](https://api.mspbackups.com/Help/Api/GET-api-Computers-hid)
+  on known RMM-only and dual-agent devices during phase 0. It has no
+  documented response fields. Do not add unbounded per-host requests.
+- If a verified source resolves the same HID to a mapped company, ingest it
+  regardless of OS. Otherwise keep it visible in the authorized integration
+  sync report under **Unmapped** with name, OS, available status, last-seen
+  time and reason. Respect client scope; suppress unattributed details for
+  operators without account-wide access. No client asset, contact assignment,
+  ticket, console link or billing side effect until attribution succeeds.
 - Changing a mapping's client goes through the existing
   `moveRmmOrganizationAssets` confirmation dialog.
 - Resolve `CompanyName` only to a single current company; reject ambiguous or
@@ -245,8 +270,9 @@ boundary maps one-to-one to an MSP customer, so the Datto/Level/Action1 model
 fits; there is no device browser.
 
 - One `host/latest` walk per run, one `hdd/latest` walk for disk facts, one
-  Backup computer walk for company attribution. Hosts of unmapped companies are
-  discarded before any write.
+  Backup computer walk for company attribution. Keep a discovery count by
+  platform separate from mapped, written, disabled and unresolved counts.
+  Missing optional platform fields never disqualify an otherwise valid host.
 - Validate before writing: stable totals where supplied, progressing pages,
   unique host ids after normalization, every required page parsed. Group
   multiple drives and software rows by host; these are not duplicate hosts.
@@ -268,12 +294,13 @@ fits; there is no device browser.
 | `externalScopeId` | resolved company id | Empty when unmapped |
 | `displayName` | `HostInfo.computerName` | Never a device identity |
 | `serialNumber` | `serialNumber` | Preserve the existing value when absent |
-| `assetType` | `osType`, `productType`, `systemType`, `vm` | Server products → server; Windows/macOS workstation → workstation; Linux → unknown, preserving any existing type |
+| `assetType` | `osType`, `productType`, `systemType`, `vm` | Use verified server or workstation evidence on any OS. Linux alone does not imply server. Otherwise preserve the existing type or use `unknown` |
 | `agentStatus` / `lifecycleState` | `HostInfo.computerState` | Only verified states drive transitions. Unknown: no agent assertion; retain lifecycle or initialize as managed `active` (not proof of online). Freshness alone cannot trigger a ticket |
 | `lastSeenAt` | Verified stat-collection time (`time` in fixture) | Omit if meaning or zone is unknown; `lastLogin` is a user fact, not an agent fact |
 | `extension.manufacturer` | `manufactured` | |
 | `extension.model` | `model` | |
-| `extension.osType` / `osVersion` | `osType`, `osName`, `osShort`, `version` | |
+| `extension.osType` / `osVersion` | `osType`, `osName`, `osShort`, `version` | Verify platform vocabulary and version semantics. Do not use the agent build as the OS version |
+| `extension.agentVersion` | Verified RMM agent version if exposed | Distinguish RMM and Backup builds; MCP's `apps[]` is not a REST field contract |
 | `extension.lanIp` / `extension.systemInfo.macAddress` | `network.ip4Address`, `network.macAddress` | No top-level extension MAC field |
 | `extension.currentUser` | `userName`, `userDomainName` | Drives contact auto-assignment when the mapping's mode is `auto` |
 | `extension.lastRebootAt` | `lastBoot` | |
@@ -284,10 +311,10 @@ fits; there is no device browser.
 | `metadata.isBackupAgent` | explicit verified Backup installation evidence | Persist on the tenant device mapping for local link lookup; not a field of `NormalizedRmmDeviceExtensionSnapshot` |
 | `extension.systemInfo` | `domainName`, `timeZone`, `gpuName`, `vm`, `temperatureInfos` | Allow-list selected facts only, never the raw payload |
 
-Whether the walk also requests `update/latest` and `summary/latest` per host is
-a setting (`settings.msp360.includePatchAndAlertState`, default on for the
-scheduled alert cadence, off for the 60-minute inventory cadence), because
-those two stats are the expensive ones.
+Use the host count for pending OS patches. If additional update detail is
+enabled, page the fleet `update/latest` endpoint on the inventory cadence.
+Never add a per-host call to the scheduled walk. Keep Winget/Homebrew
+`availableVersion` in software evidence, not the OS patch count.
 
 **Directory presence is not installation evidence.** Read-only MCP samples
 included both RMM-only and dual-app computers in the same directory. When the
@@ -298,18 +325,24 @@ Do not add an MCP runtime dependency or assume its object shape on v2.
 
 ### Software inventory
 
-A fleet-wide `software/latest` is one call but is documented as slow; the
-per-device call is cheap but N calls. Alga does:
+Follow the [vendor inventory scenario](https://help.mspbackups.com/mbs-api-specification/rmm-api/scenarios/asset-inventory-sync):
+use paged fleet calls for scheduled inventory and per-device calls for drill-down.
+`hardware/latest` is separate from disk capacity and not required unless a
+mapped field needs it.
 
 - **On demand:** refreshing a single asset always pulls its software by `hid`.
-- **Rotation:** each scheduled run pulls software for at most N devices
-  (`settings.msp360.softwarePerRun`, default 50), oldest `softwareSyncedAt`
-  first, stored in `tenant_external_entity_mappings.metadata`.
+- **Rotation:** select at most `settings.msp360.softwarePerRun` eligible
+  devices (default 50), oldest `softwareSyncedAt` first, from
+  `tenant_external_entity_mappings.metadata`. This limits writes, not vendor
+  pages. Read `software/latest` once per scheduled walk, retaining only
+  selected HIDs. Require complete coverage before replacing any list.
 - **First sync:** new assets enter the rotation with no timestamp, so they are
   picked first.
 
-A failed software call is counted and retried on a later run; it never fails
-the device sync.
+A missing HID is not a confirmed empty list. A failed or over-budget software
+walk records a partial result, preserves previous lists and rotation timestamps
+and retries on a later run. Do not fall back to a fleet of individual calls
+or roll back an otherwise successful host inventory.
 
 ### Remote access
 
@@ -356,6 +389,12 @@ An `msp360AlertFetcher` registered with the shared reconciliation job. It pages
 durably. No outbound reset adapter is registered — these conditions clear
 themselves — so the shared rule editor lists `msp360` in
 `PROVIDERS_WITHOUT_ALERT_RESET`, the treatment UniFi and Action1 get.
+
+The [summary feed](https://help.mspbackups.com/mbs-api-specification/rmm-api/scenarios/auto-ticket-creation)
+mixes alert data with hourly statistics. A new poll is not a new observation
+of every field. Verify timestamps and cadence per signal. Repeated hourly
+samples must not refresh non-alert evidence or close an outage. Size the
+permitted evidence gap for the verified cadence, not just the polling timer.
 
 | Condition key | Failing when | Default |
 |---|---|---|
@@ -582,10 +621,9 @@ Action1 and Xcitium.
    Test the proposed envelope and the documented flat shape independently.
    Accept only verified field paths. Missing or conflicting identities must
    stop the walk before writes; exercise the `hid-shape-mismatch` fault.
-2. **The Backup computer listing may be Windows-only.** If so, Mac and Linux
-   hosts can never be attributed to a client and land in Unmapped. Mitigation:
-   phase 0 measures it; the Unmapped report names every affected host; a
-   follow-up would need another verified stable identity.
+2. **A company lookup may miss valid RMM devices.** Verify discovery and
+   company linkage independently per platform. Never advertise automatic
+   macOS or Linux attribution on the strength of MCP samples alone.
 3. **Backup auth header ambiguity.** Spec says an apiKey header named `Token`;
    vendor docs and their PowerShell module say `Authorization: Bearer`.
    Mitigation: test each scheme independently; phase 0 records which one
@@ -631,8 +669,8 @@ Live test (phase 0):
    offline, and agent-not-installed?
 4. What are the alert `type` and `state` vocabularies, and does an alert that
    recovers disappear from `alerts[]` or arrive with a resolved state?
-5. Is `GET /api/Computers/{offset}/{count}` really Windows-only, and does the
-   record carry a `CompanyId` we could join on instead of `CompanyName`?
+5. Does the Windows listing carry a `CompanyId` instead of only `CompanyName`?
+   Is there a supported alternative for macOS and Linux attribution?
 6. What page sizes and rate limits does the vendor support on each host?
    Use documentation or ordinary response headers; simulate throttling in CI.
 7. Is the stat item `time` UTC, and is `beginUtcTime` reliable?
@@ -657,12 +695,13 @@ Phase 1:
   hosts activates the integration; settings never return a secret.
 - Discovery lists companies with their MSP360 ids; mapping one to a client and
   syncing creates assets under that client with the fields in the mapping table.
-- Hosts whose `hid` resolves to an unmapped company are never written; hosts
-  with no backup company at all appear in the Unmapped report.
+- A mixed fleet shows all three OS families even when the Backup list
+  contains only Windows. Verify mapped Mac and Linux asset detail, refresh
+  and replay with confirmed membership; verify report-only behavior without it.
 - A second sync creates no duplicates and updates changed fields.
 - Enabling the device-sync schedule refreshes assets without manual action.
-- Software appears on a refreshed asset; a scheduled run pulls software for no
-  more than the configured number of devices.
+- Software appears on a refreshed asset; a scheduled run updates software for
+  no more than the configured number of devices using a paged fleet read.
 - A 429 response is retried after `Retry-After` and does not fail the sync.
 - A failed Backup login reports which probe passed but blocks activation and
   inventory writes. A subsequent successful test of both hosts is required.

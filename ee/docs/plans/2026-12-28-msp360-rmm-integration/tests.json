@@ -63,7 +63,7 @@
   },
   {
     "id": "T007",
-    "description": "Software inventory: refreshing a single asset always returns software; a scheduled run pulls software for at most the configured number of devices, oldest softwareSyncedAt first, with new assets picked first; a failed software call is counted and retried later without failing the device sync",
+    "description": "RF06: one scheduled fleet walk, bounded oldest-first writes, no per-device fan-out. Check omitted vs explicitly empty software, failed last page, targeted refresh, preserved timestamps and OS vs application updates.",
     "implemented": false,
     "slice": "S1",
     "featureIds": [
@@ -72,7 +72,7 @@
   },
   {
     "id": "T008",
-    "description": "Scheduled sync registration: enabling the shared device-sync schedule refreshes MSP360 assets with no manual action, and the provider appears in the shared sync settings for Enterprise tenants only",
+    "description": "RF08: register a dedicated MSP360 strategy on the shared EE device schedule. Check provider imports do not depend on another adapter. Enabling it refreshes assets without manual action; CE exposes no provider.",
     "implemented": false,
     "slice": "S1",
     "featureIds": [
@@ -190,7 +190,7 @@
   {
     "id": "T020",
     "slice": "S1",
-    "description": "RF01/RF03/RF04: assert 25 hosts, 23 joined and 18 writes (16 in Windows-only mode), two isolated tenants, zero guessed clients on ambiguous joins, no writes on invalid walks and no duplicates after restart.",
+    "description": "RF01/RF03/RF04: discover 21 Windows, 2 macOS and 2 Linux endpoints in both cases. Assert 21 joins and 16 assets with the Windows-only list, 23 joins and 18 assets with verified Mac and Linux attribution. Check authorized report details, refresh, tenant isolation, ambiguous joins, failed walks and replay.",
     "implemented": false,
     "featureIds": ["F007", "F008", "F009", "F020", "F024"]
   },
@@ -211,7 +211,7 @@
   {
     "id": "T023",
     "slice": "S1",
-    "description": "RF07: count all 31-32 required calls for 1,000 hosts with 100-row pages, compare 1,000 ingested ids, measure optional enrichment separately and exercise bounded retries and concurrent tenant budgets with a virtual clock.",
+    "description": "RF07: count 31-32 required calls for 1,000 hosts at 100 per page, compare ingested ids and measure enrichment separately. Verify six alert walks vs one hourly inventory walk, unchanged non-alert timestamps, slower schedules, bounded retries and independent tenants.",
     "implemented": false,
     "featureIds": ["F006", "F009", "F014", "F024"]
   },

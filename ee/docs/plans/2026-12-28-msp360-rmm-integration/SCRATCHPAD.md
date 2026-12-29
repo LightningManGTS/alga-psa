@@ -37,10 +37,10 @@ Design constraints:
 
 ## How the MSP360 facts were obtained
 
-- The three `/AP/Help/` URLs render an Angular app shell (they redirect to a
-  login when unauthenticated), so they are not fetchable as text. The same
-  documentation is publicly readable at **https://help.mspbackups.com/**, and
-  that is what was read.
+- `/AP/Help` serves the console application shell. The connected Managed
+  Backup MCP exposes operational tools, not a Help reader (`resources/read`
+  unavailable). Use the [public Help index](https://help.mspbackups.com/mbs-api-specification)
+  for vendor guidance, the schemas for route names and RF00 for wire checks.
 - The two machine-readable API documents were fetched directly and are
   snapshotted in this folder so the plan does not rot if the vendor changes
   them:
@@ -64,7 +64,7 @@ Design constraints:
 |---|---|---|
 | Origin | `https://api.rmm.mspbackups.com` | `https://api.mspbackups.com` |
 | Base path | `/api/v1` | `/api` |
-| Auth | `Authorization: Bearer <JWT>` (spec's only security scheme: `{"type":"http","scheme":"Bearer","bearerFormat":"JWT"}`, named "Access token") | `POST /api/Provider/Login` `{UserName, Password}` → object; `access_token` is a fixture assumption |
+| Auth | `Authorization: Bearer <JWT>` (spec's only security scheme: `{"type":"http","scheme":"Bearer","bearerFormat":"JWT"}`, named "Access token") | `POST /api/Provider/Login` `{UserName, Password}` → object; [vendor example](https://help.mspbackups.com/mbs-api-specification/managed-backup-api/get-started-api) reads `access_token` |
 | Credential source | console → Settings → General → RMM API tokens, for a licensed administrator | console → Settings → General → API, an API username/password distinct from the portal login |
 | Writes | none | vendor supports writes; these plans only read (filtered Billing PUT returns a report) |
 | Availability | not on MSP360 RMM Community Edition | provider accounts |
@@ -153,10 +153,21 @@ assert a diagnostic and no writes.
 - `CompanyName` is a name, not an id, so mapping rows key on `Company.Id` from
   `/api/Companies` and the computer listing is used to attribute hosts.
   If phase 0 finds a `CompanyId` on the computer record, prefer it.
-- Vendor method docs state the computers listing is **Windows only**
-  (help.mspbackups.com → mbs-api-specification → managed-backup-api → methods →
-  `GET /api/Computers`). Mac/Linux attribution is therefore at risk; measure in
-  phase 0.
+- [Method m0703](https://help.mspbackups.com/mbs-api-specification/managed-backup-api/methods/get-apicomputers)
+  excludes Linux and macOS. The [route reference](https://api.mspbackups.com/Help/Api/GET-api-Computers-offset-count)
+  does not supply an example response. Simulate a Windows-only **list**;
+  never use it to filter the RMM host walk.
+- Compare [all computers vs RMM vs Backup](https://help.mspbackups.com/remote-management/manage-computers)
+  separately. For each OS, match a known RMM HID to the company shown in
+  the console. Check direct `host/latest`, the paged Backup list and a
+  controlled `GET /api/Computers/{hid}`. Record identity, company key,
+  agent/version, OS, hardware, disk, software and summary availability
+  independently. A successful single-device read is not a scalable fleet
+  strategy; confirm coverage and request budget before enabling it.
+- [User computers](https://api.mspbackups.com/Help/Api/GET-api-Users-UserID-Computers)
+  documents `DestinationId` and `ComputerName`, not the HID. `MonitoringModels`
+  includes `ComputerHid` and `CompanyName` but describes plan runs, not
+  current membership; it misses RMM-only devices. Neither is a safe fallback.
 
 ### Read-only MCP cross-check (2026-12-28)
 
@@ -168,7 +179,8 @@ The tools return a projection of Managed Backup, not the REST v2 wire contract.
 | `get_companies`, `get_users` | `total` plus `companies[]` or `users[]`; `id`, user `company.id` | Test immutable attribution independently of the v2 name-only variant. Do not paginate the v2 list as if it were MCP |
 | `get_computers` with `appIds: ["rmm"]` | `total`, `computers[]`, `id`, braced upper-case `hid`, `company.id`, `userAccount.id`, `apps[]` with RMM only | Distinct computer id vs HID. Company resolution can succeed without a Backup installation |
 | Same with `appIds: ["backup"]` | Lower-case unbraced HID, `rmm` and `backup` app entries, optional `backupLicense` | An app is not a paid seat; license facts belong to marketplace. Verify a REST signal before enabling the Backup link |
-| Same with Apple/Linux filter | Apple row; host and RMM online, Backup app offline | Test per-app status, not just device state. This is not proof of v2 non-Windows coverage or Linux support |
+| `get_computers` with `appIds: ["rmm"]`, `os: ["apple"]` | macOS, `hid`, `company.id`, RMM version; host and RMM online, Backup app offline | Verify per-app status, not just device state |
+| Same with `os: ["linux"]` | Linux, `hid`, `company.id`, RMM version, RMM-only app list | Verify discovery without a Backup agent. Neither sample establishes the v2 REST company join |
 
 Add an RF09 projection-only input (`apps[].applicationId`, `apps[].online`)
 alongside the documented wire cases. Use H01 RMM-only, H02 dual-app and H17
@@ -188,10 +200,12 @@ License mutations and backup operations are outside both plans.
 
 ### Rate limits and cadence
 
-No numerical quota published on either host. Vendor best-practice docs say poll
-RMM alerts every **10 minutes** and other statistics every **60 minutes**. The
-customer's own ConnectWise/HaloPSA/Autotask integrations and their scripts share
-the same account budget.
+No numerical quota published on either host. [Best practices m0810](https://help.mspbackups.com/mbs-api-specification/rmm-api/rmm-api-best-practices)
+recommend fleet queries, alerts every **10 minutes** and other statistics
+every **60 minutes**, even in the same summary. Use the shared scheduler,
+not a new timer. `parseRmmPollState` defaults to 15 minutes and accepts 5–60;
+`parseRmmDeviceSyncState` defaults to disabled, 60 minutes, range 15–1440.
+Check shorter configured intervals in the MSP360 execution path (RF07).
 
 ### Webhooks
 
@@ -247,12 +261,26 @@ later, mainly for AI-assisted backup diagnosis.
 
 ## Alga codebase notes
 
-### Action1 PR (the template)
+### Upstream adapter boundaries
 
-`ee/docs/plans/2026-12-04-action1-rmm-integration/` is the closest precedent:
-same shape (EE provider, polled conditions, no webhooks, emulator-first,
-console-deep-link fallback for remote). Its provider registration checklist is
-copied into this PRD almost verbatim. Differences that matter:
+Compare the sibling plans with the shipped modules at `8beba6372b`:
+
+| Precedent | Decision for MSP360 |
+|---|---|
+| [Action1 reuse map](../2026-12-04-action1-rmm-integration/PRD.md#reuse-map) and [module layout](../2026-12-04-action1-rmm-integration/PRD.md#module-layout) | Xcitium is the example, not an import. Each has its own settings component, actions, contracts, client, mapper, service, strategy, asset actions and alert fetcher. Use the same ownership boundary |
+| [Tanium goals](../2026-04-06-tanium-rmm-integration/PRD.md#goals) | Share provider-neutral contracts and ingestion, not authentication. Level.io, Tanium and UniFi also use `integrations/rmm/sync/syncOrchestration.ts` for transport selection; the Action1-style strategy only needs tenant context and its own service |
+| [Scheduled sync](../2026-08-13-rmm-scheduled-device-sync/PRD.md#goals) | Register the EE strategy in `rmmAlertPollingHandlers.ts`, keep the job and reconciler shared. Wrap execution in `runWithTenant` and check entitlement before vendor access |
+| [NinjaOne inventory design](../2026-11-16-ninjaone-inventory-sync/design.md) | Keep long fleet work out of interactive requests and report partial inventory without blanking previous results |
+
+`action1/service.ts` and `xcitium/service.ts` import shared asset ingestion
+and software inventory. Datto's `softwareInventory.ts` re-exports the shared
+module; use the shared path directly, not Datto's compatibility file.
+`sharedAssetIngestionService.ts` handles signed-in users on create and update.
+Do not copy Xcitium's separate owner-email fallback. Review imports across
+settings, actions, workers, tests and CE stubs; reuse fixtures only through
+shared test utilities or the MSP360 emulator.
+
+Provider differences that matter:
 
 - Action1 has one host, one OAuth2 token pair; MSP360 has two hosts and two
   unrelated credential models.
@@ -431,8 +459,8 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 - [ ] Record observed `computerState` values and their console meaning.
 - [ ] Record the alert `type`/`state` vocabulary; watch what happens to an
       alert on recovery (removed from the array, or state change).
-- [ ] Confirm whether the Backup computers listing is Windows-only; count the
-      Mac/Linux hosts that would go Unmapped.
+- [ ] Verify Windows, macOS and Linux discovery and fields separately from
+      company membership. Include RMM-only and offline endpoints.
 - [ ] Confirm whether the Backup computer record carries a company **id**.
 - [ ] Check documented page limits and available rate-limit headers per host.
 - [ ] Get the real console URL formats and test them logged-out in a fresh
@@ -476,13 +504,24 @@ The emulator seeds vendor rows only; the DB harness creates the mappings.
 | Cohort | Backup join | Alga seed | Expected initial writes |
 |---|---|---|---|
 | H01–H10 (8 Windows desktops, 2 servers) | A | mapped, enabled | 10 assets |
-| H11–H18 (6 Windows, 2 Mac) | B | mapped, enabled | 8 assets |
+| H11–H16 (Windows) | B | mapped, enabled | 6 assets |
+| H17 macOS dual-app, H18 Linux RMM-only | B via verified identity fixture only | mapped, enabled | 2 with evidence, 0 with list alone |
 | H19–H21 (Windows) | C | discovered, not mapped | 0, report 3 |
 | H22–H23 (Windows) | D | mapped, sync disabled | 0, skip 2 |
 | H24–H25 (Mac, Linux) | no Backup row | none | 0, report 2 |
 
-Oracle: 25 unique hosts, 23 joined, 18 ingested, 7 excluded. A second
-tenant reuses the external ids with different internal clients. Reset clears
+Both cases discover 25 hosts (21 Windows, 2 macOS, 2 Linux). With the
+Windows-only list alone, 21 join and 16 become assets. Report four unresolved
+HIDs and three unmapped company members; skip two disabled. The list's fifth
+page has one row at page size five. In the positive resolver fixture supply
+separate verified membership for H17 and H18 without changing the list:
+23 join, 18 become assets, 7 excluded. H24 and H25 remain report-only.
+Refresh H17 and H18; compare OS, model, CPU, RAM, disks, available software
+and agent status, including absent Windows-specific fields. Repeat with
+an unauthorized viewer, missing identity and conflicting company evidence.
+The synthetic join is a required test, not proof of REST coverage.
+
+A second tenant reuses the external ids with different internal clients. Reset clears
 control overrides, call journal, clock, throttle, sessions and faults, not
 another test's tenant. Respawning the host regenerates identical external ids.
 Marketplace imports this factory without changing the default RMM seed.
@@ -492,10 +531,10 @@ Marketplace imports this factory without changing the default RMM seed.
 | ID / tests | Setup and operation | Expected observation |
 |---|---|---|
 | RF02 / T001, T002, T014, T021 | Valid and invalid RMM bearer; Backup login success, malformed token, rejected password, Token and Bearer modes separately. Revoke on computer page two; then reject the replay. Rotate credentials while an older successful test is pending. | No login on save. Only both current probes activate. One re-login, same offset, then stop. No stale activation, fallback to a different tenant, secret or raw response in diagnostics. |
-| RF03 / T001, T005, T020 | Five-host fleet pages, Backup pages of five (last three); exact multiple without total needs an empty terminal page. Also empty first page, repeated page, changed total, malformed final row, timeout, oversize body, redirect and duplicate normalized host across pages. | Check actual query vs path offsets. Complete empty inventory does not delete. Other invalid walks terminate boundedly before asset writes, including failure of the final required walk. |
-| RF04 / T003–T005, T020 | H01 `header.hid` upper-case/braced, Backup lower-case; separate `data[0]` and flat variants. Missing or conflicting ids, two companies sharing a name, same host in two companies, vendor rename then removal, Windows-only mode. | Join once or refuse ambiguity. Preserve mapping on rename. Windows-only on fresh seed removes H17–18 from attribution: 16 writes. Lock-time remap of A skips A only; B still commits 8. |
+| RF03 / T001, T005, T020 | Five-host fleet pages, Backup pages of five; exact multiple without total needs an empty terminal page. Also empty first page, repeated page, changed total, malformed final row, timeout, oversize body, redirect and duplicate normalized host across pages. | Check actual query vs path offsets. Complete empty inventory does not delete. Other invalid walks terminate boundedly before asset writes, including failure of the final required walk. |
+| RF04 / T003–T005, T020 | H01 `header.hid` upper-case/braced, Backup lower-case; separate `data[0]` and flat variants. Missing or conflicting ids, two companies sharing a name, same host in two companies, vendor rename then removal, mixed-platform membership variant. | Join once or refuse ambiguity. Preserve mapping on rename. Lock-time remap of A skips A only; B commits 6 with list alone and 8 with verified H17/H18 membership. |
 | RF05 / T004, T005, T022 | H01 synthetic serial, model, LAN, user, two drives, known 16 GiB RAM and 3 patches. H02 missing serial over existing manual value; invalid units/dates, unknown OS/state, empty disk detail. Keep host time fixed but alter one disk. | Assert typed snapshot and persisted fields, no raw payload, missing values do not erase manual data. Disk-only change invalidates hash. Auto-contact enabled with unique match vs disabled or ambiguous match. |
-| RF06 / T007, T022 | New H01/H02, tied older H03/H04, budget 2, inline cap 1. Installed package, duplicate, upgraded version, deleted marker, valid empty list vs failed/partial fetch. Refresh H03 explicitly. | Null timestamps first, stable id tie-break. Advance only successful sync timestamps. Failure preserves known list and is retried; never treat transport failure as uninstall. Verify catalog/link counts and no duplicate software on replay. |
+| RF06 / T007, T022 | New H01/H02, tied older H03/H04, write budget 2, inline cap 1. Split one HID across fleet pages. Include duplicate, upgrade, deleted marker, explicit empty vs omitted, failed final page and Winget/Homebrew `availableVersion`. Refresh H03 explicitly. | One paged software walk, no scheduled per-device calls. Null timestamps first, stable id tie-break. Failure preserves lists and timestamps. No duplicate links, no OS patch inflation. Only explicit refresh targets H03. |
 | RF07 / T006, T023 | Generate 1,000 mapped hosts, one disk each, pages of 100. Prime auth, disable optional enrichment; record calls by route. Test 429 with seconds, missing header, persistent 5xx, timeout; overlap refresh, sync and alerts on fake time. | 10 host + 10 disk + 10 computer pages (+1 terminal when needed) + 1 company list = 31–32 calls, no per-device enrichment. Verify clamps 5/120, bounded retries, shared budget per process and independent tenant counters. |
 | RF08 / T008, T013–T015, T018, T021 | CE, unentitled EE, settings viewer/editor, asset-scoped technician, unrelated client, no execute permission, entitlement lost after enqueue. Render setup, denied actions and reconnect state; enable, repeat and disable schedule. | One schedule then none, no vendor calls for denied work. Deny cross-client refresh/launch. Localized presence-only fields, no token echo. Explicit Add new client uses existing create permission and cancel leaves mapping unchanged. |
 | RF09 / T009, T010, T024 | Mapped asset with both verified templates, same asset without Backup installed, unknown template, missing device id, inactive integration, template-only link, encoded braces, unauthorized launch after menu opens. | Assert ordered types, labels, destination origin and encoded id; invalid entries omitted, zero API calls, no URL in logs; template-only and no-links states still work. |
@@ -503,11 +542,19 @@ Marketplace imports this factory without changing the default RMM seed.
 | RF11 / T016, T017, T026 | Register package, run `msp360-host-lifecycle.yaml` on isolated host, repeat after reset; run with the suite. Compare documented routes, pinned catalog, CI workspace and parity entry. | Same deterministic final state; no port collision, required controls discoverable, no dependency on marketplace fixtures. |
 | RF12 / T021, T026 | Disconnect while a sync is queued, re-enable with a different provider account, rerun discovery. Repeat from a transferred tenant without local credentials. | Retained assets are not reassigned by name; stale jobs and old credentials are inert. Require explicit re-test and mapping review. |
 
+RF07 cadence variant: request five-minute alerts and 15-minute inventory.
+Over `[00:00, 01:00)` expect six summary walks and one scheduled inventory
+walk when enabled, no additional reads at intervening ticks. Keep non-alert
+values and source timestamps fixed across those summaries, inject one new
+alert at 00:10 and confirm no duplicate hourly observations. Verify slower
+operator settings are preserved and another provider's schedule is unchanged.
+
 ### RF10 — outage timeline
 
-Use one mapped host, a matching rule with auto-resolution enabled and
-10-minute ticks within `maxEvidenceGapMs`. At t0 submit offline and pending
-reboot together. Assert pending at 23:50, one offline trigger at 24:00, still
+Use one mapped host, a matching rule with auto-resolution enabled, 10-minute
+alert ticks and hourly non-alert evidence within `maxEvidenceGapMs`. At t0
+submit offline and pending reboot together. Inspect pending state at 23:50
+without advancing the hourly sample time, one offline trigger at 24:00, still
 one at 24:10, reboot pending at 71:50 and its own trigger at 72:00. Interleave
 two live alerts then one then none; assert one active-alert outage, not two.
 Test critical, unknown and healthy SMART summaries separately. Resolve only on
@@ -529,9 +576,8 @@ ticket policy. Keep the mock and expected outcome independent of the mapper.
   (`/api/Computers/0/500`), so a naive query-string paginator silently fetches
   page 1 forever. Stop when a page returns fewer than `count` records **or**
   the accumulated count reaches the reported total.
-- `stat/software/latest` and `stat/update/latest` are documented as slow;
-  a fleet-wide call can time out on a large tenant. Prefer per-device in the
-  rotation, and keep the fleet-wide call behind a setting.
+- Fleet software and update walks can time out. Bound each walk and retain
+  the last complete result. Do not silently substitute N per-device queries.
 - `HostInfo.totalPhysicalMemory` is a nullable string in the Agent schema.
   Confirm its units. Test missing, ambiguous and numeric variants without
   guessing a scale.
