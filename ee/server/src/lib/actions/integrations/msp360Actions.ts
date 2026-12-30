@@ -7,16 +7,19 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { TIER_FEATURES, type IUserWithRoles } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { createAssetReadContext, isAssetClientActionAllowed } from '@alga-psa/authorization/assetReadAuthorization';
-import { moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
 import {
-  MSP360_PROVIDER, Msp360Error, msp360ErrorMessage, msp360Origin,
+  createAssetReadContext, isAssetActionAllowed, isAssetClientActionAllowed,
+} from '@alga-psa/authorization/assetReadAuthorization';
+import { findRmmOrganizationAssetIds, moveRmmOrganizationAssets } from '@alga-psa/shared/rmm/moveRmmOrganizationAssets';
+import {
+  MSP360_PROVIDER, MSP360_REQUESTS_PER_MINUTE_MAX, MSP360_REQUESTS_PER_MINUTE_MIN,
+  Msp360Error, msp360ErrorMessage, msp360Origin,
 } from '../../integrations/msp360/contracts';
 import {
   getMsp360ConnectionStatus, releaseMsp360Connection, saveMsp360Connection, type Msp360ConnectionInput,
 } from '../../integrations/msp360/credentials';
 import {
-  MSP360_ALERT_SIGNAL_IDS, MSP360_INLINE_SOFTWARE_LIMIT,
+  MSP360_ALERT_SIGNAL_IDS, MSP360_GRACE_MINUTES_MAX, MSP360_INLINE_SOFTWARE_LIMIT, MSP360_SOFTWARE_PER_RUN_MAX,
   msp360TestedConnectionVersion, parseMsp360AlertSettings, parseMsp360Settings, parseStoredRmmSettings,
 } from '../../integrations/msp360/rmmSettings';
 import {
@@ -108,8 +111,8 @@ export const saveMsp360Configuration = action('update', async (_user, tenant, in
     backupUsername: z.string().trim().max(256).optional(),
     backupPassword: z.string().max(100).optional(),
     backupAuthHeader: z.enum(['Token', 'Bearer']).optional(),
-    requestsPerMinute: z.number().int().min(5).max(120).optional(),
-    softwarePerRun: z.number().int().min(0).max(500),
+    requestsPerMinute: z.number().int().min(MSP360_REQUESTS_PER_MINUTE_MIN).max(MSP360_REQUESTS_PER_MINUTE_MAX).optional(),
+    softwarePerRun: z.number().int().min(0).max(MSP360_SOFTWARE_PER_RUN_MAX),
     includePatchCounts: z.boolean(),
   }).safeParse(input);
   if (!parsed.success) throw new Msp360Error('rmm', 'configuration', 'Enter valid MSP360 credentials and sync settings.');
@@ -192,22 +195,36 @@ export const updateMsp360Mapping = action('update', async (user, tenant, input: 
     if (!integration) throw new Msp360Error('rmm', 'configuration', 'MSP360 is not configured.');
     const mapping = await db.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: parsed.data.mappingId }).forUpdate().first();
-    if (!mapping) throw new Msp360Error('backup', 'configuration', 'MSP360 company mapping not found.');
+    const notFound = () => new Msp360Error('backup', 'configuration', 'MSP360 company mapping not found.');
+    if (!mapping) throw notFound();
     if (parsed.data.expectedClientId !== undefined && parsed.data.expectedClientId !== mapping.client_id) {
       throw new Msp360Error('backup', 'configuration', 'The company mapping changed. Reload settings and try again.');
+    }
+    // Both the current and the next client must be in scope; a refusal reads as not-found so ids cannot be probed.
+    const scope = await createClientScopeContext(trx, tenant, user);
+    for (const clientId of new Set([mapping.client_id, parsed.data.clientId])) {
+      if (clientId && !await scope.permits('client', clientId)) throw notFound();
     }
     if (parsed.data.clientId && !await db.table('clients').where({ client_id: parsed.data.clientId }).first('client_id')) {
       throw new Msp360Error('backup', 'configuration', 'Alga client not found.');
     }
-    if (parsed.data.clientId) {
-      const scope = await createClientScopeContext(trx, tenant, user);
-      if (!await scope.permits('client', parsed.data.clientId)) {
-        throw new Msp360Error('rmm', 'configuration', 'Permission denied: Cannot map this client.');
-      }
-    }
     const clientChanged = parsed.data.clientId !== mapping.client_id;
-    if (clientChanged && !await hasPermission(user, 'asset', 'update')) {
+    if (clientChanged && (!await hasPermission(user, 'asset', 'read') || !await hasPermission(user, 'asset', 'update'))) {
       throw new Msp360Error('rmm', 'configuration', 'Permission denied: Cannot move assets.');
+    }
+    const moveTo = clientChanged ? parsed.data.clientId : null;
+    if (moveTo) {
+      // Every asset the move touches must be one this user may update.
+      const assetIds = await findRmmOrganizationAssetIds(trx, tenant, {
+        provider: MSP360_PROVIDER, externalOrganizationId: mapping.external_organization_id,
+      });
+      const assets: Array<{ asset_id: string; client_id: string | null }> = assetIds.length
+        ? await db.table('assets').whereIn('asset_id', assetIds).orderBy('asset_id').forUpdate().select('asset_id', 'client_id')
+        : [];
+      const context = await createAssetReadContext(trx, tenant, user);
+      for (const asset of assets) {
+        if (!await isAssetActionAllowed(trx, tenant, context, asset, 'update')) throw notFound();
+      }
     }
     await db.table('rmm_organization_mappings').where({ mapping_id: mapping.mapping_id }).update({
       client_id: parsed.data.clientId,
@@ -216,12 +233,12 @@ export const updateMsp360Mapping = action('update', async (user, tenant, input: 
       ...(clientChanged ? { default_contact_id: null, billing_profile_id: null } : {}),
       updated_at: trx.fn.now(),
     });
-    if (clientChanged && parsed.data.clientId) {
+    if (moveTo) {
       await moveRmmOrganizationAssets(trx, tenant, {
         integrationId: integration.integration_id,
         provider: MSP360_PROVIDER,
         externalOrganizationId: mapping.external_organization_id,
-        newClientId: parsed.data.clientId,
+        newClientId: moveTo,
         actorUserId: user.user_id,
       });
     }
@@ -245,9 +262,14 @@ export const syncMsp360DevicesAction = action('update', async (user, tenant) => 
       throw new Msp360Error('rmm', 'configuration', 'Permission denied: Cannot sync assets for every mapped company.');
     }
   }
+  // Unattributed hosts belong to no client, so only an operator whose client
+  // scope is unfiltered may see their details; everyone else gets the count.
+  const scope = await createClientScopeContext(knex, tenant, user);
+  const includeUnattributedReport = !(await scope.narrowing('client')).narrowed;
   const result = await runMsp360DeviceSync(tenant, {
     integrationId: integration.integration_id,
     softwareLimit: MSP360_INLINE_SOFTWARE_LIMIT,
+    includeUnattributedReport,
   });
   return { ...result, softwareLimit: MSP360_INLINE_SOFTWARE_LIMIT };
 });
@@ -257,7 +279,7 @@ export const updateMsp360AlertSettings = action('update', async (_user, tenant, 
 }) => {
   const signalSchema = z.object({
     enabled: z.boolean(),
-    graceMinutes: z.number().int().min(0).max(7 * 24 * 60),
+    graceMinutes: z.number().int().min(0).max(MSP360_GRACE_MINUTES_MAX),
   });
   const parsed = z.object({
     signals: z.strictObject(Object.fromEntries(MSP360_ALERT_SIGNAL_IDS.map(id => [id, signalSchema.optional()]))),
