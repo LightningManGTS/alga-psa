@@ -4,7 +4,6 @@ import type { ErrorRequestHandler, Request, RequestHandler, Response, Router } f
 import { route } from '@alga-psa/emulator-host';
 import { z } from 'zod';
 import { MSP360_DEFAULT_PAGE_SIZE, Msp360WireError, STAT_KINDS, type Msp360EmulatorCore } from './core';
-import { licenses } from './seed';
 
 const loginInput = z.object({ UserName: z.string().min(1), Password: z.string().min(1) });
 
@@ -33,11 +32,11 @@ function sendError(req: Request, res: Response, status: number, message: string)
 const handleBodyError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (error instanceof Error && 'type' in error) {
     if (error.type === 'entity.parse.failed') {
-      res.status(400).json({ message: 'Invalid login JSON.' });
+      res.status(400).json({ message: 'Invalid JSON body.' });
       return;
     }
     if (error.type === 'entity.too.large') {
-      res.status(413).json({ message: 'Login body is too large.' });
+      res.status(413).json({ message: 'Request body is too large.' });
       return;
     }
   }
@@ -144,8 +143,31 @@ export function wire(router: Router, core: Msp360EmulatorCore): void {
     if (isAvailable !== undefined && isAvailable !== 'true' && isAvailable !== 'false') {
       throw new Msp360WireError(400, 'Expected a boolean isAvailable query parameter.');
     }
-    res.json(isAvailable === 'true' ? licenses.filter(({ IsTaken }) => !IsTaken) : licenses);
+    res.json(core.listLicenses(isAvailable === 'true'));
   }));
+
+  router.get('/api/Users', operation('GET /api/Users'), requireBackup, (_req, res) => {
+    res.json(core.listUsers());
+  });
+
+  router.get('/api/Accounts', operation('GET /api/Accounts'), requireBackup, (_req, res) => {
+    res.json(core.accounts);
+  });
+
+  router.get('/api/Packages', operation('GET /api/Packages'), requireBackup, (_req, res) => {
+    res.json(core.packages);
+  });
+
+  // Both reports are filtered reads sent as PUT; neither changes state.
+  router.put('/api/Billing', operation('PUT /api/Billing'), requireBackup, express.json({ limit: '2kb' }), route((req, res) => {
+    const body = (req.body ?? {}) as { CompanyName?: unknown; Date?: unknown };
+    res.json(core.billingReport(body.CompanyName, body.Date));
+  }), handleBodyError);
+
+  router.put('/api/Billing/Details', operation('PUT /api/Billing/Details'), requireBackup, express.json({ limit: '2kb' }), route((req, res) => {
+    const body = (req.body ?? {}) as { UserID?: unknown; Date?: unknown };
+    res.json(core.billingDetailsFor(body.UserID, body.Date));
+  }), handleBodyError);
 
   router.use(handleWireError);
 }

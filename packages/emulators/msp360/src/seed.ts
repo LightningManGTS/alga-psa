@@ -303,16 +303,197 @@ export function createSeedComputers(): Msp360SeedComputer[] {
   });
 }
 
-export const licenses = Array.from({ length: 45 }, (_, index) => {
+// ── Licensing and storage (MF02, MF16) ─────────────────────────────────────
+
+/** Backup users: UA and UA2 belong to Fixture A, UB to B and UC to C. */
+export const MSP360_SEED_USER_IDS = {
+  UA: '00000000-0000-4000-800c-000000000001',
+  UA2: '00000000-0000-4000-800c-000000000002',
+  UB: '00000000-0000-4000-800c-000000000003',
+  UC: '00000000-0000-4000-800c-000000000004',
+} as const;
+
+export interface Msp360SeedLicense {
+  ID: string;
+  Number: number;
+  ComputerName: string;
+  OperatingSystem: string;
+  IsTrial: boolean;
+  IsTaken: boolean;
+  LicenseType: string;
+  DateExpired: string | null;
+  Transaction: string;
+  User: string;
+  UserID: string;
+}
+
+export interface Msp360SeedDestination {
+  ID: string;
+  /** Bytes, as on the live tenant. */
+  CurrentVolume: number;
+  PackageID: number;
+  AccountID: string;
+  AccountDisplayName: string;
+  Destination: string;
+  DestinationDisplayName: string;
+}
+
+export interface Msp360SeedUser {
+  ID: string;
+  Email: string;
+  FirstName: string;
+  LastName: string;
+  NotificationEmails: string[];
+  /** The company name, as `GET /api/Companies` serves it. */
+  Company: string;
+  Enabled: boolean;
+  LicenseManagmentMode: number;
+  DestinationList: Msp360SeedDestination[];
+}
+
+export interface Msp360SeedAccount {
+  ResellerAccountID: string | null;
+  AccountID: string;
+  DateCreated: string;
+  DisplayName: string;
+  StorageType: string;
+  Destinations: string[];
+}
+
+export interface Msp360SeedPackage {
+  ID: number;
+  Cost: number;
+  Description: string;
+  Enabled: boolean;
+  Name: string;
+  StorageLimit: number;
+  isGlacierRestoreLimit: boolean;
+  RestoreLimit: number;
+  GlacierRestoreType: number;
+  UseRestoreLimit: boolean;
+}
+
+/** A `PUT /api/Billing/Details` row. `SizeBackup` is bytes; omitting it models the missing-field case. */
+export interface Msp360SeedDetailRow {
+  Computer: string;
+  SizeBackup?: number;
+  SizeRestore: number;
+  Prefix: string;
+  AccountID: string;
+  Destination: string;
+}
+
+/** Billing/Details rows by `YYYY-MM`, then by user id. A user absent from a month has no rows. */
+export type Msp360SeedBillingDetails = Record<string, Record<string, Msp360SeedDetailRow[]>>;
+
+export const createSeedLicenses = (): Msp360SeedLicense[] => Array.from({ length: 45 }, (_, index) => {
   const number = index + 1;
   const isTrial = number > 40;
   const isTaken = number <= 36 || isTrial;
+  const userId = isTaken ? (number <= 20 || isTrial ? MSP360_SEED_USER_IDS.UA : MSP360_SEED_USER_IDS.UB) : '';
   return {
     ID: `L${String(number).padStart(2, '0')}`,
     Number: number,
-    LicenseType: 'FixtureSeat',
+    ComputerName: isTaken ? `H${String(number).padStart(2, '0')}` : '',
+    OperatingSystem: isTaken ? 'Windows' : '',
     IsTrial: isTrial,
     IsTaken: isTaken,
-    UserID: isTaken ? (number <= 20 || isTrial ? 'fixture-user-a' : 'fixture-user-b') : '',
+    LicenseType: 'FixtureSeat',
+    DateExpired: isTrial ? '2027-01-15T00:00:00' : null,
+    Transaction: '',
+    User: '',
+    UserID: userId,
   };
+});
+
+export function seedDestination(accountId: string, currentVolume: number, suffix: string): Msp360SeedDestination {
+  return {
+    ID: `dest-${suffix}`,
+    CurrentVolume: currentVolume,
+    PackageID: 1,
+    AccountID: accountId,
+    AccountDisplayName: accountId,
+    Destination: `fixture-${suffix}`,
+    DestinationDisplayName: `Fixture ${suffix}`,
+  };
+}
+
+export function seedUser(id: string, company: string, alias: string, destinations: Msp360SeedDestination[]): Msp360SeedUser {
+  return {
+    ID: id,
+    Email: `${alias.toLowerCase()}@fixture.invalid`,
+    FirstName: 'Fixture',
+    LastName: alias,
+    NotificationEmails: [],
+    Company: company,
+    Enabled: true,
+    LicenseManagmentMode: 0,
+    DestinationList: destinations,
+  };
+}
+
+export const createSeedUsers = (): Msp360SeedUser[] => [
+  seedUser(MSP360_SEED_USER_IDS.UA, 'Fixture A', 'UA', [
+    seedDestination('ACC-B2', 1_100_000_000, 'ua-b2'),
+    seedDestination('ACC-L', 0, 'ua-local'),
+  ]),
+  seedUser(MSP360_SEED_USER_IDS.UA2, 'Fixture A', 'UA2', [seedDestination('ACC-B2', 400_000_000, 'ua2-b2')]),
+  seedUser(MSP360_SEED_USER_IDS.UB, 'Fixture B', 'UB', [
+    seedDestination('ACC-B2', 2_000_000_000, 'ub-b2'),
+    seedDestination('ACC-S3', 1, 'ub-s3'),
+  ]),
+  seedUser(MSP360_SEED_USER_IDS.UC, 'Fixture C', 'UC', [seedDestination('ACC-B2', 3_000_000_000, 'uc-b2')]),
+];
+
+const account = (AccountID: string, StorageType: string): Msp360SeedAccount => ({
+  ResellerAccountID: null,
+  AccountID,
+  DateCreated: '2026-01-01T00:00:00',
+  DisplayName: `Fixture ${StorageType}`,
+  StorageType,
+  Destinations: [],
+});
+
+/** Live storage type strings (MF00). `ACC-X` is deliberately unlisted. */
+export const createSeedAccounts = (): Msp360SeedAccount[] => [
+  account('ACC-B2', 'BackblazeB2'),
+  account('ACC-S3', 'AmazonS3'),
+  account('ACC-AZ', 'Azure'),
+  account('ACC-L', 'LocalFS'),
+];
+
+export const createSeedPackages = (): Msp360SeedPackage[] => [
+  {
+    ID: 1, Cost: 0, Description: 'Synthetic package', Enabled: true, Name: 'Fixture Plan', StorageLimit: 1000,
+    isGlacierRestoreLimit: false, RestoreLimit: 0, GlacierRestoreType: 0, UseRestoreLimit: false,
+  },
+  {
+    ID: 2, Cost: 0, Description: 'Disabled synthetic package', Enabled: false, Name: 'Fixture Retired Plan', StorageLimit: 0,
+    isGlacierRestoreLimit: false, RestoreLimit: 0, GlacierRestoreType: 0, UseRestoreLimit: false,
+  },
+];
+
+const detailRow = (AccountID: string, SizeBackup: number | undefined, Destination: string): Msp360SeedDetailRow => ({
+  Computer: 'H01',
+  ...(SizeBackup === undefined ? {} : { SizeBackup }),
+  SizeRestore: 0,
+  Prefix: 'H01',
+  AccountID,
+  Destination,
+});
+
+/** December 2026 (MF16). Destinations are formatted differently from the Users ones, as live. */
+export const createSeedBillingDetails = (): Msp360SeedBillingDetails => ({
+  '2026-12': {
+    [MSP360_SEED_USER_IDS.UA]: [
+      detailRow('ACC-B2', 1_200_000_000, 'b2://fixture-bucket/ua'),
+      detailRow('ACC-L', 0, 'D:\\Backups\\ua'),
+      detailRow('ACC-X', 5_000_000_000, 'E:\\LocalBackup\\ua'),
+    ],
+    [MSP360_SEED_USER_IDS.UB]: [
+      detailRow('ACC-B2', 999_999_999, 'b2://fixture-bucket/ub'),
+      detailRow('ACC-S3', undefined, 's3://fixture-bucket/ub'),
+    ],
+    [MSP360_SEED_USER_IDS.UC]: [detailRow('ACC-B2', 3_000_000_000, 'b2://fixture-bucket/uc')],
+  },
 });

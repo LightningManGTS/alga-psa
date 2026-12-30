@@ -15,6 +15,11 @@ type SeedComputerInput = Parameters<Msp360EmulatorCore['seedComputer']>[0];
 type HostPatch = Parameters<Msp360EmulatorCore['updateHost']>[1];
 type SoftwareRows = Parameters<Msp360EmulatorCore['setSoftware']>[1];
 type AlertInput = Parameters<Msp360EmulatorCore['addAlert']>[1];
+type LicenseRows = Parameters<Msp360EmulatorCore['setLicenseRows']>[0];
+type UserInput = Parameters<Msp360EmulatorCore['addUser']>[0];
+type StorageAccounts = Parameters<Msp360EmulatorCore['setStorageAccounts']>[0];
+type Destinations = Parameters<Msp360EmulatorCore['setUserDestinations']>[1];
+type DetailRows = Parameters<Msp360EmulatorCore['setBillingDetails']>[2];
 
 function mask(value: string): string {
   return value.length <= 8 ? '••••' : `${value.slice(0, 4)}…${value.slice(-4)}`;
@@ -114,6 +119,45 @@ const HostPatchSchema = z.object({
   disks: z.array(Disk).optional(),
   software: z.array(SoftwareRow).nullable().optional(),
 }).strict();
+const License = z.object({
+  ID: z.string().min(1),
+  Number: z.number().int(),
+  ComputerName: z.string().default(''),
+  OperatingSystem: z.string().default(''),
+  IsTrial: z.boolean(),
+  IsTaken: z.boolean(),
+  LicenseType: z.string().min(1),
+  DateExpired: z.string().nullable().default(null),
+  Transaction: z.string().default(''),
+  User: z.string().default(''),
+  UserID: z.string().default(''),
+});
+const Destination = z.object({
+  ID: z.string().min(1),
+  CurrentVolume: z.number().int().min(0),
+  PackageID: z.number().int().default(1),
+  AccountID: z.string().min(1),
+  AccountDisplayName: z.string().default(''),
+  Destination: z.string().default(''),
+  DestinationDisplayName: z.string().default(''),
+});
+const StorageAccount = z.object({
+  ResellerAccountID: z.string().nullable().default(null),
+  AccountID: z.string().min(1),
+  DateCreated: z.string().default('2026-01-01T00:00:00'),
+  DisplayName: z.string().default(''),
+  StorageType: z.string().min(1),
+  Destinations: z.array(z.string()).default([]),
+});
+const DetailRow = z.object({
+  Computer: z.string().default(''),
+  SizeBackup: z.number().int().min(0).optional(),
+  SizeRestore: z.number().int().min(0).default(0),
+  Prefix: z.string().default(''),
+  AccountID: z.string().min(1),
+  Destination: z.string().default(''),
+});
+const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
   // ── Configuration and credentials ──────────────────────────────────────
@@ -287,6 +331,51 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
     run: ({ hid }) => control(() => ({ computer: core.removeHost(hid) })),
   });
 
+  // ── Licensing and storage ──────────────────────────────────────────────
+
+  reg.seeder({
+    name: 'user',
+    description: 'Add a Backup user to a company by name (as `UsersModels.Company` carries it) with optional DestinationList rows (CurrentVolume in bytes)',
+    params: z.object({
+      id: z.string().min(1),
+      company: z.string().min(1),
+      alias: z.string().min(1),
+      destinations: z.array(Destination).optional(),
+    }),
+    run: (input) => control(() => ({ user: core.addUser(input as UserInput) })),
+  });
+
+  reg.action({
+    name: 'set-license-rows',
+    description: 'Replace every GET /api/Licenses row. Ids must be unique; UserID links a taken license to a Backup user',
+    params: z.object({ rows: z.array(License) }),
+    run: ({ rows }) => control(() => ({ licenses: core.setLicenseRows(rows as LicenseRows).length })),
+  });
+
+  reg.action({
+    name: 'set-storage-accounts',
+    description: 'Replace the GET /api/Accounts rows and their StorageType strings (live: BackblazeB2, AmazonS3, Azure, AzureVM, LocalFS)',
+    params: z.object({ accounts: z.array(StorageAccount) }),
+    run: ({ accounts }) => control(() => ({ accounts: core.setStorageAccounts(accounts as StorageAccounts) })),
+  });
+
+  reg.action({
+    name: 'set-user-destinations',
+    description: 'Replace one user\'s DestinationList; CurrentVolume is bytes and SpaceUsed follows their sum',
+    params: z.object({ userId: z.string().min(1), destinations: z.array(Destination) }),
+    run: ({ userId, destinations }) =>
+      control(() => ({ user: core.setUserDestinations(userId, destinations as Destinations) })),
+  });
+
+  reg.action({
+    name: 'set-billing-details',
+    description:
+      'Replace one user\'s PUT /api/Billing/Details rows for one month (YYYY-MM); SizeBackup is bytes and may be omitted, and null rows leave the user with none that month',
+    params: z.object({ userId: z.string().min(1), month: Month, rows: z.array(DetailRow).nullable() }),
+    run: ({ userId, month, rows }) =>
+      control(() => ({ rows: core.setBillingDetails(userId, month, (rows ?? null) as DetailRows) })),
+  });
+
   // ── Faults ─────────────────────────────────────────────────────────────
 
   reg.fault({
@@ -418,5 +507,19 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
     name: 'faults',
     description: 'Armed listing, rate-limit and operation faults',
     get: () => ({ ...core.faults, operationFaults: core.operationFaults }),
+  });
+  reg.stateView({
+    name: 'storage',
+    description: 'Users with company name and destination bytes, storage accounts and the months that have Billing/Details rows (contact fields omitted)',
+    get: () => ({
+      users: core.users.map(({ ID, Company, DestinationList }) => ({
+        id: ID,
+        company: Company,
+        destinations: DestinationList.map(({ AccountID, CurrentVolume }) => ({ accountId: AccountID, bytes: CurrentVolume })),
+      })),
+      accounts: core.accounts.map(({ AccountID, StorageType }) => ({ accountId: AccountID, storageType: StorageType })),
+      detailMonths: Object.keys(core.billingDetails).sort(),
+      licenses: core.licenses.length,
+    }),
   });
 }

@@ -5,7 +5,8 @@ on port **4170**:
 
 - the RMM **Agent API** under `/api/v1`, for fleet and per-computer statistics;
 - the **Managed Backup API** under `/api`, for login, companies, the company
-  attribution of computers, and licenses.
+  attribution of computers, licenses, users and their storage, storage
+  accounts, packages and the billing reports.
 
 Modeled from the published Agent and Managed Backup API specs stored with the
 [RMM plan](../../../ee/docs/plans/2026-12-28-msp360-rmm-integration/PRD.md),
@@ -45,6 +46,17 @@ The emulator starts with a usable dataset and needs **no control call**:
   - one whose states are unknown (`null`).
 - **Software.** Every computer has software rows, except one with an empty
   list and one left out of the software walk.
+- **Licenses.** 45 `FixtureSeat` rows: L01–L20 taken by user UA (Fixture A),
+  L21–L36 by UB (Fixture B), L37–L40 available, and trials L41–L45 taken by
+  UA.
+- **Users and storage.** UA and UA2 belong to A, UB to B and UC to C, by
+  company name as `UsersModels.Company` carries it. Their `DestinationList`
+  volumes are bytes on the storage accounts `ACC-B2` (`BackblazeB2`),
+  `ACC-S3` (`AmazonS3`), `ACC-AZ` (`Azure`, no volume) and `ACC-L`
+  (`LocalFS`). Billing/Details has December 2026 rows for UA, UB and UC,
+  including a UA row on the unlisted account `ACC-X` and a UB `AmazonS3` row
+  without `SizeBackup`. UA2 has no December rows. The figures are the
+  Marketplace plan's MF16 table.
 
 Every id is deterministic, so a restarted emulator serves the same HIDs and
 company ids. The data is in [`src/seed.ts`](src/seed.ts).
@@ -88,6 +100,13 @@ integration.
 | `GET /api/Companies` | Every company, unpaged |
 | `GET /api/Computers/:offset/:count` | Paged in the path; `{ Computers, Count }`, where `Count` is the full listing size. Each row is `{ ComputerHID, ComputerName, ComputerDisplayName, CompanyId, CompanyName, OSTypeString, HasBackupApp, Apps: [{ ApplicationId, Version, Online }] }`, with the host name in both name fields. Lists every computer; a computer without a company has `null` `CompanyId` and `CompanyName`. `OSTypeString` is `windows`, `apple` or `linux`, and `ApplicationId` is `rmm`, `backup` or `ra`. `configure backupPlatforms=windows` lists only Windows computers that have a company |
 | `GET /api/Licenses` | Synthetic license rows. `isAvailable=true` returns only the untaken ones |
+| `GET /api/Users` | Every user with `Company` (the company name) and `DestinationList` rows; `CurrentVolume` and `SpaceUsed` are bytes, as live, and `SpaceUsed` is the sum of the user's `CurrentVolume` |
+| `GET /api/Accounts` | Storage accounts with their `StorageType` string |
+| `GET /api/Packages` | Two synthetic packages, one disabled |
+| `PUT /api/Billing/Details` | `{ UserID, Date }` in; `{ TotalBackupBytes, TotalRestoreBytes, UserID, UserDetailList }` out for that user's rows in `Date`'s month, which may name accounts `GET /api/Accounts` does not list. A month without rows answers an empty list. `Date` is `yyyy-MM-ddTHH:mm:ss` with an optional offset; an empty or missing `Date` selects the current UTC month, as the vendor documents. A missing `UserID` or a malformed `Date` answers 400, an unknown user 404 |
+| `PUT /api/Billing` | `{ CompanyName, Date }` in; `BillingModels` out for that company's users (every user when the name is empty). A user with no rows that month has no `StatisticBilling` row, as live. `AverageSpace` sums the user's rows on listed accounts; costs are synthetic zeros |
+
+Both `PUT` reports are filtered reads and change no state.
 
 HID formats follow MSP360 on both APIs: Windows computers are published
 upper-cased and braced, other platforms bare and lower-cased. The Backup
@@ -138,6 +157,11 @@ algasim action msp360 update-host -p '{"hid":"00000000-0000-4000-800a-0000000000
 | action | `remove-host` | Drops a computer from every listing |
 | seeder | `software` | Replaces one computer's software rows. `null` leaves it out of the software walk |
 | seeder | `alert` | Adds a summary alert, live by default |
+| seeder | `user` | Adds a Backup user to a company by name, with optional `destinations` |
+| action | `set-license-rows` | Replaces every license row. Ids must be unique |
+| action | `set-storage-accounts` | Replaces the storage accounts and their `StorageType` strings |
+| action | `set-user-destinations` | Replaces one user's `DestinationList` |
+| action | `set-billing-details` | Replaces one user's Billing/Details rows for one month (`YYYY-MM`). `SizeBackup` may be omitted; `rows: null` leaves the user with no rows that month |
 | fault | `rate-limit` | The next N requests on either API answer 429 with `Retry-After` |
 | fault | `operation-fault` | Fails one operation N times, with any status and that API's error body. Takes an operation (e.g. `GET /api/Computers/:offset/:count`), a trailing-`*` prefix or `*` |
 | fault | `slow-stat` | Delays fleet and per-HID stat responses by N ms, for every kind or only the listed ones |
@@ -169,12 +193,16 @@ State views:
 - `hosts`: one row per computer, with its company, Backup listing, apps, sample
   time, states and alert counts.
 - `faults`
+- `storage`: users with their company name and destination bytes, storage
+  accounts, the months that have Billing/Details rows and the license count.
+  Contact fields are left out.
 
 ## Tests
 
 - Wire contract: [`tests/rest.test.ts`](tests/rest.test.ts). Covers both
   authentication schemes, ordered and unordered fleet walks, per-HID reads,
-  the Backup listing and its paging, licenses,
+  the Backup listing and its paging, licenses, users, storage accounts, the
+  month-keyed billing reports,
   sample stamping and every fault.
 - Scenario: [`tests/scenario.test.ts`](tests/scenario.test.ts). Runs the
   lifecycle scenario on an isolated host, repeats it after a reset, and checks
