@@ -74,11 +74,22 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **List entry.** `MSP360_MARKETPLACE_CARD` carries the id, title, mark and lazy
   loader, mirroring the RMM list's per-provider mark and component map, so the
   core adds MSP360 to its list with one registration.
-- **Left to the core.** The supported-marketplace list and selector, the
-  connection and source records, Disconnect, and the page that hosts the card.
-  Nothing in this slice guesses at them. A future third integration, such as a
-  Backup-only product, slots in the same way: add a consumer to
+- **Left to the core, anticipated only.** The supported-marketplace list and
+  selector, the page that hosts the card, the connection and source records,
+  Disconnect, and provider registration are upstream work that has not landed.
+  This slice writes no code for them and wires nothing up: no production file
+  imports `MSP360_MARKETPLACE_CARD`, so the card is deliberately unreachable in
+  the shipped UI until the core list exists. The seams it does rely on are the
+  `children` slot, the lazy card entry, and the shared connection consumer, so
+  the core should need one registration plus its sources panel as `children`.
+  If adoption needs more, that is a core seam gap to raise in review, not a
+  reason to add a provider-specific bypass here. A future third integration,
+  such as a Backup-only product, slots in the same way: add a consumer to
   `connectionConsumers.ts`, a card and a list entry.
+- **No core UI edits.** `MarketplaceIntegrationSettings.tsx`, its "Add
+  connection" dialog and the generic connection routes are untouched; the flat
+  connection list still behaves as before. No test asserts the card is
+  reachable from a page, because that page does not exist yet.
 - **Locale.** Card labels live under `integrations.marketplace.msp360.*` in all
   ten locales; the shared form's labels stay under
   `integrations.msp360.connection.*`.

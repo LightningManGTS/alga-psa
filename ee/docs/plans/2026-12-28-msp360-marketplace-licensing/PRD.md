@@ -60,7 +60,9 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
    saved. Marketplace settings follow the RMM screen: the administrator picks
    a supported marketplace from a list and that product's card opens. MSP360's
    card shows the Backup credentials, Save and Test. The Marketplace core owns
-   the list and the connection and source panels beneath the card. If the
+   the list and the connection and source panels beneath the card; that list is
+   not built yet, so see [Anticipated-only UI boundary](#anticipated-only-ui-boundary)
+   for what this slice ships and what it only anticipates. If the
    tenant also uses MSP360 RMM, discover companies there and map A and B to
    separate Alga clients, leaving C unmapped deliberately. Marketplace does not
    require RMM to be on.
@@ -92,6 +94,43 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
 **Client contact** sees only the existing optional customer-safe breakdown
 of their own invoice. No MSP cost, other companies, raw license identifiers,
 internal support notes or provider response is exposed.
+
+### Anticipated-only UI boundary
+
+Maintainer direction, recorded during review of the first card PR: Marketplace
+settings will work like the RMM screen — the operator picks from a list of
+supported marketplaces and that product's card opens — and what exists today is
+the core module each product plugs into. The list, the selector and the panels
+around the card are upstream work that has not landed yet.
+
+This slice therefore ships the plug-in point and stops. It anticipates the
+surrounding UI through stable seams instead of writing code for it and leaving
+it unwired or guessing at core behaviour.
+
+| Piece | In this slice | Anticipated seam only |
+|---|---|---|
+| Product card (Backup credentials, Save, Test) | shipped — `Msp360MarketplaceSettings.tsx` | — |
+| List entry (id, title, mark, lazy load, Enterprise gate) | shipped — `MSP360_MARKETPLACE_CARD` | nothing imports it yet |
+| Space under the card | shipped — optional `children` slot | core passes its sources panel there |
+| Supported-marketplace list and selector | not written | core page that renders the entry |
+| Mounting the card in production | not written | one registration line in that core page |
+| Connection and source records, Disconnect | not written | core operations and controls |
+| Provider registration so `msp360` is selectable | not written | core bootstrap in the settings and job processes |
+
+Consequences a reviewer should expect:
+
+- No production page imports the card or the list entry, so the card is
+  unreachable in the shipped UI until the core list exists. The card and its
+  actions are covered by component and action tests, not by a page test.
+- Nothing here edits `MarketplaceIntegrationSettings.tsx`, its "Add
+  connection" dialog, or the generic connection routes. The current flat
+  connection list keeps working unchanged.
+- Nothing creates, enables or disables a `marketplace_connections` row, and no
+  Disconnect is faked. Setup stays explicit and belongs to the core.
+- When the core list lands, adopting MSP360 is expected to be one registration
+  plus passing the sources panel as `children`. If it needs more than that,
+  treat it as a core seam gap and raise it rather than adding a provider
+  specific bypass.
 
 ## 2. Provider contract and evidence
 
