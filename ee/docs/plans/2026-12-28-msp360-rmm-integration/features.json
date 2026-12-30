@@ -73,7 +73,7 @@
   {
     "id": "F008",
     "description": "Discover all RMM hosts independently of the Backup list. Join verified membership by normalized HID on all three platforms. Show unresolved host details to authorized account-wide operators without writing client assets.",
-    "implemented": false,
+    "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Company mapping",
@@ -92,7 +92,7 @@
   {
     "id": "F010",
     "description": "Map verified host and disk fields to the normalized snapshot, preserving missing values. Store confirmed Backup installation on mapping metadata, not the asset extension.",
-    "implemented": false,
+    "implemented": true,
     "slice": "S1",
     "prdRefs": [
       "Design / Device sync / Endpoint mapping"
@@ -232,7 +232,7 @@
     "id": "F025",
     "slice": "S1",
     "description": "Invalidate client generations on replacement or disconnect, stop schedules, guard queued jobs, recheck the active account before writes and require mapping review on account replacement.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Connection and credentials", "Security and permissions"]
   },
   {

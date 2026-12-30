@@ -116,15 +116,15 @@ describes a separate projection, not the REST response schema.
 |---|---|---|
 | RMM auth | `GET` anything with `Authorization: Bearer <JWT>`; tokens are minted in the console under Settings → General → RMM API tokens | No OAuth flow, no scopes, no refresh endpoint in the spec. Token lifetime unpublished. Unavailable on MSP360 RMM Community Edition |
 | RMM endpoints | 14 fleet `GET /api/v1/computers/stat/<kind>/latest` and 14 per-device `GET /api/v1/computers/{hid}/stat/<kind>/latest`; kinds: `host`, `summary`, `software`, `update`, `hdd`, `hddsmart`, `hardware`, `antivirus`, `eventtotal`, `hyperv`, `memory`, `printer`, `runtime`, `service` | **Read-only.** The additional per-device `eventtotal` route is not an inventory delta feed |
-| RMM paging | `pageNumber` / `pageSize` in; `{ items, total, pageNumber, pageSize }` out | Max `pageSize` unpublished |
-| Fleet item shape | `HostInfoStatResult.items` is documented as `HostInfo[]` with no `hid` | `item.header.hid` and `item.data[0]` are seed assumptions. Verify the identity field on every required fleet route before use |
+| RMM paging | `pageNumber` / `pageSize` in; `{ items, total, pageNumber, pageSize }` out | Max `pageSize` unpublished. Live: up to 200 is honoured and a larger one is served 50 rows; the default order changes between requests, while `orderBy=hid` is stable |
+| Fleet item shape | `HostInfoStatResult.items` is documented as `HostInfo[]` with no `hid` | Live: rows carry `header.hid` with the statistics in `data[]`. Verify the identity field on every required fleet route before use |
 | Device fields | `host/latest` → `computerName`, `osName`, `osType`, `osShort`, `productType`, `systemType`, `serialNumber`, `model`, `manufactured`, `userName`, `userDomainName`, `domainName`, `network.{ip4Address,macAddress}`, `lastBoot`, `systemUptime`, `lastLogin`, `totalPhysicalMemory`, `cpuName`, `gpuName`, `vm`, `location`, `wakeOnLanInfos`, `computerState`, `updatesInfo` | `computerState` is an undocumented enum `0..3`. `location` is geo-IP, not a site name. No agent-install-status field |
 | Software | `software/latest`, per fleet or per `hid` | Vendor notes it "may take some time to complete" |
 | Patch state | `HostInfo.updatesInfo.availableUpdatesCount` for count; `update/latest` returns individual `UpdateInfo` rows | Windows update centric; third-party updates appear as `availableVersion` on software rows |
 | Alerts | Polled inside `summary/latest`: `alerts[]` with `alertId`, `type`, `state`, `title`, `message`, `data`, `beginUtcTime`, `endUtcTime`, `isLiveAlert`, `isNewAlert`, `postAction`, plus `pendingReboot`, `cpu`, `ram`, `hdd`, `antivirus`, `smart`, `temperature` | **No webhooks and no push to external URLs.** Vendor guidance: poll alerts every 10 min, other stats every 60 min. `type`/`state` vocabularies unpublished |
 | Companies (Backup API) | `GET /api/Companies` → `CompanyModel { Id (uuid), Name, StorageLimit, LicenseSettings, DefaultLicense, AllowedLicenses }` | The only source of a stable company id. Not in the RMM API |
-| Computer→company (Backup API) | `GET /api/Computers/{offset}/{count}` → object; path paging, no documented row schema | Verify `ComputerHID`, company id or `CompanyName`, response envelope and platform coverage. Test the documented Windows-only restriction |
-| Backup auth | `POST /api/Provider/Login` `{UserName, Password}` → object | The [vendor example](https://help.mspbackups.com/mbs-api-specification/managed-backup-api/get-started-api) reads `access_token` and uses `Authorization: Bearer`. Swagger declares `Token`. Verify separately; never send both |
+| Computer→company (Backup API) | `GET /api/Computers/{offset}/{count}` → object; path paging, no documented row schema | Live: `{ Computers, Count }` listing every computer on every platform with `ComputerHID`, `CompanyId` and `CompanyName` (both `null` when unassigned). Vendor Help still documents a Windows-only listing |
+| Backup auth | `POST /api/Provider/Login` `{UserName, Password}` → object | The [vendor example](https://help.mspbackups.com/mbs-api-specification/managed-backup-api/get-started-api) reads `access_token` and uses `Authorization: Bearer`. Swagger declares `Token`. Live: `Bearer` accepted, `Token` refused. Never send both |
 | Rate limits | None published on either host | Treat the vendor's polling guidance as the de-facto budget |
 | Regions | Single host pair (`api.rmm.mspbackups.com`, `api.mspbackups.com`) | No regional selection |
 
@@ -657,6 +657,11 @@ Action1 and Xcitium.
   an encoded `hid`.
 - MSP360 logs API calls under the credential, not the technician. Alga records
   who opened a link.
+- Changing a company's mapped client needs both the current and the next
+  client in the operator's client scope, coarse `asset` read and update, and
+  record-level `update` on every asset the move touches (locked first). Any
+  refusal reads as "mapping not found", matching open PR #5142's
+  `authorizeRmmMappingUpdate`.
 
 ## Risks
 
@@ -704,20 +709,27 @@ which behaviour is emulator-verified only.
 
 ## Open questions
 
-Live test (phase 0):
+Live test (phase 0). Read-only checks on 2026-12-29 answered parts of 1, 2, 5
+and 6; the answers are noted inline and detailed in
+[PROTOCOL_PARITY.md](../../../../packages/emulators/PROTOCOL_PARITY.md#msp360).
 
 1. Does `HostInfoStatResult.items[]` carry `hid` (and `ownerId`) in `header` in
    current production, and is the brace/case normalization sufficient?
+   *Live: `header.hid` yes, published exactly as the Backup `ComputerHID`;
+   `ownerId` unchecked.*
 2. Is the Backup API called with the `Token` header, `Authorization: Bearer`,
    or both? What are the RMM and Backup token lifetimes and refresh rules?
+   *Live: Backup accepts `Bearer` and refuses `Token`; lifetimes unchecked.*
 3. What do `computerState` values 0..3 mean, and which correspond to online,
    offline, and agent-not-installed?
 4. What are the alert `type` and `state` vocabularies, and does an alert that
    recovers disappear from `alerts[]` or arrive with a resolved state?
 5. Does the Windows listing carry a `CompanyId` instead of only `CompanyName`?
    Is there a supported alternative for macOS and Linux attribution?
+   *Live: it carries `CompanyId`, and the listing covers macOS and Linux too.*
 6. What page sizes and rate limits does the vendor support on each host?
    Use documentation or ordinary response headers; simulate throttling in CI.
+   *Live: Agent `pageSize` up to 200; rate limits unchecked.*
 7. Is the stat item `time` UTC, and is `beginUtcTime` reliable?
 8. What are the exact MSP360 console URLs for "this computer" in RMM and in
    Managed Backup, and do they open without a console login?

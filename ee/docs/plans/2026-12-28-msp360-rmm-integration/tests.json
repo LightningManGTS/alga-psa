@@ -170,7 +170,7 @@
   },
   {
     "id": "T018",
-    "description": "Authorization and entitlement: settings actions deny a user without system_settings and a tenant without ADVANCED_ASSETS, presenting as not-found; the sessionless device-sync strategy and the alert fetcher refuse to call the vendor for a non-entitled tenant; remote launch requires rmm:execute_command, and a user without it gets no launch even though the entries still render",
+    "description": "Authorization and entitlement: settings actions deny a user without system_settings and a tenant without ADVANCED_ASSETS, presenting as not-found; a mapping change is refused as not-found unless both clients and every asset it moves are in the operator's scope; the sessionless device-sync strategy and the alert fetcher refuse to call the vendor for a non-entitled tenant; remote launch requires rmm:execute_command, and a user without it gets no launch even though the entries still render",
     "implemented": false,
     "slice": "S3",
     "featureIds": [

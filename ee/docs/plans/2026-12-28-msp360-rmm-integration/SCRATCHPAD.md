@@ -437,6 +437,18 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
   `levelIoActions.ts`, `dattoRmmActions.ts`, `taniumActions.ts`,
   `ninjaoneActions.ts`) — MSP360's `msp360Actions.ts` copies it from day one,
   so the plan does not depend on the PR merging. Denials present as not-found.
+- **Recheck of #5142 at head `8fba72b7fa` (still open).** It now removes
+  `canExecuteCommands` and gates every provider through
+  `resolveDevice(…, true)`; adds `authorizeRmmMappingUpdate` (both clients,
+  every moving asset, refusals as not-found) and makes
+  `moveRmmOrganizationAssets` require `authorizedAssetIds`; and adds an
+  `execution` actor to `RmmDeviceSyncInput`. `updateMsp360Mapping` already
+  enforces the same checks with main's primitives. When #5142 merges: drop
+  MSP360's line from `canExecuteCommands` (textual conflict; the PR's universal
+  gate replaces it), swap the inline checks for `authorizeRmmMappingUpdate` and
+  pass its ids to the move (tsc forces this), and keep the strategy's narrower
+  input type (it never provisions clients, so it needs no actor). The locale
+  files only collide textually.
 - **Recheck at `47d9d106b8`:** #5164 merged. Marketplace transfer is selective
   (`packages/jobs/src/lib/migrations/marketplaceRecords.ts`). Absence from an
   exclusions list does not establish portability. Verify integration and
@@ -463,9 +475,13 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 | D11 | One shared MSP360 connection for every MSP360 integration, listed in `connectionConsumers.ts`; each integration is turned on separately and sees only the credentials it uses | One MSP360 account serves RMM, Marketplace and any later Backup integration. A registry entry (APIs used, tier, on/off check) lets the next one join without changing the connection code or the existing pages |
 | D12 | A credential change keeps every integration's on/off state and makes RMM fail fast until re-tested; Disconnect removes the shared credentials only when every other MSP360 integration is off | Rotating from one page must not silently re-enable or break another; removing credentials in use elsewhere would stop that integration without its admin knowing |
 | D13 | The shared form and actions take the integration as input and do not fix a page layout | Upstream documents no Marketplace provider setup layout. The pieces are ready for whichever page is chosen, and the same applies to a later Backup page |
-| D14 | The RMM branch ships F004–F007, F009, F011–F014, F016, F018–F024 and F026–F028. Open: F001–F003 (live tenant), F008 (per-host unresolved report; the sync only counts them), F010 (`metadata.isBackupAgent` is not stored), F015 and F017 (no console URL is verified, so remote access advertises nothing and uses no `msp/assets` keys), F025 (an in-flight sync does not recheck the integration's active state or configuration version before writing) | Status is measured against the code and the passing unit and emulator tests, not the plan. Each open item is blocked on live-tenant evidence or is a deliberate omission, except F025, which is only unbuilt |
+| D14 | The RMM branch ships F004–F014, F016, F018–F028 except F015. Open: F001–F003 (live tenant; the 2026-12-29 read-only checks answered only part of F001 and F002), F015 (the console-link checks are built, but `MSP360_CONSOLE_TEMPLATES` stays empty until F003 confirms a URL format, so remote access advertises nothing and uses no `msp/assets` keys), F017 (operator template links need the same confirmed format) | Status is measured against the code and the passing unit and emulator tests, not the plan. Each open item is blocked on live-tenant evidence |
 
 ## Phase 0 checklist (needs a demo or live MSP360 tenant)
+
+Read-only checks on 2026-12-29 against one live account answered the ticked
+items; [PROTOCOL_PARITY.md](../../../../packages/emulators/PROTOCOL_PARITY.md#msp360)
+records the shapes. No tenant response was stored.
 
 - [ ] Get a demo tenant with both RMM and Managed Backup enabled, plus an RMM
       API token and Backup API credentials.
@@ -474,15 +490,20 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
       `GET /api/Companies`, and `GET /api/Computers/{offset}/{count}`. Follow
       RF00 below; do not commit tenant responses.
 - [ ] Confirm the fleet item envelope: is `hid` in `header`? Is `ownerId`
-      constant? Is item `time` UTC?
-- [ ] Confirm which auth header each host accepts (`Token` vs `Bearer`).
+      constant? Is item `time` UTC? (`header.hid` confirmed; the rest open.)
+- [x] Confirm which auth header each host accepts (`Token` vs `Bearer`).
+      Backup accepts `Bearer` and refuses `Token`; the Agent API takes `Bearer`.
 - [ ] Record observed `computerState` values and their console meaning.
 - [ ] Record the alert `type`/`state` vocabulary; watch what happens to an
       alert on recovery (removed from the array, or state change).
 - [ ] Verify Windows, macOS and Linux discovery and fields separately from
-      company membership. Include RMM-only and offline endpoints.
-- [ ] Confirm whether the Backup computer record carries a company **id**.
+      company membership. Include RMM-only and offline endpoints. (The Backup
+      listing covers every platform; per-platform fields are open.)
+- [x] Confirm whether the Backup computer record carries a company **id**.
+      It carries `CompanyId`, `null` for an unassigned computer.
 - [ ] Check documented page limits and available rate-limit headers per host.
+      (Agent `pageSize` up to 200 is honoured, and only `orderBy=hid` gives a
+      stable fleet order; rate-limit headers are open.)
 - [ ] Get the real console URL formats and test them logged-out in a fresh
       browser profile.
 - [ ] Check whether a braces-stripped `hid` still works in a console URL
