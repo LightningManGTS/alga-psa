@@ -18,7 +18,9 @@ import {
 } from './companyResolution';
 import { buildMsp360BackupClient, buildMsp360RmmClient, clearMsp360ConnectionCache } from './connection';
 import { lockMsp360Connection, readMsp360Connection } from './credentials';
-import { mapMsp360DiskUsage, mapMsp360Host, mapMsp360Software, msp360HostDisplayIdentity, msp360Timestamp } from './mappers';
+import {
+  mapMsp360BackupComputer, mapMsp360DiskUsage, mapMsp360Host, mapMsp360Software, msp360HostDisplayIdentity, msp360Timestamp,
+} from './mappers';
 import type { Msp360RmmApiClient } from './rmmApiClient';
 import type { Msp360StatReport } from './rmmApiClient';
 import type { Msp360VerifiedVocabulary } from './vocabulary';
@@ -95,7 +97,7 @@ export async function loadMsp360Integration(tenant: string): Promise<{
     .where({ provider: MSP360_PROVIDER })
     .first('integration_id', 'is_active', 'settings', knex.raw('updated_at::text AS configuration_version'));
   if (!integration) {
-    throw new Msp360Error('rmm', 'configuration', 'Save the MSP360 RMM token and Backup credentials first.');
+    throw new Msp360Error('rmm', 'configuration', 'Save the MSP360 Backup credentials first.');
   }
   return { knex, integration };
 }
@@ -110,20 +112,22 @@ function assertTestedConnection(integration: Msp360IntegrationRow, version: stri
 /**
  * Build the RMM integration's client pair from the shared MSP360 connection.
  * Credentials changed from any MSP360 settings surface stop RMM work until
- * the RMM connection is tested again.
+ * the RMM connection is tested again. Without a saved RMM token the RMM client
+ * is null: assets come from the Backup listing alone, with no RMM console link,
+ * software inventory or condition alerts.
  */
 export async function buildMsp360Client(tenant: string, options: { untested?: boolean } = {}): Promise<{
   knex: Msp360TenantKnex;
   integration: Msp360IntegrationRow;
   settings: Msp360Settings;
-  rmm: Msp360RmmApiClient;
+  rmm: Msp360RmmApiClient | null;
   backup: Msp360BackupApiClient;
   connectionVersion: string | null;
 }> {
   const { knex, integration } = await loadMsp360Integration(tenant);
   const connection = await readMsp360Connection(tenant);
   if (!options.untested) assertTestedConnection(integration, connection.version);
-  const { rmm } = await buildMsp360RmmClient(tenant, connection);
+  const rmm = connection.rmmToken ? (await buildMsp360RmmClient(tenant, connection)).rmm : null;
   const { backup } = await buildMsp360BackupClient(tenant, connection);
   return {
     knex,
@@ -137,7 +141,7 @@ export async function buildMsp360Client(tenant: string, options: { untested?: bo
 
 export async function testMsp360Connection(tenant: string): Promise<{ reachable: true; companies: number }> {
   const { knex, integration, rmm, backup, connectionVersion } = await buildMsp360Client(tenant, { untested: true });
-  const [, companies] = await Promise.all([rmm.probe(), backup.listCompanies()]);
+  const [, companies] = await Promise.all([rmm?.probe(), backup.listCompanies()]);
   const activated = await knex.transaction(async (trx) => {
     await lockMsp360Connection(trx, tenant);
     if ((await readMsp360Connection(tenant)).version !== connectionVersion) return 0;
@@ -223,9 +227,10 @@ export async function runMsp360DeviceSync(
   if (enabledMappings.length === 0) return result;
 
   // Every required read completes before the first asset or mapping write.
+  const noReports: Msp360StatReport[] = [];
   const [hostStats, diskStats, companies, backupComputers] = await Promise.all([
-    rmm.listHostStats(),
-    rmm.listDiskStats(),
+    rmm ? rmm.listHostStats() : noReports,
+    rmm ? rmm.listDiskStats() : noReports,
     backup.listCompanies(),
     backup.listComputers(),
   ]);
@@ -242,19 +247,25 @@ export async function runMsp360DeviceSync(
     mappedByCompany.set(resolution.companyId, rows);
   }
   const syncableCompanyIds = new Set(enabledMappings.map(({ external_organization_id }) => external_organization_id));
-  const unresolvedHosts = hostStats.filter((host) => {
-    const resolution = attribution.get(host.hid);
+  // A computer becomes an asset when the RMM API reports it or MSP360 Backup is installed on it.
+  const candidates = [
+    ...hostStats.map((report) => ({ hid: report.hid, report })),
+    ...backupComputers.filter((computer) => computer.backupInstalled === true && !hostByHid.has(computer.hid))
+      .map((computer) => ({ hid: computer.hid, report: undefined })),
+  ];
+  const unresolvedHosts = candidates.filter(({ hid }) => {
+    const resolution = attribution.get(hid);
     return !resolution || resolution.status !== 'resolved' || !syncableCompanyIds.has(resolution.companyId);
   });
   result.unmapped = unresolvedHosts.length;
   if (options.includeUnattributedReport !== false) {
-    result.unmappedHosts = unresolvedHosts.slice(0, MSP360_UNMAPPED_REPORT_LIMIT).map((host): Msp360UnmappedHost => {
-      const resolution = attribution.get(host.hid);
-      const computer = backupByHid.get(host.hid);
-      const identity = msp360HostDisplayIdentity(host);
+    result.unmappedHosts = unresolvedHosts.slice(0, MSP360_UNMAPPED_REPORT_LIMIT).map(({ hid, report }): Msp360UnmappedHost => {
+      const resolution = attribution.get(hid);
+      const computer = backupByHid.get(hid);
+      const identity = msp360HostDisplayIdentity(report);
       return {
-        hid: host.hid,
-        name: identity.name,
+        hid,
+        name: identity.name ?? computer?.name ?? null,
         os: computer?.os ?? identity.os ?? null,
         available: computer?.remoteManagementAvailable ?? null,
         lastSeenAt: identity.seenAt ?? msp360Timestamp(computer?.lastActivity),
@@ -276,7 +287,7 @@ export async function runMsp360DeviceSync(
     const computers = mappedByCompany.get(mapping.external_organization_id) ?? [];
     const companyHosts = computers.flatMap((computer) => {
       const report = hostByHid.get(computer.hid);
-      return report ? [report] : [];
+      return report || computer.backupInstalled === true ? [{ computer, report }] : [];
     });
     if (!companyHosts.length) continue;
     try {
@@ -301,25 +312,33 @@ export async function runMsp360DeviceSync(
         let created = 0;
         let updated = 0;
         let skipped = 0;
-        for (const report of companyHosts) {
-          const snapshot = mapMsp360Host(report, {
-            integrationId: integration.integration_id,
-            companyId: mapping.external_organization_id,
-            vocabulary,
-            includePatchCounts: settings.includePatchCounts,
-            existingAssetType: assets.get(report.hid)?.asset_type,
-          });
-          const diskUsage = mapMsp360DiskUsage(diskByHid.get(report.hid) ?? null, vocabulary);
+        for (const { computer, report } of companyHosts) {
+          const existingAssetType = assets.get(computer.hid)?.asset_type;
+          const snapshot = report
+            ? mapMsp360Host(report, {
+              integrationId: integration.integration_id,
+              companyId: mapping.external_organization_id,
+              vocabulary,
+              includePatchCounts: settings.includePatchCounts,
+              existingAssetType,
+            })
+            : mapMsp360BackupComputer(computer, {
+              integrationId: integration.integration_id,
+              companyId: mapping.external_organization_id,
+              existingAssetType,
+            });
+          const diskUsage = mapMsp360DiskUsage(diskByHid.get(computer.hid) ?? null, vocabulary);
           if (diskUsage?.length) snapshot.extension = { ...snapshot.extension, diskUsage };
-          const previous = state.get(report.hid);
-          const syncHash = msp360SnapshotSyncHash(snapshot, report.time, mapping);
-          if (shouldSkipMsp360Host({ report, snapshot, previous, syncHash, since: options.since })) {
+          const previous = state.get(computer.hid);
+          const sourceTime = report?.time ?? computer.lastActivity ?? undefined;
+          const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
+          if (shouldSkipMsp360Host({ sourceTime, snapshot, previous, syncHash, since: options.since })) {
             skipped += 1;
-            const assetId = previous?.assetId ?? assets.get(report.hid)?.asset_id;
-            if (assetId) written.push({ report, assetId });
+            const assetId = previous?.assetId ?? assets.get(computer.hid)?.asset_id;
+            if (assetId && report) written.push({ report, assetId });
             continue;
           }
-          const existing = assets.get(report.hid);
+          const existing = assets.get(computer.hid);
           if (existing) {
             snapshot.serialNumber ??= existing.serial_number;
             snapshot.location = existing.location;
@@ -327,8 +346,10 @@ export async function runMsp360DeviceSync(
           }
           snapshot.metadata = {
             syncHash,
-            statTime: report.time ?? null,
-            isBackupAgent: backupByHid.get(report.hid)?.backupInstalled ?? previous?.isBackupAgent ?? null,
+            statTime: sourceTime ?? null,
+            isBackupAgent: computer.backupInstalled ?? previous?.isBackupAgent ?? null,
+            isRmmAgent: Boolean(report),
+            vendorHid: computer.vendorHid,
             ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
           };
           const ingested = await ingestNormalizedRmmDeviceSnapshot({
@@ -340,7 +361,7 @@ export async function runMsp360DeviceSync(
           if (ingested.action === 'created') created += 1;
           if (ingested.action === 'updated') updated += 1;
           const assetId = ingested.assetId ?? existing?.asset_id;
-          if (assetId) written.push({ report, assetId });
+          if (assetId && report) written.push({ report, assetId });
         }
         await scoped.table('rmm_organization_mappings').where({ mapping_id: mapping.mapping_id })
           .update({ last_synced_at: trx.fn.now(), updated_at: trx.fn.now() });
@@ -357,9 +378,11 @@ export async function runMsp360DeviceSync(
     }
   }
 
-  await syncMsp360SoftwareRotation({
-    tenant, knex, settings, rmm, state, staged, limit: options.softwareLimit ?? settings.softwarePerRun, result,
-  });
+  if (rmm) {
+    await syncMsp360SoftwareRotation({
+      tenant, knex, settings, rmm, state, staged, limit: options.softwareLimit ?? settings.softwarePerRun, result,
+    });
+  }
   const incomplete = result.failed > 0 || result.softwareFailed > 0;
   await db.table('rmm_integrations')
     .where({ integration_id: integration.integration_id })
@@ -394,22 +417,30 @@ export async function refreshMsp360Host(
   if (!computer || !resolved || resolved.status !== 'resolved' || resolved.companyId !== mapping.external_organization_id) {
     throw new Msp360Error('backup', 'invalid-response', 'This computer is no longer attributed to the mapped MSP360 company.');
   }
-  const [hostReport, diskReport] = await Promise.all([
-    rmm.getStatForHid('host', computer.vendorHid),
-    rmm.getStatForHid('hdd', computer.vendorHid),
-  ]);
-  if (!hostReport) {
+  const [hostReport, diskReport] = rmm
+    ? await Promise.all([
+      rmm.getStatForHid('host', computer.vendorHid),
+      rmm.getStatForHid('hdd', computer.vendorHid),
+    ])
+    : [null, null];
+  if (!hostReport && computer.backupInstalled !== true) {
     throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned no host details for this asset.');
   }
   const previous = (await loadMsp360DeviceState(db, hid)).get(hid);
   const existing = (await loadMsp360Assets(db, hid)).get(hid);
-  const snapshot = mapMsp360Host(hostReport, {
-    integrationId: integration.integration_id,
-    companyId: mapping.external_organization_id,
-    vocabulary,
-    includePatchCounts: settings.includePatchCounts,
-    existingAssetType: existing?.asset_type,
-  });
+  const snapshot = hostReport
+    ? mapMsp360Host(hostReport, {
+      integrationId: integration.integration_id,
+      companyId: mapping.external_organization_id,
+      vocabulary,
+      includePatchCounts: settings.includePatchCounts,
+      existingAssetType: existing?.asset_type,
+    })
+    : mapMsp360BackupComputer(computer, {
+      integrationId: integration.integration_id,
+      companyId: mapping.external_organization_id,
+      existingAssetType: existing?.asset_type,
+    });
   const diskUsage = mapMsp360DiskUsage(diskReport, vocabulary);
   if (diskUsage?.length) snapshot.extension = { ...snapshot.extension, diskUsage };
   if (existing) {
@@ -417,11 +448,14 @@ export async function refreshMsp360Host(
     snapshot.location = existing.location;
     if (snapshot.assetType === 'unknown' && existing.asset_type) snapshot.assetType = existing.asset_type;
   }
-  const syncHash = msp360SnapshotSyncHash(snapshot, hostReport.time, mapping);
+  const sourceTime = hostReport?.time ?? computer.lastActivity ?? undefined;
+  const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
   snapshot.metadata = {
     syncHash,
-    statTime: hostReport.time ?? null,
+    statTime: sourceTime ?? null,
     isBackupAgent: computer.backupInstalled ?? previous?.isBackupAgent ?? null,
+    isRmmAgent: Boolean(hostReport),
+    vendorHid: computer.vendorHid,
     ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
   };
   const outcome = await knex.transaction(async (trx) => {
@@ -452,7 +486,7 @@ export async function refreshMsp360Host(
   let softwareFailed = 0;
   const assetId = outcome.assetId ?? input.assetId;
   try {
-    const softwareReport = await rmm.getStatForHid('software', computer.vendorHid);
+    const softwareReport = rmm && hostReport ? await rmm.getStatForHid('software', computer.vendorHid) : null;
     if (softwareReport) {
       const software = mapMsp360Software(softwareReport).map((row) => ({
         name: String(row.name),
@@ -484,14 +518,15 @@ export async function refreshMsp360Host(
 }
 
 export function shouldSkipMsp360Host(input: {
-  report: Msp360StatReport;
+  /** The RMM report time, or the Backup last activity for a computer without one. */
+  sourceTime: string | null | undefined;
   snapshot: NormalizedRmmExternalDeviceSnapshot;
   previous: Msp360DeviceState | undefined;
   syncHash: string;
   since?: Date;
 }): boolean {
   if (!input.since || !input.previous?.assetId || input.previous.syncHash !== input.syncHash) return false;
-  const sourceTime = input.report.time ? Date.parse(input.report.time) : NaN;
+  const sourceTime = input.sourceTime ? Date.parse(input.sourceTime) : NaN;
   const previousTime = input.previous.statTime ? Date.parse(input.previous.statTime) : NaN;
   return Number.isFinite(sourceTime) && Number.isFinite(previousTime) &&
     sourceTime === previousTime && sourceTime < input.since.getTime();

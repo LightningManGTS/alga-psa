@@ -4542,7 +4542,7 @@
         "userForCompany": "Pas aangemelde gebruikers by kontakpersone vir {{company}}",
         "lastSync": "Laaste sinchronisasie",
         "never": "Nooit",
-        "description": "Koppel die MSP360 RMM- en rugsteun-API’s en karteer dan maatskappye na Alga-kliënte.",
+        "description": "Koppel die MSP360-rugsteun-API, en die RMM-API as die rekening MSP360 RMM het, en karteer dan maatskappye na Alga-kliënte. Sonder ’n RMM-token word slegs rekenaars met MSP360 Backup gesinchroniseer.",
         "credentialsChanged": "Die MSP360-aanmeldbewyse het verander sedert RMM laas getoets is. Toets die verbinding om RMM-sinchronisasie en waarskuwings te hervat.",
         "softwarePerRun": "Sagtewarevoorraadopnames per geskeduleerde uitvoering",
         "includePatchCounts": "Sluit die aantal beskikbare opdaterings in",

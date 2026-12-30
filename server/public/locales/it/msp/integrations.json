@@ -4519,7 +4519,7 @@
         "userForCompany": "Abbina gli utenti connessi ai contatti per {{company}}",
         "lastSync": "Ultima sincronizzazione",
         "never": "Mai",
-        "description": "Collega le API MSP360 RMM e di backup, poi associa le aziende ai clienti Alga.",
+        "description": "Collega l’API di backup MSP360 e, se l’account include MSP360 RMM, l’API RMM, poi associa le aziende ai clienti Alga. Senza un token RMM vengono sincronizzati solo i computer con MSP360 Backup.",
         "credentialsChanged": "Le credenziali MSP360 sono cambiate dall’ultimo test di RMM. Verifica la connessione per riprendere la sincronizzazione RMM e gli avvisi.",
         "softwarePerRun": "Inventari software per esecuzione pianificata",
         "includePatchCounts": "Includi il numero di aggiornamenti disponibili",

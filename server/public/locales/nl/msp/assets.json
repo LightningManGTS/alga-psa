@@ -882,6 +882,8 @@
       "vnc": "VNC",
       "rdp": "RDP",
       "ninjaoneRemote": "NinjaOne Remote",
+      "console": "RMM-Console",
+      "backupConsole": "Backup-Console",
       "generic": "Externe sessie"
     },
     "remoteDesktop": "Extern bureaublad",

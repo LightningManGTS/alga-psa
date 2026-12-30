@@ -4542,7 +4542,7 @@
         "userForCompany": "Match logged-on users to contacts for {{company}}",
         "lastSync": "Last sync",
         "never": "Never",
-        "description": "Connect the MSP360 RMM and backup APIs, then map companies to Alga clients.",
+        "description": "Connect the MSP360 backup API, and the RMM API if the account has MSP360 RMM, then map companies to Alga clients. Without an RMM token, only computers with MSP360 Backup are synced.",
         "credentialsChanged": "The MSP360 credentials changed since RMM was last tested. Test the connection to resume RMM sync and alerts.",
         "softwarePerRun": "Software inventories per scheduled run",
         "includePatchCounts": "Include available update counts",

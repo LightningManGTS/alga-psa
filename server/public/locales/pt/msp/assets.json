@@ -882,6 +882,8 @@
       "vnc": "VNC",
       "rdp": "RDP",
       "ninjaoneRemote": "NinjaOne Remote",
+      "console": "Console do RMM",
+      "backupConsole": "Console do backup",
       "generic": "Sessão remota"
     },
     "remoteDesktop": "Área de trabalho remota",

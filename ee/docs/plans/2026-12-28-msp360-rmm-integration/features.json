@@ -23,7 +23,7 @@
   {
     "id": "F003",
     "slice": "S0",
-    "description": "Phase 0: record the computerState enum meanings and the alert type/state vocabulary including what happens on recovery, and the verified console URL formats",
+    "description": "Phase 0: record the computerState enum meanings and the alert type/state vocabulary including what happens on recovery. The console URL formats were confirmed on 2026-12-30 (SCRATCHPAD \"Console URLs\")",
     "implemented": false,
     "prdRefs": [
       "Open questions",
@@ -42,7 +42,7 @@
   },
   {
     "id": "F005",
-    "description": "Enterprise settings card and server actions: RMM API token plus Backup API username/password, presence-only reads, save makes no request, and activation only after connection tests pass on both hosts. Every action is wrapped in the withAdvancedAssetsAccess pattern (system_settings permission plus assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS), denials presented as not-found) as the hardened providers on main do.",
+    "description": "Enterprise settings card and server actions: Optional RMM API token plus Backup API username/password, presence-only reads, save makes no request, and activation only after the Backup test passes, and the Agent API test when an RMM token is saved. Every action is wrapped in the withAdvancedAssetsAccess pattern (system_settings permission plus assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS), denials presented as not-found) as the hardened providers on main do.",
         "implemented": true,
     "slice": "S1",
     "prdRefs": [
@@ -139,8 +139,8 @@
   },
   {
     "id": "F015",
-    "description": "Remote Access provider links: advertise only verified console templates for a usable integration and a mapped device, additionally requiring positive Backup installation evidence for the Backup link. Build HTTPS URLs locally on approved origins and reauthorize at launch.",
-    "implemented": false,
+    "description": "Remote Access provider links: for an active integration and a company mapped to the asset's client with Sync assets on, advertise the RMM console link when sync recorded the computer in the Agent API and the Backup console link when it recorded MSP360 Backup installed. Build HTTPS URLs locally from the published HID on the confirmed console origin and reauthorize at launch.",
+    "implemented": true,
     "slice": "S2",
     "prdRefs": [
       "Design / Remote access",
@@ -149,7 +149,7 @@
   },
   {
     "id": "F016",
-    "description": "Console and backup-console ordering hint in the core connection-type registry, relying on the open type space for presentation so the known-type tuple is untouched",
+    "description": "console and backup_console as known connection types with translated labels, plus the msp360 display-order hint in the core connection-type registry",
         "implemented": true,
     "slice": "S2",
     "prdRefs": [
@@ -214,7 +214,7 @@
   },
   {
     "id": "F023",
-    "description": "Locale keys for the settings card, the shared connection form and alert signals in the msp/integrations namespace, including translated and pseudo locales. Remote access advertises nothing until console URLs are verified, so msp/assets needs no keys",
+    "description": "Locale keys for the settings card, the shared connection form and alert signals in msp/integrations, and the two console link labels in msp/assets, including translated and pseudo locales",
         "implemented": true,
     "slice": "S1",
     "prdRefs": [
@@ -255,5 +255,12 @@
     "description": "Shared MSP360 connection for every MSP360 integration: a registry of the integrations using it (APIs used, tier, on/off check), saves limited to each integration's credentials, a shared form and get/save actions any MSP360 page can use, independent on/off, re-test after a credential change, and Disconnect that removes the credentials only when every other MSP360 integration is off. A later integration such as Backup joins with one registry entry.",
        "implemented": true,
     "prdRefs": ["Connection and credentials", "Module layout", "Rate limiting"]
+  },
+  {
+    "id": "F029",
+    "slice": "S1",
+    "description": "Backup-only mode: the RMM token is optional. Without it, computers with MSP360 Backup installed sync from the Backup listing (name and OS only), refresh works from the Backup listing, and no Agent API, software inventory or condition-alert request is made. With it, Backup-only computers sync alongside RMM hosts and each records which agents were detected.",
+    "implemented": true,
+    "prdRefs": ["Connection and credentials", "Design / Remote access"]
   }
 ]

@@ -388,26 +388,32 @@ MSP360 exposes no session-launch API, so Remote Access for an MSP360 asset is
 used; neither needs a core change:
 
 1. **Provider-owned links** through `RmmAssetDeviceActions`:
-   - `remoteControlTypes` requires a mapped device id and usable integration.
-     Advertise `console` and `backup_console` only for individually verified
-     templates; the latter also requires `metadata.isBackupAgent` to be true.
+   - `remoteControlTypes` requires an active integration and a mapping on the
+     asset's client with **Sync assets** on. It advertises `console` when the
+     last sync or refresh recorded `metadata.isRmmAgent` (the Agent API
+     reported the host) and `backup_console` when it recorded
+     `metadata.isBackupAgent` (the Backup listing shows Backup installed).
      Read local state only.
    - `remoteControlUrl('console')` returns
-     `https://<msp360 console origin>/…computer={hid}` and
-     `remoteControlUrl('backup_console')` returns the Managed Backup computer
-     screen for the same host. Both are built from local state; no request is
-     made; each is returned only if it is `https:` on an allow-listed
-     console origin. API emulator overrides never authorize browser targets.
+     `https://mspbackups.com/AP/RMM/Computers/{hid}?sidepanel=rmm&tab=general`
+     and `remoteControlUrl('backup_console')` returns
+     `https://mspbackups.com/AP/Backup/Computers/{hid}?sidepanel=backup&tab=backup-plans`,
+     where `{hid}` is the published `metadata.vendorHid`, URL-encoded, and
+     must normalize to the asset's device id. Both are built from local
+     state; no request is made; each must pass `isSafeRemoteSessionUrl`. API
+     emulator overrides never authorize browser targets. Confirmed against
+     the live console on Windows, macOS and Linux on 2026-12-30; macOS opens
+     **Backup storage** because MSP360 disables plans there, and the panel
+     size cannot be set from the URL.
    - Launch requires asset update plus `rmm:execute_command`, the same gate as
      Action1 and Datto.
    - `reboot` throws "not supported", as Action1's does.
-   - `console` and `backup_console` are **not** in
-     `RMM_KNOWN_CONNECTION_TYPES`; the registry already renders unknown types
-     with a generic label and an external-link affordance, so the only core
-     edit is the display-order hint entry
-     `msp360: ['console', 'backup_console']` in `PROVIDER_CONNECTION_ORDER`.
-     Adding proper label keys to the known-type tuple is a follow-up decision,
-     not a phase-1 requirement.
+   - `console` and `backup_console` are entries in
+     `RMM_KNOWN_CONNECTION_TYPES` with `remoteAccess.connectionTypes.console`
+     and `.backupConsole` labels in every shipped locale, plus the display-order
+     hint `msp360: ['console', 'backup_console']` in
+     `PROVIDER_CONNECTION_ORDER`. The OpenAPI and MCP registry descriptions
+     list the known ids and are regenerated with them.
 2. **Operator template links** (`asset_remote_access_links`) keep working
    unchanged: an MSP can author their own console URLs with
    `{asset.rmm_device_id}` / `{client.name}` placeholders, and those appear in
@@ -740,8 +746,8 @@ Product:
 
 10. D1 accepted (Backup-API company join) — confirm, since it means the RMM
     integration always requires Backup credentials.
-11. Should `console` / `backup_console` become proper entries in
-    `RMM_KNOWN_CONNECTION_TYPES` with their own labels, or stay generic?
+11. Resolved: `console` / `backup_console` are entries in
+    `RMM_KNOWN_CONNECTION_TYPES` with translated labels.
 12. Should unmapped hosts be visible anywhere in the UI beyond the sync report?
 13. Where do the Marketplace and any later Backup integration show the shared
     MSP360 credentials? Upstream documents no layout for provider setup in the

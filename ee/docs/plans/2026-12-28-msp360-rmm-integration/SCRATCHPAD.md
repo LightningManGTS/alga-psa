@@ -229,18 +229,20 @@ None for RMM. "Push notifications" in the product docs means the MSP360 mobile
 app, not an external URL. Group polled alerts by company, device and
 condition. Individual `alertId` values are evidence, not ticket identities.
 
-### Console URLs (assumed)
+### Console URLs (confirmed 2026-12-30)
 
-Assumed formats, to be confirmed in phase 0:
+Opened against the live console on Windows, macOS and Linux computers:
 
-- RMM: `https://<rmm console origin>/…?computer={hid}`
-- Backup: `https://<backup console origin>/…?computer={hid}`
+- RMM: `https://mspbackups.com/AP/RMM/Computers/{hid}?sidepanel=rmm&tab=general`
+- Backup: `https://mspbackups.com/AP/Backup/Computers/{hid}?sidepanel=backup&tab=backup-plans`
 
-The HaloPSA integration docs show MSP360 generating browser links into its
-console (including Connect sessions), so console deep links are the vendor's own
-pattern. Until confirmed, `docs/integrations/msp360.md` must label them
-unverified, and operator template links (`asset_remote_access_links`) are the
-self-service escape hatch.
+`{hid}` is the HID exactly as MSP360 published it (braces and case kept,
+URL-encoded); Linux HIDs are bare lower-case GUIDs and work as published. On
+macOS the console's tab selector falls back to **Backup storage** because
+backup and restore plans are disabled there. The side panel opens at the
+console's default size; no URL parameter sets it. A branded or white-label
+console origin is not supported. Operator template links
+(`asset_remote_access_links`) remain the self-service escape hatch.
 
 ### Licensing (context for plan 2)
 
@@ -338,20 +340,20 @@ already opens provider URLs in a reserved popup tab.
 
 `packages/types/src/lib/connectionTypes.ts` is deliberately open: unknown type
 ids pass through and get `describeRmmConnectionType`'s generic presentation
-(label = humanized id, monitor icon, order 1000). So `console` and
-`backup_console` work **without** touching the known-type tuple; the only core
-edit worth making is the ordering hint
-`msp360: ['console', 'backup_console']` in `PROVIDER_CONNECTION_ORDER`.
+(label = humanized id, monitor icon, order 1000). `console` and
+`backup_console` were first planned that way; once the URLs were confirmed they
+became known types (orders 70 and 80) with translated labels, plus the ordering
+hint `msp360: ['console', 'backup_console']` in `PROVIDER_CONNECTION_ORDER`.
 
 `packages/assets/src/lib/remoteAccessTemplate.ts` restricts template
 placeholders to `{asset.name|asset_tag|serial_number|rmm_device_id|rmm_provider|rmm_organization_id}`,
 `{client.name}` and `{field.<attr>}`, requires a literal https authority, and
-rejects templates that render with a missing value. `rmm_device_id` is exactly
-the normalized `hid`, so operator-authored MSP360 console links work out of the
-box — but any `hid` containing braces will be URL-encoded (`%7B…%7D`). If the
-MSP360 console needs raw braces, either strip braces when storing
-`externalDeviceId` (preferred — do it in the mapper, not in core) or the
-template link will not work for that tenant. Flag for phase 0.
+rejects templates that render with a missing value. `rmm_device_id` is the
+normalized `hid`, but the live console (2026-12-30) finds a computer only by the
+HID as MSP360 published it, braces and case included. Provider links therefore
+use the published HID recorded at sync. An operator template built on
+`{asset.rmm_device_id}` opens Linux computers, whose HIDs are already bare
+lower-case GUIDs, but not computers whose published HID has braces (F017).
 
 ### How other providers treat missing devices
 
@@ -475,7 +477,7 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 | D11 | One shared MSP360 connection for every MSP360 integration, listed in `connectionConsumers.ts`; each integration is turned on separately and sees only the credentials it uses | One MSP360 account serves RMM, Marketplace and any later Backup integration. A registry entry (APIs used, tier, on/off check) lets the next one join without changing the connection code or the existing pages |
 | D12 | A credential change keeps every integration's on/off state and makes RMM fail fast until re-tested; Disconnect removes the shared credentials only when every other MSP360 integration is off | Rotating from one page must not silently re-enable or break another; removing credentials in use elsewhere would stop that integration without its admin knowing |
 | D13 | The shared form and actions take the integration as input and do not fix a page layout | Upstream documents no Marketplace provider setup layout. The pieces are ready for whichever page is chosen, and the same applies to a later Backup page |
-| D14 | The RMM branch ships F004–F014, F016, F018–F028 except F015. Open: F001–F003 (live tenant; the 2026-12-29 read-only checks answered only part of F001 and F002), F015 (the console-link checks are built, but `MSP360_CONSOLE_TEMPLATES` stays empty until F003 confirms a URL format, so remote access advertises nothing and uses no `msp/assets` keys), F017 (operator template links need the same confirmed format) | Status is measured against the code and the passing unit and emulator tests, not the plan. Each open item is blocked on live-tenant evidence |
+| D14 | The RMM branch ships F004–F016, F018–F029. Open: F001–F003 (live tenant; the 2026-12-29 read-only checks answered only part of F001 and F002, and the 2026-12-30 console checks answered F003's URL formats but not the state vocabulary), F017 (operator template links: `{asset.rmm_device_id}` is the normalized HID, while the console needs the HID as published, so HIDs published with braces do not open from a template) | Status is measured against the code and the passing unit and emulator tests, not the plan. Each open item is blocked on live-tenant evidence or a template placeholder for the published HID |
 
 ## Phase 0 checklist (needs a demo or live MSP360 tenant)
 

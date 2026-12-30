@@ -184,4 +184,19 @@ describe('MSP360 alert fetcher', () => {
     expect(snapshot.events.filter(event => event.externalAlertId === 'condition:shared')).toHaveLength(1);
     expect(snapshot.heldExternalAlertIds).toEqual(['held-1']);
   });
+
+  it('reports no condition signals for an account without the RMM API', async () => {
+    const listComputers = vi.fn();
+    const fetcher = createMsp360AlertFetcher({
+      getKnex: (async () => ({})) as any,
+      buildClient: (async () => ({ rmm: null, backup: { listCompanies: vi.fn(), listComputers } })) as any,
+      now: () => new Date('2026-10-01T00:10:00.000Z'),
+      vocabulary: null,
+    });
+
+    await expect(fetcher.fetchActiveAlertSnapshot!({ tenantId: 'tenant-a', integrationId: 'integration-a' } as any))
+      .resolves.toEqual({ events: [], heldExternalAlertIds: [] });
+    expect(listComputers).not.toHaveBeenCalled();
+    expect(h.reconcile).not.toHaveBeenCalled();
+  });
 });

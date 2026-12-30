@@ -97,6 +97,7 @@ import {
   buildMsp360Client,
   clearMsp360ClientCache,
   discoverMsp360Organizations,
+  refreshMsp360Host,
   runMsp360DeviceSync,
 } from '../../../../lib/integrations/msp360/service';
 import {
@@ -292,14 +293,81 @@ describe('MSP360 service', () => {
   });
 
   it('stores Backup installation only when the Backup signals agree', async () => {
+    const published = `{${HID_A.toUpperCase()}}`;
     h.backup.listComputers.mockResolvedValue([
-      { hid: HID_A, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+      { hid: HID_A, vendorHid: published, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
       { hid: HID_B, companyId: COMPANY_B, companyName: 'Fixture B', backupInstalled: null },
     ]);
     await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
     const snapshot = h.ingest.mock.calls[0][0].snapshot;
     expect(snapshot.metadata.isBackupAgent).toBe(true);
+    // The console opens a computer only by the HID exactly as MSP360 published it.
+    expect(snapshot.metadata.vendorHid).toBe(published);
     expect(snapshot.metadata.softwareSyncedAt ?? null).toBeNull();
+  });
+
+  it('syncs computers with MSP360 Backup from the Backup listing when no RMM token is saved', async () => {
+    h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
+    const published = `{${HID_A.toUpperCase()}}`;
+    h.backup.listComputers.mockResolvedValue([
+      {
+        hid: HID_A, vendorHid: published, name: 'H01', os: 'windows', companyId: COMPANY_A,
+        companyName: 'Fixture A', backupInstalled: true, lastActivity: '2026-12-01T00:00:00',
+      },
+      // RMM only: without the token nothing reports it.
+      { hid: HID_C, vendorHid: HID_C, name: 'H03', companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: false },
+      { hid: HID_B, vendorHid: HID_B, name: 'H02', companyId: COMPANY_B, companyName: 'Fixture B', backupInstalled: true },
+    ]);
+
+    const result = await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    expect(h.rmmConstructor).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ created: 1, failed: 0, softwareSynced: 0, softwareFailed: 0, unmapped: 1 });
+    expect(result.unmappedHosts).toEqual([expect.objectContaining({ hid: HID_B, name: 'H02', reason: 'client_not_enabled' })]);
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+    const { snapshot } = h.ingest.mock.calls[0][0];
+    expect(snapshot).toMatchObject({
+      externalDeviceId: HID_A, displayName: 'H01', assetType: 'unknown', extension: { osType: 'windows' },
+      metadata: { isBackupAgent: true, isRmmAgent: false, vendorHid: published, statTime: '2026-12-01T00:00:00' },
+    });
+    // The Backup listing's last activity carries no offset, so it is not shown as an instant.
+    expect(snapshot.lastSeenAt).toBeUndefined();
+    expect(h.syncSoftware).not.toHaveBeenCalled();
+  });
+
+  it('imports a Backup-only computer alongside RMM hosts and marks which agents were detected', async () => {
+    h.rmm.listHostStats.mockResolvedValue([host(HID_A, 'H01')]);
+    h.backup.listComputers.mockResolvedValue([
+      { hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+      { hid: HID_C, vendorHid: HID_C, name: 'H03', companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+    ]);
+
+    const result = await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    expect(result).toMatchObject({ created: 2, softwareSynced: 1, softwareFailed: 0 });
+    const metadata = Object.fromEntries(h.ingest.mock.calls.map(([{ snapshot }]: any) =>
+      [snapshot.externalDeviceId, snapshot.metadata]));
+    expect(metadata[HID_A]).toMatchObject({ isRmmAgent: true, isBackupAgent: true });
+    expect(metadata[HID_C]).toMatchObject({ isRmmAgent: false, isBackupAgent: true });
+    expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-' + HID_A, expect.any(Array));
+  });
+
+  it('refreshes a Backup-only computer, and refuses a computer neither API can describe', async () => {
+    h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
+    const computer = {
+      hid: HID_A, vendorHid: HID_A, name: 'H01', os: 'linux', companyId: COMPANY_A,
+      companyName: 'Fixture A', backupInstalled: true,
+    };
+    h.backup.listComputers.mockResolvedValue([computer]);
+    const input = { mappingId: 'mapping-a', hid: HID_A, assetId: 'asset-a', clientId: 'client-a' };
+
+    await expect(refreshMsp360Host('tenant-a', input)).resolves.toEqual({ refreshed: true, softwareFailed: 0 });
+    expect(h.rmmConstructor).not.toHaveBeenCalled();
+    expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({
+      displayName: 'H01', extension: { osType: 'linux' }, metadata: { isRmmAgent: false, isBackupAgent: true },
+    });
+    expect(h.syncSoftware).not.toHaveBeenCalled();
+
+    h.backup.listComputers.mockResolvedValue([{ ...computer, backupInstalled: false }]);
+    await expect(refreshMsp360Host('tenant-a', input)).rejects.toThrow('MSP360 returned no host details for this asset.');
   });
 
   it('rolls a later company back when the integration stops being active mid-run', async () => {

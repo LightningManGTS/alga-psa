@@ -143,6 +143,13 @@ describe('MSP360 settings', () => {
     expect((screen.getByRole('button', { name: 'Test connection' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('lets an account without MSP360 RMM test with only the Backup credentials saved', async () => {
+    h.get.mockResolvedValue({ success: true, data: { ...data, hasRmmToken: false } });
+    render(<Msp360IntegrationSettings />);
+    const test = await screen.findByRole('button', { name: 'Test connection' });
+    await waitFor(() => expect((test as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it('saves credentials and current sync settings, then clears credential inputs', async () => {
     render(<Msp360IntegrationSettings />);
     await screen.findByLabelText('RMM API token');

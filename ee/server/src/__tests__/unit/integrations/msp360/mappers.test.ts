@@ -27,6 +27,7 @@ describe('MSP360 company attribution', () => {
   const computer = (hid: string, companyName: string | null): Msp360BackupComputer => ({
     hid,
     vendorHid: hid,
+    name: null,
     companyId: null,
     companyName,
     os: null,

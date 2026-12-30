@@ -292,10 +292,15 @@ export function createMsp360AlertFetcher(
       });
       failedScopes.push(...scopes);
     }
-    if (client) {
+    const rmm = client?.rmm;
+    if (client && !rmm) {
+      // Condition signals come only from the RMM summary feed; a Backup-only account has none.
+      return { events: [], heldExternalAlertIds: [] };
+    }
+    if (client && rmm) {
       try {
         const [summaries, companies, computers] = await Promise.all([
-          client.rmm.listSummaryStats(),
+          rmm.listSummaryStats(),
           client.backup.listCompanies(),
           client.backup.listComputers(),
         ]);

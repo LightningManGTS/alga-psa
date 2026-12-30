@@ -164,7 +164,8 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     );
   }
 
-  const credentialsSaved = Boolean(settings?.hasRmmToken && settings.hasBackupUsername && settings.hasBackupPassword);
+  // The RMM token is optional: a Backup-only account syncs computers from the Backup listing.
+  const credentialsSaved = Boolean(settings?.hasBackupUsername && settings.hasBackupPassword);
   const canDisconnect = Boolean(settings && (settings.isActive || settings.credentialsChanged ||
     settings.hasRmmToken || settings.hasBackupUsername || settings.hasBackupPassword));
   const canReadApi = Boolean(credentialsSaved && !busy && !hasUnsavedMsp360Credentials(connection));
@@ -341,7 +342,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
         id="msp360-integration-settings"
         title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
         description={t('integrations.rmm.msp360.description', {
-          defaultValue: 'Connect the MSP360 RMM and backup APIs, then map companies to Alga clients.',
+          defaultValue: 'Connect the MSP360 backup API, and the RMM API if the account has MSP360 RMM, then map companies to Alga clients. Without an RMM token, only computers with MSP360 Backup are synced.',
         })}
       >
         {settings?.credentialsChanged && <Alert variant="warning" role="status">

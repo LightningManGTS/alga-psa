@@ -3,6 +3,7 @@ import type {
   NormalizedRmmExternalDeviceSnapshot,
 } from '@alga-psa/shared/rmm/contracts';
 import type { RmmAgentStatus, RmmStorageInfo } from '@alga-psa/types';
+import type { Msp360BackupComputer } from './backupApiClient';
 import { Msp360Error } from './contracts';
 import type { Msp360StatReport } from './rmmApiClient';
 import type { Msp360VerifiedVocabulary } from './vocabulary';
@@ -163,6 +164,29 @@ export function mapMsp360Host(
     snapshot.lastSeenAt = isoTimestamp(report.time);
   }
   return snapshot;
+}
+
+/**
+ * A computer with MSP360 Backup that the RMM API does not report, either because
+ * the account saved no RMM token or because the RMM agent is not installed. The
+ * Backup listing carries only the name, platform and last activity.
+ */
+export function mapMsp360BackupComputer(
+  computer: Pick<Msp360BackupComputer, 'hid' | 'name' | 'os' | 'lastActivity'>,
+  options: { integrationId: string; companyId?: string | null; existingAssetType?: NormalizedRmmDeviceType | null },
+): NormalizedRmmExternalDeviceSnapshot {
+  return {
+    provider: 'msp360',
+    integrationId: options.integrationId,
+    externalDeviceId: computer.hid,
+    externalScopeId: options.companyId ?? '',
+    displayName: computer.name ?? computer.hid,
+    assetType: options.existingAssetType ?? 'unknown',
+    agentStatus: 'unknown',
+    lifecycleState: 'active',
+    extension: { osType: computer.os ?? undefined },
+    lastSeenAt: isoTimestamp(computer.lastActivity),
+  };
 }
 
 export function mapMsp360DiskUsage(

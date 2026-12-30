@@ -39,15 +39,18 @@ async function refresh(ref: RmmAssetDeviceRef): Promise<void> {
 }
 
 /**
- * Console deep-link templates. MSP360 publishes no launch API, so Alga builds the
- * URLs itself from templates confirmed against a live tenant. The map is empty
- * until an operator confirms each format, which keeps the provider advertising no
- * remote-access entry it cannot honour. A template may use `{hid}`, which is
- * replaced with the validated lowercase UUID; the vendor console expects the
- * surrounding braces, so a template writes them literally (`{hid}` inside `%7B`
- * and `%7D`, or as part of a path segment).
+ * Console pages, confirmed against the live console on 2026-12-30. The console
+ * finds a computer only by its HID exactly as MSP360 published it, braces and
+ * case included, so links use the published HID recorded at sync rather than the
+ * normalized asset key. Each page is offered only when sync detected its agent:
+ * the RMM page when the RMM API reported the computer, the Backup page when the
+ * Backup listing showed MSP360 Backup installed.
  */
-export const MSP360_CONSOLE_TEMPLATES: Readonly<Record<string, string>> = {};
+const MSP360_CONSOLE_ORIGIN = 'https://mspbackups.com';
+const MSP360_CONSOLE_LINKS: Readonly<Record<string, { path: string; agent: 'isRmmAgent' | 'isBackupAgent' }>> = {
+  console: { path: '/AP/RMM/Computers/{hid}?sidepanel=rmm&tab=general', agent: 'isRmmAgent' },
+  backup_console: { path: '/AP/Backup/Computers/{hid}?sidepanel=backup&tab=backup-plans', agent: 'isBackupAgent' },
+};
 
 type Msp360DeviceRef = { metadata: Record<string, unknown> };
 
@@ -79,17 +82,18 @@ async function resolveMsp360Device(ref: RmmAssetDeviceRef): Promise<Msp360Device
   return { metadata };
 }
 
-/** Only an https template without embedded credentials is an approved origin. */
-function approvedTemplate(connectionType: string): string | null {
-  const template = MSP360_CONSOLE_TEMPLATES[connectionType];
-  if (!template) return null;
+/** The console page for a detected agent on this computer, or null. */
+function consoleUrl(ref: RmmAssetDeviceRef, metadata: Record<string, unknown>, connectionType: string): string | null {
+  const link = Object.hasOwn(MSP360_CONSOLE_LINKS, connectionType) ? MSP360_CONSOLE_LINKS[connectionType] : null;
+  const vendorHid = metadata.vendorHid;
+  if (!link || metadata[link.agent] !== true || typeof vendorHid !== 'string') return null;
   try {
-    const url = new URL(template);
-    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (normalizeMsp360Hid(vendorHid) !== normalizeMsp360Hid(ref.deviceId)) return null;
   } catch {
     return null;
   }
-  return template;
+  const url = MSP360_CONSOLE_ORIGIN + link.path.replace('{hid}', encodeURIComponent(vendorHid.trim()));
+  return isSafeRemoteSessionUrl(url) ? url : null;
 }
 
 export const msp360AssetDeviceActions: RmmAssetDeviceActions = {
@@ -103,11 +107,8 @@ export const msp360AssetDeviceActions: RmmAssetDeviceActions = {
     try {
       const device = await resolveMsp360Device(ref);
       if (!device) return [];
-      const types: RmmRemoteConnectionType[] = [];
-      if (approvedTemplate('console')) types.push('console');
-      // The Backup console link needs positive installation evidence, not the
-      // absence of a counter-indication.
-      if (approvedTemplate('backup_console') && device.metadata.isBackupAgent === true) types.push('backup_console');
+      const types = Object.keys(MSP360_CONSOLE_LINKS)
+        .filter(type => consoleUrl(ref, device.metadata, type)) as RmmRemoteConnectionType[];
       return orderRmmConnectionTypes('msp360', types);
     } catch {
       return [];
@@ -115,15 +116,10 @@ export const msp360AssetDeviceActions: RmmAssetDeviceActions = {
   },
 
   async remoteControlUrl(ref, connectionType) {
-    const template = approvedTemplate(connectionType);
-    if (!template) return null;
+    if (!Object.hasOwn(MSP360_CONSOLE_LINKS, connectionType)) return null;
     // Re-resolve at launch: an unmapped or disabled device gets no URL even when
     // the UI still shows the entry from an earlier read.
     const device = await resolveMsp360Device(ref);
-    if (!device) return null;
-    if (connectionType === 'backup_console' && device.metadata.isBackupAgent !== true) return null;
-    const hid = normalizeMsp360Hid(ref.deviceId);
-    const url = template.replaceAll('{hid}', hid);
-    return isSafeRemoteSessionUrl(url) ? url : null;
+    return device ? consoleUrl(ref, device.metadata, connectionType) : null;
   },
 };

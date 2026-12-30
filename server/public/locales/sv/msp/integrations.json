@@ -4542,7 +4542,7 @@
         "userForCompany": "Matcha inloggade användare mot kontakter för {{company}}",
         "lastSync": "Senaste synkronisering",
         "never": "Aldrig",
-        "description": "Anslut MSP360 RMM- och backup-API:erna och mappa sedan företag till Alga-kunder.",
+        "description": "Anslut MSP360:s backup-API och, om kontot har MSP360 RMM, RMM-API:et, och mappa sedan företag till Alga-kunder. Utan RMM-token synkroniseras bara datorer med MSP360 Backup.",
         "credentialsChanged": "MSP360-uppgifterna har ändrats sedan RMM senast testades. Testa anslutningen för att återuppta RMM-synkroniseringen och larmen.",
         "softwarePerRun": "Programvaruinventeringar per schemalagd körning",
         "includePatchCounts": "Inkludera antal tillgängliga uppdateringar",

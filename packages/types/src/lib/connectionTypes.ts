@@ -40,6 +40,8 @@ export const RMM_KNOWN_CONNECTION_TYPES = [
     order: 60,
     aliases: ['ninjaone', 'ninjaoneremote'],
   },
+  { id: 'console', labelKey: 'remoteAccess.connectionTypes.console', icon: 'monitor', order: 70, aliases: [] },
+  { id: 'backup_console', labelKey: 'remoteAccess.connectionTypes.backupConsole', icon: 'monitor', order: 80, aliases: [] },
 ] as const satisfies readonly RmmKnownConnectionTypeEntry[];
 
 export type KnownRmmRemoteConnectionType = (typeof RMM_KNOWN_CONNECTION_TYPES)[number]['id'];

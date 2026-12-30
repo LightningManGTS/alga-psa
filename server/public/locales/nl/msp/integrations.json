@@ -4519,7 +4519,7 @@
         "userForCompany": "Aangemelde gebruikers koppelen aan contacten voor {{company}}",
         "lastSync": "Laatste synchronisatie",
         "never": "Nooit",
-        "description": "Verbind de MSP360 RMM- en backup-API’s en wijs bedrijven vervolgens toe aan Alga-klanten.",
+        "description": "Verbind de MSP360-backup-API en, als het account MSP360 RMM heeft, de RMM-API, en wijs bedrijven vervolgens toe aan Alga-klanten. Zonder RMM-token worden alleen computers met MSP360 Backup gesynchroniseerd.",
         "credentialsChanged": "De MSP360-inloggegevens zijn gewijzigd sinds RMM voor het laatst is getest. Test de verbinding om de RMM-synchronisatie en de waarschuwingen te hervatten.",
         "softwarePerRun": "Software-inventarissen per geplande uitvoering",
         "includePatchCounts": "Aantal beschikbare updates opnemen",

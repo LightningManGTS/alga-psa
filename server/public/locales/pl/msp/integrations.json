@@ -4545,7 +4545,7 @@
         "userForCompany": "Dopasuj zalogowanych użytkowników do kontaktów dla {{company}}",
         "lastSync": "Ostatnia synchronizacja",
         "never": "Nigdy",
-        "description": "Połącz interfejsy API MSP360 RMM i kopii zapasowych, a następnie powiąż firmy z klientami w Alga.",
+        "description": "Połącz interfejs API kopii zapasowych MSP360 oraz, jeśli konto ma MSP360 RMM, interfejs API RMM, a następnie powiąż firmy z klientami w Alga. Bez tokenu RMM synchronizowane są tylko komputery z MSP360 Backup.",
         "credentialsChanged": "Poświadczenia MSP360 zmieniły się od ostatniego testu RMM. Przetestuj połączenie, aby wznowić synchronizację RMM i alerty.",
         "softwarePerRun": "Inwentaryzacje oprogramowania na zaplanowane uruchomienie",
         "includePatchCounts": "Uwzględnij liczbę dostępnych aktualizacji",
