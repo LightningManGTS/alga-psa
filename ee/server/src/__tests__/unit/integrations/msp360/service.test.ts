@@ -86,8 +86,8 @@ vi.mock('../../../../lib/integrations/msp360/backupApiClient', () => ({
   },
 }));
 
-vi.mock('@alga-psa/assets/lib/assetMatchResolver', async (importOriginal) => {
-  const resolver = await importOriginal<typeof import('@alga-psa/assets/lib/assetMatchResolver')>();
+vi.mock('@alga-psa/assets/lib/assetMatchResolver', async (importOriginal: () => Promise<typeof import('@alga-psa/assets/lib/assetMatchResolver')>) => {
+  const resolver = await importOriginal();
   return { ...resolver, loadAssetMatchIndex: h.loadIndex, matchAssetFromIndex: vi.fn(resolver.matchAssetFromIndex) };
 });
 
