@@ -93,6 +93,16 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Locale.** Card labels live under `integrations.marketplace.msp360.*` in all
   ten locales; the shared form's labels stay under
   `integrations.msp360.connection.*`.
+- **Coverage table (S8).** It renders inside the card under the Connection
+  section and above `children`, so it stays unreachable with the card. Rows
+  are companies, columns are license types and storage types, cells and
+  column masters are toggles, and the Columns dropdown copies the Bucket hours
+  report: `ContractReports.tsx` lines ~104–105 (preference key), ~385–445
+  (options with `defaultVisible`, user overrides win) and ~978–1048
+  (DropdownMenu, `Checkbox` with `skipRegistration`, `Settings2` and
+  `RotateCcw` icons, reset, `DataTable columnVisibility`). State is saved to
+  the core connection `config.msp360Coverage`; column visibility is a
+  per-user preference, not connection config.
 
 ## Fixture ledger
 
@@ -112,6 +122,8 @@ required: exercise faults and state changes against synthetic data.
 | Integration maintainer | Same scoped ids across license/user/computer/report; determine `UsersModels.Company` format, renamed and unassigned behavior | Hold ambiguous attribution at pool scope |
 | Billing reviewer | Compare a known closed company month, current month and month boundary; verify reporting timezone, date selection, date echo if any, finality and history | Provisional display only, no retroactive quantities |
 | Billing reviewer | Reconcile each counter independently to known units and scale, including GB vs GiB; compare like-for-like detail and rollup | No usage conversion, no monthly billing from a current snapshot |
+| Integration maintainer | List the `ProviderAccountsModel.StorageType` strings in use, whether local or NAS destinations appear in Users `DestinationList` at all, and the scale of `CurrentVolume` | No column for an unreported type; current per-type measure held until the scale is known |
+| Billing reviewer | Determine whether Billing/Details `SizeBackup` is a monthly average, peak or month-end value and its scale, against a known closed month | Monthly per-type measure held; company-wide `storage_average` still usable |
 | Finance approver | Match cost components to supplier document, unit rate, currency, minimum, tax and correction policy. Identify customer vs supplier side | No markup, derived sell price or automatic publication |
 | Operator | Confirm documented reporting PUT is non-mutating, isolated across concurrent scopes and allowed for read-only integration | Disable filtered reports if unsafe; never fall back to unfiltered company data |
 
@@ -362,7 +374,9 @@ for competing authorities, not overlapping rules on one item.
    unsupported path cannot be marked as passing the positive test.
 4. Exercise MF06 on a separate storage line. Trace input through core-supported
    quantity and cost paths, pricing decision, draft, snapshot and customer
-   presentation. Block unsupported fractional binding or missing cost authority.
+   presentation. Storage binds to a per-type pool allocation in whole GB
+   (MF16). Block a fractional quantity, a non-`GB` unit or missing cost
+   authority.
 
 ### MF11 — issue and invoice corrections (T010, T027)
 
@@ -406,6 +420,7 @@ fixtures in unit tests. The YAML drives vendor state, **not** Alga billing.
 | `set-package`, `issue-storage-usage` | Change quota vs consumption independently; verify current, monthly and restore fields |
 | `advance-billing-month`, `set-billing-cost` | Freeze prior fixture values, open next month, then explicitly revise one selected report |
 | `auth-expiry-mid-walk`, `licenses-shape-drift`, `billing-scope-mismatch` | Target one request, verify the journal and reset; use inherited rate, timeout and transport faults |
+| `set-storage-accounts`, `set-user-destinations`, `set-billing-details` | Replace Accounts `StorageType` rows, a user's `DestinationList` volumes, or one user's month of `UserDetailList`. Verify journal counts per route for MF15 and MF16 |
 
 Scenario `packages/emulators/suite/scenarios/msp360-license-lifecycle.yaml`:
 reset → seed MF02 → assert 40/36/4 plus 5 trial → release → assert 40/35/5
@@ -413,6 +428,74 @@ reset → seed MF02 → assert 40/36/4 plus 5 trial → release → assert 40/35
 RMM scenario before and after. Confirm no changed company ids, leaked faults
 or duplicate catalog entries. Update `packages/emulators/PROTOCOL_PARITY.md`
 with documented routes, chosen emulator behavior and unresolved live gates.
+
+### MF15 — coverage toggles and columns (T031, T032)
+
+Reuse MF01 companies and MF02 licenses. Add `Fixture E`
+(`00000000-0000-4000-8000-000000000005`, user UE, mapped) on the **second**
+sync only. Storage account types are fixture placeholders until MF00 confirms
+the vocabulary: `ACC-W` `Wasabi`, `ACC-S3` `Amazon S3`, `ACC-AZ` `Azure`,
+`ACC-L` `Local`. License types: `FixtureSeat` (MF02) and `FixtureServer`,
+which no company holds.
+
+1. **Start.** All masters are off. Discovery shows A and B mapped and C
+   unmapped, with every cell off. Sync records evidence and makes **zero**
+   allocations. A and B show "excluded by coverage" and C shows "unmapped".
+2. **Enable.** Turn on A `FixtureSeat` + `Wasabi` and B `FixtureSeat` +
+   `Wasabi` + `Amazon S3`, then masters `FixtureSeat` and `Wasabi`. Sync:
+   license allocations A 20 / B 16 (MF02) and storage allocations per MF16.
+   C still allocates nothing, and its cells cannot be toggled until mapped.
+3. **New company.** The second sync adds E with `Wasabi` and `FixtureSeat`
+   usage. E starts with `FixtureSeat` on, `Wasabi` on and `Amazon S3` off.
+   Existing rows do not change. Turning a master off later leaves E alone.
+4. **Turn off.** After December is applied, turn A `Wasabi` off. January has
+   no A `Wasabi` allocation, the December application and invoice are
+   unchanged, and the share shows once as "excluded by coverage".
+5. **Columns.** Visible by default: `FixtureSeat`, `Wasabi`, `Amazon S3`,
+   `Local`. Hidden: `Azure` (account but no destination volume) and
+   `FixtureServer`. User 1 shows `Azure` through the Columns dropdown. It is
+   still shown after a reload, user 2 still sees the defaults, and Reset
+   hides it again. When `Azure` gets volume on a later sync it becomes visible
+   by default. A hidden column keeps its toggles and master.
+6. **Saving.** Two admins load the same config; the second save is refused
+   because `updated_at` changed, and nothing is merged silently. A user with
+   only billing rights cannot save coverage. With no marketplace connection
+   row the table shows setup-required and creates nothing.
+
+### MF16 — storage by type, whole GB and auto-bind (T033, T034, T035, T036)
+
+The fixture profile declares `CurrentVolume` and `SizeBackup` in bytes. That
+is synthetic; a live account needs the MF00 scale. 1 GB = 1,000,000,000 bytes.
+
+| Company / type | Current destinations (bytes) | Current GB | December `SizeBackup` (bytes) | Monthly GB |
+|---|---|---:|---|---:|
+| A / `Wasabi` | 1,100,000,000 + 400,000,000 | 2 (rounded once, not 2 + 1) | 1,200,000,000 | 2 |
+| A / `Local` | explicit 0 | 0 | explicit 0 | 0 |
+| B / `Wasabi` | 2,000,000,000 | 2 | 999,999,999 | 1 |
+| B / `Amazon S3` | 1 | 1 | field missing | held, not 0 |
+| C / `Wasabi` (unmapped) | 3,000,000,000 | not allocated | not called | — |
+
+- **Measures.** A's `Wasabi` line binds `storage_current` and applies 2. B's
+  `Wasabi` line binds `storage_monthly` and applies 1. No line ever gets
+  2 + 1. A line whose service unit is `TB` is held as `unit_mismatch`.
+- **Calls.** December Billing/Details is called once for UA and once for UB,
+  and never for UC. With every storage toggle off it is called zero times.
+  Accounts is read once per snapshot. All calls share the RMM throttle.
+- **Auto-bind (S10 branch only).** With the switch off nothing is bound.
+  Switch on (measure default `storage_current`):
+  - A has exactly one active `Wasabi` line with unit `GB`: bound once with
+    `boundBy: 'msp360-auto-bind'`; a replay adds nothing.
+  - B has two `Wasabi` lines: none bound, listed for review.
+  - E has no line: listed.
+  - A's manually bound `FixtureSeat` line is untouched.
+  - After someone ends A's auto binding by hand, the next sync does not
+    re-bind it.
+  - Turning the switch off keeps A's binding and stops new ones.
+  - Enabling the switch without `billing:update` is refused.
+- **Emulator.** `GET /api/Users` returns `DestinationList`, `GET /api/Accounts`
+  returns `StorageType`, and `PUT /api/Billing/Details` takes
+  `{ UserID, Date }` and returns `TotalBackupBytes`, `TotalRestoreBytes` and
+  `UserDetailList`. Reset restores the table above.
 
 ## Verification sequence
 

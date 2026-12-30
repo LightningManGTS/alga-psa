@@ -15,6 +15,13 @@
 - **Baseline:** Marketplace core and AMP reviewed through `47d9d106b8`.
   Recheck the core and AMP version on integration. This is not a live provider
   announcement.
+- **Revision (coverage and storage):** per-company coverage toggles with master
+  defaults, usage-driven columns with a Columns picker, storage split by
+  storage type with current and monthly measures in whole decimal GB rounded
+  up, and an optional auto-bind branch. Rechecked against core `027f754f0c`.
+  See [Per-company coverage card](#per-company-coverage-card),
+  [Storage by type and whole-GB quantities](#storage-by-type-and-whole-gb-quantities)
+  and [Optional auto-bind branch](#optional-auto-bind-branch).
 
 ## 1. Outcome and release boundary
 
@@ -50,6 +57,11 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
 - No new invoice renderer, pricing engine, dashboard, core entity family or
   general-purpose scheduler. No CE provider implementation. A missing core
   seam is a review blocker, not permission to add a provider-specific bypass.
+- No link from Assets → Licenses or the software catalog to contract lines.
+  On `origin/main` neither `software_licenses` nor `software_catalog` has a
+  service or contract reference, and no billing, contract or marketplace code
+  reads them. MSP360 license evidence reaches contract lines only through the
+  Marketplace path below; this plan does not add that mechanism.
 
 ### Users and flows
 
@@ -82,18 +94,83 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
 
 1. Review offers and map them to products. Confirm the license type, package,
    unit and cost authority before assigning a pricing policy.
-2. Review company attribution, link the subscription to the appropriate pool,
+2. In the [coverage card](#per-company-coverage-card), choose per company which
+   license types and storage types feed its contract lines, and set the master
+   defaults applied to newly detected companies.
+3. Review company attribution, link the subscription to the appropriate pool,
    allocate capacity and bind a contract item. Choose `assigned`, `procured`,
    `contracted` or `cost_only` deliberately; the choices are not synonyms.
-3. Preview the dated quantities, residual and price. Resolve incomplete
+   For storage, pick the current or monthly measure on the binding. Binding
+   is manual unless the [auto-bind branch](#optional-auto-bind-branch) is
+   merged and switched on, and a manual binding always wins.
+4. Preview the dated quantities, residual and price. Resolve incomplete
    evidence in sync health or a billing issue. Apply through the core and
    compare the draft with the approved supplier statement.
-4. After issue, view the retained explanation. A subsequent correction is
+5. After issue, view the retained explanation. A subsequent correction is
    a reconciliation decision, not a retroactive change to that snapshot.
 
 **Client contact** sees only the existing optional customer-safe breakdown
 of their own invoice. No MSP cost, other companies, raw license identifiers,
 internal support notes or provider response is exposed.
+
+### Per-company coverage card
+
+The billing administrator decides, per MSP360 company, which evidence may
+drive that company's contract lines. The table lives inside the MSP360 card
+and follows the card's [UI boundary](#anticipated-only-ui-boundary): it ships
+as a component and stays unreachable until the card is mounted.
+
+- **Rows** are companies from the Backup company directory, keyed by
+  `CompanyModel.Id`, with the mapped Alga client beside the name. An unmapped
+  company's cells are read-only with an "unmapped" state; nothing it reports
+  can bill until it is mapped.
+- **Columns** are one per license type, keyed by the exact `LicenseType`
+  string, and one per storage type, keyed by the exact
+  `ProviderAccountsModel.StorageType` string of the storage account behind
+  each destination. Cloud types (for example Wasabi, Amazon S3, Azure) and
+  local or NAS types each get their own column. A type gets a column only when
+  the API reports usage for it. There is no hard-coded list; the exact
+  vocabulary, including whether local storage is reported at all, is an
+  [MF00](./SCRATCHPAD.md#mf00--manual-evidence-gates-t014-t015) gate.
+- **Cells** are toggles. On means the company's evidence for that type is
+  allocated to its client and can reach a bound contract line. Off keeps the
+  evidence visible but allocates nothing, shown as "excluded by coverage",
+  separate from unmapped and unattributed. Turning a cell off ends the
+  allocation from the next sync. It never changes an applied or invoiced
+  period.
+- **Master toggles** sit at the top of each column and set the starting value
+  for companies first detected on a later discovery or sync. Changing a master
+  does not change existing companies. Masters start off, and so does the
+  master of a column that appears for the first time. Nothing bills because a
+  company or type was discovered.
+- **Column visibility.** After discovery or sync a column is visible by
+  default only when at least one company uses that type: it holds a license
+  row of that `LicenseType`, or it has a destination on that storage type,
+  even at zero bytes. Unused columns are hidden, but their toggles and
+  masters are kept. A "Columns" dropdown follows
+  the Bucket hours report in
+  `packages/billing/src/components/billing-dashboard/reports/ContractReports.tsx`:
+  - one checkbox per column, with "Reset to default columns";
+  - user choices override the usage defaults and are saved per user through
+    `useUserPreference` (`@alga-psa/user-composition/hooks`) with a
+    `localStorageKey` and a 300 ms debounce;
+  - the table uses the DataTable `columnVisibility` prop;
+  - ids: `msp360-marketplace-columns-trigger`,
+    `msp360-marketplace-column-toggle-<column>` and
+    `msp360-marketplace-columns-reset`.
+- **Storage of toggle state.** Keep it in the core marketplace connection
+  `config` JSON under one provider key, such as `msp360Coverage` with
+  `version`, `defaults`, per-company `license` and `storage` maps and
+  `autoBind`. Write it only through core `updateMarketplaceConnectionConfig`
+  (`PATCH /api/integrations/marketplace/connections/[connectionId]`, which
+  requires marketplace `update` access).
+  - The core replaces the whole object, so read, modify and write, and refuse
+    the save if the connection's `updated_at` changed since the read.
+  - Keys are company ids and type strings, never names. No new table.
+  - With no marketplace connection row yet, the table shows a setup-required
+    state instead of creating one.
+- Labels live under `integrations.marketplace.msp360.coverage.*` in every
+  locale.
 
 ### Anticipated-only UI boundary
 
@@ -112,6 +189,7 @@ it unwired or guessing at core behaviour.
 | Product card (Backup credentials, Save, Test) | shipped — `Msp360MarketplaceSettings.tsx` | — |
 | List entry (id, title, mark, lazy load, Enterprise gate) | shipped — `MSP360_MARKETPLACE_CARD` | nothing imports it yet |
 | Space under the card | shipped — optional `children` slot | core passes its sources panel there |
+| Coverage table (toggles, masters, Columns picker) | shipped inside the card | reachable only once the card is mounted |
 | Supported-marketplace list and selector | not written | core page that renders the entry |
 | Mounting the card in production | not written | one registration line in that core page |
 | Connection and source records, Disconnect | not written | core operations and controls |
@@ -150,6 +228,9 @@ responsibilities, not one mandatory file per row.
 | `.../marketplace/connection.ts` | Explicit setup, source configuration and authorization using the shared MSP360 connection | No tenant state captured in a process-wide provider object |
 | `.../marketplace/records.ts` | Typed decoding, identities, exact values, time and row rejections | Pure, deterministic, no Knex or billing imports |
 | `.../marketplace/procurement.ts`, `consumption.ts` | Stream dispatch and bounded normalized pages | Both use the same reporting and licensing translations |
+| `.../marketplace/coverage.ts` | Read, validate and save the `msp360Coverage` connection config; resolve master defaults for new companies and types | Only through core `updateMarketplaceConnectionConfig`; no table, no direct config SQL |
+| `.../marketplace/partitionResolver.ts` | MSP360 `MarketplaceIdentityPartitionResolver`: per company and type allocations gated by coverage, storage rounded up to whole GB | Implements the core seam; writes through `recordPoolAllocationOutcomes`, never contract tables |
+| `ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx` | Coverage toggles, masters and Columns picker inside the MSP360 card | Reuses DataTable, `useUserPreference` and the Bucket hours picker pattern |
 | `ee/server/src/lib/integrations/marketplace/` | Existing registry, operations, runner, evidence repository, coverage and downstream services | Use public exports; keep vendor logic out of core |
 | `packages/emulators/msp360/` | Extend RMM emulator with deterministic reports and controls | No provider runtime dependency on emulator code |
 | `ee/server/src/__tests__/integration/` | Adapter factory harness, wire and migrated-DB proof | Test-only injected dependencies; never enabled by tenant config |
@@ -214,13 +295,13 @@ with the vendor before enabling it on a live account.
 |---|---|---|
 | `POST /api/Provider/Login` | `LoginUserBindingModel` → object | Reuse RMM auth; token field, accepted header and lifetime need direct confirmation |
 | `GET /api/Companies` | `CompanyModel[]` | Stable `Id`, `Name`; `DefaultLicense` and `AllowedLicenses[]` are integer codes, not purchases |
-| `GET /api/Users` | `UsersModels[]` | Candidate join `ID` → `Company` string. Verify meaning and access. Do not persist contact fields |
+| `GET /api/Users` | `UsersModels[]` | Candidate join `ID` → `Company` string. Verify meaning and access. Do not persist contact fields. `DestinationList[]` (`UserDestinationsModel`: `AccountID`, `Destination`, `CurrentVolume`) is the per-destination current storage source; `CurrentVolume` scale is unverified (`SpaceUsed` is KB) |
 | `GET /api/Licenses` | `LicensesModels[]`; [method reference](https://api.mspbackups.com/Help/Api/GET-api-Licenses_isAvailable) defaults `isAvailable` to `false` | `ID`, string `LicenseType`, `IsTrial`, `IsTaken`, `UserID`, `DateExpired`. Compare omitted and explicit values; the default does not prove paid inventory completeness |
 | `GET /api/Packages` | `PackagesModels[]` | `ID`, `Enabled`, `StorageLimit`, `RestoreLimit`, `UseRestoreLimit`, Glacier fields, `Cost`. Limits are labeled “In Gb”; neither a usage value nor proof of wholesale cost |
 | `GET /api/Billing` | `BillingModels` | Reporting-month summary; do not assume historical scope or finality |
 | `PUT /api/Billing` | `FilterTotalModels { Date, CompanyName }` → `BillingModels` | Consume the returned report directly. [Method defaults](https://api.mspbackups.com/Help/Api/PUT-api-Billing): empty company ignored, empty date selects current month. Require both before a targeted read |
-| `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | Optional verification of byte totals and `UserDetailList`, not a second charge or a required per-user fan-out |
-| `GET /api/Accounts` | `ProviderAccountsModel[]` | Storage accounts and destinations, **not** contractual terms, currency or a proven provider identity. Not required on the normal path |
+| `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | `TotalBackupBytes`, `TotalRestoreBytes` and `UserDetailList[]` (`Computer`, `SizeBackup`, `SizeRestore`, `Prefix`, `AccountID`, `Destination`). Monthly per-storage-type source, one call per user per month, only for users of companies with at least one storage toggle on. Not a second charge beside the company rollup. Whether `SizeBackup` is an average, peak or month-end value is an MF00 gate |
+| `GET /api/Accounts` | `ProviderAccountsModel[]` | `AccountID` → `StorageType` string for per-type columns; read once per snapshot. Storage accounts and destinations, **not** contractual terms, currency or a proven provider identity |
 
 `BillingModels` contains `CurrentSpaceUsed`, `AverageSpaceUsed`,
 `TotalRestore` and `StatisticBilling[]`. Each statistic uses `UserId`
@@ -272,6 +353,9 @@ hold any that lack the evidence in the last column.
 | consumption / `assignments` | `assignment` / `assigned_seats` | `integer_seat` / `seat` / none | Paid taken license, validated attribution or explicit unallocated share |
 | consumption / `usage` | `statement` / `storage_current` | `fractional_usage` / `gb` / none | Current snapshot, daily refresh, no month integral |
 | consumption / `usage` | `statement` / `storage_average`, `restore_volume` | `fractional_usage` / `gb_month`, `gb` respectively / none | Independently verified monthly average and restore scales; choose one reporting level |
+| consumption / `usage` | `statement` / `storage_current` per company and storage type | `fractional_usage` / `gb` / none | Users `DestinationList[].CurrentVolume` grouped by `AccountID` → Accounts `StorageType`; verified scale |
+| consumption / `usage` | `statement` / `storage_monthly` per company and storage type | `fractional_usage` / `gb` / none | Billing/Details `UserDetailList[].SizeBackup` grouped the same way; verified monthly meaning, otherwise held |
+| consumption / `storage_pools` | `pool` / `storage_current`, `storage_monthly` per storage type | `fractional_usage` / `gb` / none | Exact total of the two rows above for covered companies. Per-company allocations to this pool are whole decimal GB rounded up, in unit `GB`. See [Storage by type](#storage-by-type-and-whole-gb-quantities) |
 
 `gb_month` is a unit, not an entity family. `explicit_zero`, `missing`,
 `unsupported`, `stale` and `removed` are statuses, not streams. Distinguish a
@@ -285,7 +369,10 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
   Phase 0 must identify a stable account boundary or block automatic reuse.
 - Proposed external ids within that scope: `license:<type>`, `storage:<ID>`,
   `capacity:<type>`, `pool:<type>`, `assignment:<licenseID>`,
-  `report:<YYYY-MM>:<companyId>:<userId>` and a distinct rollup id. Encode
+  `report:<YYYY-MM>:<companyId>:<userId>` and a distinct rollup id. Storage
+  by type adds `storage_pool:<StorageType>:<measure>` and
+  `storage_usage:<companyId>:<StorageType>:<measure>:<period>`, where period is
+  the observation date for current and `YYYY-MM` for monthly. Encode
   components unambiguously. Do not split an identity on a vendor display name.
 - Set `offerExternalId`, `poolExternalId`, `assigneeExternalId` and
   `subject.externalParentId` as appropriate. Do not rely on arbitrary
@@ -374,6 +461,13 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
    visible even without a binding. An eligible bound reconciliation opens a
    single issue per core identity; do not manufacture billing issues for
    every unmapped raw row. Replay after review without a duplicate charge.
+5. Coverage gates allocation, not ingestion. The MSP360 partition resolver
+   allocates a company's share of a license or storage pool only when that
+   company is mapped and its toggle for the type is on. An excluded share is
+   reported as "excluded by coverage" at pool scope, never moved to another
+   company or counted as unallocated capacity. Resolve toggles as of the
+   sync, record the coverage version used on the allocation, and never
+   re-allocate an applied period because a toggle changed later.
 
 ### Product and pool setup
 
@@ -421,11 +515,14 @@ never bill both levels or use the
 residual as an inferred fee. No minimums from marketing pages.
 
 The binding contract does not take a `statement` as assigned quantity.
-Demonstrate the core-supported mapping from verified storage to a compatible
-pool/term and the dated supplier-offer cost input required by pricing.
-If the core cannot represent fractional quantity or the source cannot
-prove supplier cost, keep that part evidence-only and record the unmet
-acceptance criterion. Never substitute integer seats or a direct invoice edit.
+Storage therefore reaches a contract line through per-type storage pools and
+their client allocations, as described below. The core applies whole
+quantities only: `parseWholeSeatQuantity` rejects a fraction with
+`non_integer_quantity`, and a segment unit must equal the binding's
+`unit_of_measure` exactly or the application fails with `unit_mismatch`. If
+the source cannot prove supplier cost, keep pricing for that part
+evidence-only and record the unmet acceptance criterion. Never substitute
+seat counts for storage or edit an invoice directly.
 The positive fixture proves pricing with an approved compatible core input;
 it is not proof that the vendor feed supplies it.
 
@@ -434,6 +531,65 @@ missing-cost, currency-mismatch and incompatible-unit case. No automatic
 publication on an unreviewed new cost. Test a prorating contract and a
 non-prorating control over identical evidence. A dated change can split a
 period into two segments; count the change once.
+
+### Storage by type and whole-GB quantities
+
+1. **Current measure.** Group `GET /api/Users` `DestinationList[].CurrentVolume`
+   by user company and `AccountID`, then classify each account through
+   `GET /api/Accounts` `StorageType`. This costs no extra per-user calls. It is
+   a point-in-time snapshot and is never summed across days.
+2. **Monthly measure.** Group `PUT /api/Billing/Details`
+   `UserDetailList[].SizeBackup` by `AccountID` the same way, for the
+   reporting month. Call it once per user per month, only for users of
+   companies with at least one storage toggle on, inside the shared throttle
+   and request budget. Until MF00 confirms what `SizeBackup` means and its
+   scale, hold this measure; the company-wide `storage_average` from
+   `PUT /api/Billing` stays available as a separate, all-types measure.
+3. **Both are synced; the binding picks.** Each contract-line binding names
+   `storage_current` or `storage_monthly` in its core `measure` field. One
+   line never bills both, and current and monthly are never added together.
+4. **Whole decimal GB, rounded up.** Keep the exact value in evidence. When
+   allocating, convert the verified scale to decimal GB (1,000,000,000 bytes)
+   and round up once per company, storage type, measure and period with exact
+   integer arithmetic, not JS floating point. Any partial GB bills as 1 GB.
+   An explicit zero stays 0. A missing or stale reading is held, never zero.
+   Record the exact value and the rounding on the allocation evidence so an
+   invoice explanation shows both.
+5. **Unit.** Allocations carry unit `GB`. A service billed from MSP360
+   storage must use unit of measure `GB`. Any other unit, such as `TB` or
+   `gb`, is held by the core as `unit_mismatch`, not converted.
+6. **Authority.** Storage bindings use `assigned`. It reads only client pool
+   allocations, while `procured` needs funded capacity, which storage does not
+   have. If the core allocation path rejects an unfunded usage pool, record
+   the core seam gap and keep storage evidence-only; do not add a bypass.
+
+### Optional auto-bind branch
+
+Auto-bind is built on its own branch on top of the marketplace branch, so
+maintainers can accept or veto it separately, like RMM auto-map. Without it,
+every binding is made by hand in the core contract-item Marketplace panel.
+
+- One switch, `msp360Coverage.autoBind`, defaults to off. Turning it on
+  requires `system_settings:update` and `billing:update`, because it
+  delegates binding writes to the sync job.
+- After a successful sync, for each mapped company and covered type: when the
+  client has exactly one active contract line whose service is the product
+  mapped to that type's offer, with unit `GB` for storage, and that line has
+  never had a binding, create one through core `createContractItemBinding`
+  (`contractBindingRepository.ts`), which already serializes writes and
+  rejects overlapping authorities. Use `assigned` and the measure set beside
+  the switch, which defaults to `storage_current`.
+- Zero or several candidate lines create nothing and are listed for review.
+- Auto-bind never edits, replaces or ends an existing binding. It only binds
+  a line that has never had a Marketplace binding, using the binding rows the
+  core already keeps, so a binding ended or replaced by hand is not
+  re-created. A manual binding or change always wins. Turning the switch off
+  stops new auto-binds and keeps the ones already made.
+- Auto-bind creates bindings only, never products, clients, contracts or
+  contract lines. Bindings set `boundBy: 'msp360-auto-bind'` and carry the
+  coverage version in `metadata`.
+- The worker rechecks the switch, coverage, mapping and entitlements before
+  each write, as for any sessionless work.
 
 ## 5. Operations, invoice evidence and workflows
 
@@ -497,13 +653,20 @@ fixture work before readers. S0 blocks live claims, not offline development.
 | S5b | S2, S3 | Conformance mode map, real migrated PostgreSQL, lifecycle and failure injection in existing CI lanes. No live credentials |
 | S6 | S5b | Real operations → runner → subject mappings → funding → binding → reconciliation → invoice/portal proof, including blocked paths, correction and tenant transfer |
 | S7 | S6, S0 for each enabled capability | Operator runbook, guide, parity ledger, rollback drill and status of any unverified behavior. No live label for emulator-only work |
+| S8 | S1, S3 | Coverage card: per-company license and storage type toggles, masters for new companies and new columns, usage-driven column defaults, Columns picker with per-user preference, config stored through core `updateMarketplaceConnectionConfig`. Ships inside the unmounted card |
+| S9 | S3, S4, S8 | Storage by type: Users destinations + Accounts classification for current, gated Billing/Details fan-out for monthly, MSP360 partition resolver allocating whole GB rounded up for covered companies. S6 depends on S9 for storage |
+| S10 | S6, S8 — **separate optional branch** | Auto-bind: switch off by default, single-candidate binding through core `createContractItemBinding`, never overrides a manual binding. Vetoable without affecting S1–S9 |
 
 ### CI and emulator
 
 Extend `@alga-psa/emulator-msp360`, default port 4170 subject to RMM catalog
 validation, **not** a second suite entry. Reuse the RMM host, injected clock,
 random source, call journal and controls. Run integration tests with dynamic
-ports. No production hostname fallback if the test host is missing.
+ports. No production hostname fallback if the test host is missing. The
+emulator already serves `GET /api/Companies` and `GET /api/Licenses`. S5a adds
+`GET /api/Users` with `DestinationList`, `GET /api/Accounts` with
+`StorageType`, `GET /api/Packages`, `PUT /api/Billing` and
+`PUT /api/Billing/Details`.
 
 Keep pure normalization, HTTP parity, CLI conformance and full billing
 acceptance distinct. The CLI supplies synthetic scopes and secret refs; do
@@ -523,6 +686,9 @@ change RMM credentials, health, company membership or alert outcomes.
 | License reconciliation | 40 paid = 20 A + 16 B + 4 available; 5 additional trials never enter capacity. Unmapped variant retains a separate unallocated share | MF02, MF03 |
 | Release and replay | One dated change A 20→19; B stays 16; available 4→5; paid stays 40. No duplicate change or backdated first observation | MF07, MF10 |
 | Reporting | Daily and monthly usage never added. Company totals reconcile to the control, unrelated report excluded. Verified compatible storage proof or explicit hold | MF04–MF06, MF10 |
+| Coverage and columns | Only covered, mapped companies are allocated; excluded shares stay visible once. A new company takes the masters; an existing one does not change. Unused types are hidden by default, a user's Columns choice wins and survives reload, reset restores usage defaults | MF15 |
+| Storage by type and whole GB | Per-type current and monthly allocations round up once (1 byte → 1 GB, explicit 0 → 0, missing → held). A binding bills only its chosen measure; a `TB` service is held as `unit_mismatch`. Billing/Details calls only for covered companies | MF15, MF16 |
+| Auto-bind branch | Off: no binding is created. On: exactly one candidate line is bound once; zero or several are listed; a manual binding or unbind is never overridden | MF16 |
 | Interrupted walk | Last successful page retained; resume on identical data or controlled reset on drift. No inferred removal or billing from partial evidence | MF07, MF08 |
 | Decision and invoice | One open issue per eligible unresolved identity; repeated scans and corrections idempotent. Finalized snapshot unchanged, customer views contain only their own sell-side fields | MF10–MF12 |
 | Transfer and rollback | Imported rules do not trigger work. No secrets or enabled provider activity on destination by default. Previous invoices still explainable | MF13 |
@@ -567,6 +733,11 @@ infer that historical vendor facts can always be reconstructed.
 | Concurrent filtered reports | Validate returned scope, interleave A/B and two months. If requests affect each other, block filtered ingestion until safe isolation is proven |
 | Trial and eligibility boundaries | Explicitly label excluded observations. Never promote trial rows by expiry arithmetic |
 | Core compatibility | Prove funding, fractional usage, stable replay, attribution, renewal and guarded worker execution. If a seam is missing, document it and keep the dependent feature dark |
+| Contract-line quantities | Core quantity application and the identity partition resolver seam have no production caller on `027f754f0c`. S6 calls them from the MSP360 job; if a call needs a core change, raise it as a seam gap |
+| Storage quantity | Whole decimal GB, rounded up per company, type, measure and period; unit `GB`. Exact value kept in evidence. Chosen by the plan owner because core accepts whole quantities only |
+| Coverage state | Lives in the marketplace connection `config` JSON (`msp360Coverage`) through the core update path. Masters and new columns start off |
+| Auto-bind | Separate optional branch, switch off by default, never overrides manual binding. Rejecting the branch leaves manual binding unchanged |
+| Assets → Licenses | Out of scope: no core link from software licenses or the catalog to contract lines exists, so none is added |
 | Schema impact | Expect zero new tables. Any persistence change requires separate design, tenant isolation, migration, deletion manifest and AMP review |
 
 Phase 0 answers, fixture shapes, test ids and verification steps live in

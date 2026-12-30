@@ -44,7 +44,7 @@
   {
     "id": "F007",
     "slice": "S5a",
-    "description": "Extend the shared RMM emulator with deterministic license lists, packages, users, report responses, lifecycle controls, request journal, reset and targeted faults.",
+    "description": "Extend the shared RMM emulator with deterministic license lists, packages, users with storage destinations, storage accounts, billing reports and per-user billing details, lifecycle controls, request journal, reset and targeted faults.",
     "implemented": false,
     "prdRefs": ["CI and emulator", "Wire contract"]
   },
@@ -156,7 +156,7 @@
   {
     "id": "F023",
     "slice": "S6",
-    "description": "Distinguish fixed, per-GB and combined customer charges from supplier amounts, including scoped overrides. Prove compatible fractional quantity and independently approved unit costs before markup or margin; leave unsupported evidence unbilled.",
+    "description": "Distinguish fixed, per-GB and combined customer charges from supplier amounts, including scoped overrides. Prove whole-GB storage quantities in unit GB and independently approved unit costs before markup or margin; leave unsupported evidence unbilled.",
     "implemented": false,
     "prdRefs": ["Monetary and storage acceptance gate"]
   },
@@ -187,5 +187,40 @@
     "description": "Gate release on compatibility checks, translated operator states, evidence review by measure, safe rollback and a documented recovery drill.",
     "implemented": false,
     "prdRefs": ["Required proof", "Rollout and rollback", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F028",
+    "slice": "S8",
+    "description": "Coverage card: per-company toggles for each license type and storage type, column masters that set the value for newly detected companies, masters and new columns off by default, unmapped companies read-only. Store state in the marketplace connection config through core updateMarketplaceConnectionConfig with a stale-write check; no new table.",
+    "implemented": false,
+    "prdRefs": ["Per-company coverage card", "Anticipated-only UI boundary", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F029",
+    "slice": "S8",
+    "description": "Show only used license and storage type columns by default after discovery or sync, keep toggles of hidden columns, and add a Columns dropdown with reset that follows the Bucket hours report and saves choices per user.",
+    "implemented": false,
+    "prdRefs": ["Per-company coverage card"]
+  },
+  {
+    "id": "F030",
+    "slice": "S9",
+    "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Keep exact values and hold an unverified scale or monthly meaning.",
+    "implemented": false,
+    "prdRefs": ["Wire contract", "Capability matrix and normalized records", "Storage by type and whole-GB quantities"]
+  },
+  {
+    "id": "F031",
+    "slice": "S9",
+    "description": "Implement the MSP360 identity partition resolver: allocate only covered, mapped companies, report excluded shares once, and round storage up once to whole decimal GB per company, type, measure and period in unit GB so core quantity application can bill the measure each binding picks.",
+    "implemented": false,
+    "prdRefs": ["Company attribution", "Storage by type and whole-GB quantities", "Monetary and storage acceptance gate"]
+  },
+  {
+    "id": "F032",
+    "slice": "S10",
+    "description": "Optional separate branch: auto-bind switch off by default; bind only a single matching active contract line through core createContractItemBinding with assigned authority, never override or re-create a manual choice, and require billing:update to enable.",
+    "implemented": false,
+    "prdRefs": ["Optional auto-bind branch", "8. Decisions and release risks"]
   }
 ]
