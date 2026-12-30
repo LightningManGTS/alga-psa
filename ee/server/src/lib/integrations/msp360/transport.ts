@@ -87,7 +87,7 @@ async function readJson(response: Response, api: Msp360Api): Promise<unknown> {
   }
 }
 
-type Request = { headers?: HeadersInit; json?: object };
+type Request = { headers?: HeadersInit; json?: object; method?: 'GET' | 'POST' | 'PUT' };
 
 export class Msp360Transport {
   private readonly origin: string;
@@ -113,7 +113,7 @@ export class Msp360Transport {
         headers.set('Accept', 'application/json');
         if (request.json) headers.set('Content-Type', 'application/json');
         const response = await fetch(url, {
-          method: request.json ? 'POST' : 'GET',
+          method: request.method ?? (request.json ? 'POST' : 'GET'),
           body: request.json ? JSON.stringify(request.json) : undefined,
           headers,
           redirect: 'manual',

@@ -136,6 +136,14 @@ export class Msp360BackupApiClient {
     throw new Msp360Error('backup', 'invalid-response', 'MSP360 computer paging exceeded the supported limit. Nothing was imported.');
   }
 
+  /** Authenticated Backup API read for feature modules that decode their own response shapes. */
+  async read(path: string, request: { method?: 'GET' | 'PUT'; json?: object } = {}): Promise<unknown> {
+    return this.tokens.read((token) => this.transport.request(path, {
+      ...request,
+      headers: this.authHeader === 'Token' ? { Token: token } : { Authorization: `Bearer ${token}` },
+    }));
+  }
+
   private async readComputersPage(offset: number): Promise<unknown> {
     return this.tokens.read((token) => this.transport.request(
       `/api/Computers/${offset}/${COMPUTER_PAGE_SIZE}`,
