@@ -510,7 +510,8 @@ infer that historical vendor facts can always be reconstructed.
    controls on drift, attribution conflict or pricing discrepancy. Keep
    evidence, issues, prior invoices and independent RMM operations intact.
    Review pending drafts and resolve held decisions before resuming.
-4. Ship `docs/integrations/msp360-marketplace.md`, update the adapter guide
+4. Complete the Marketplace section of `docs/integrations/msp360.md`,
+   update the adapter guide
    with the tested capability matrix and examples, and record support
    escalation, credential rotation, retries and transfer steps. Verify
    translation and pseudo-locale coverage for any new operator text.
