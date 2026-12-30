@@ -127,11 +127,13 @@ as a component and stays unreachable until the card is mounted.
 - **Columns** are one per license type, keyed by the exact `LicenseType`
   string, and one per storage type, keyed by the exact
   `ProviderAccountsModel.StorageType` string of the storage account behind
-  each destination. Cloud types (for example Wasabi, Amazon S3, Azure) and
-  local or NAS types each get their own column. A type gets a column only when
-  the API reports usage for it. There is no hard-coded list; the exact
-  vocabulary, including whether local storage is reported at all, is an
-  [MF00](./SCRATCHPAD.md#mf00--manual-evidence-gates-t014-t015) gate.
+  each destination. Cloud types (for example `BackblazeB2`, `AmazonS3`,
+  `Azure`) and local storage (`LocalFS`) each get their own column. A type
+  gets a column only when the API reports usage for it. There is no
+  hard-coded list: the strings above come from a live read-only check
+  ([MF00](./SCRATCHPAD.md#mf00--manual-evidence-gates-t014-t015)), and any
+  other string, such as MSP360-provided storage, gets its own column the
+  same way.
 - **Cells** are toggles. On means the company's evidence for that type is
   allocated to its client and can reach a bound contract line. Off keeps the
   evidence visible but allocates nothing, shown as "excluded by coverage",
@@ -295,23 +297,28 @@ with the vendor before enabling it on a live account.
 |---|---|---|
 | `POST /api/Provider/Login` | `LoginUserBindingModel` → object | Reuse RMM auth; token field, accepted header and lifetime need direct confirmation |
 | `GET /api/Companies` | `CompanyModel[]` | Stable `Id`, `Name`; `DefaultLicense` and `AllowedLicenses[]` are integer codes, not purchases |
-| `GET /api/Users` | `UsersModels[]` | Candidate join `ID` → `Company` string. Verify meaning and access. Do not persist contact fields. `DestinationList[]` (`UserDestinationsModel`: `AccountID`, `Destination`, `CurrentVolume`) is the per-destination current storage source; `CurrentVolume` scale is unverified (`SpaceUsed` is KB) |
+| `GET /api/Users` | `UsersModels[]` | Candidate join `ID` → `Company` string. Verify meaning and access. Do not persist contact fields. `DestinationList[]` (`UserDestinationsModel`: `AccountID`, `Destination`, `CurrentVolume`) is the per-destination current storage source. `CurrentVolume` is bytes. The swagger labels `SpaceUsed` "(KB)", but live it equals the sum of the user's `CurrentVolume`, so it is bytes too |
 | `GET /api/Licenses` | `LicensesModels[]`; [method reference](https://api.mspbackups.com/Help/Api/GET-api-Licenses_isAvailable) defaults `isAvailable` to `false` | `ID`, string `LicenseType`, `IsTrial`, `IsTaken`, `UserID`, `DateExpired`. Compare omitted and explicit values; the default does not prove paid inventory completeness |
 | `GET /api/Packages` | `PackagesModels[]` | `ID`, `Enabled`, `StorageLimit`, `RestoreLimit`, `UseRestoreLimit`, Glacier fields, `Cost`. Limits are labeled “In Gb”; neither a usage value nor proof of wholesale cost |
 | `GET /api/Billing` | `BillingModels` | Reporting-month summary; do not assume historical scope or finality |
 | `PUT /api/Billing` | `FilterTotalModels { Date, CompanyName }` → `BillingModels` | Consume the returned report directly. [Method defaults](https://api.mspbackups.com/Help/Api/PUT-api-Billing): empty company ignored, empty date selects current month. Require both before a targeted read |
-| `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | `TotalBackupBytes`, `TotalRestoreBytes` and `UserDetailList[]` (`Computer`, `SizeBackup`, `SizeRestore`, `Prefix`, `AccountID`, `Destination`). Monthly per-storage-type source, one call per user per month, only for users of companies with at least one storage toggle on. Not a second charge beside the company rollup. Whether `SizeBackup` is an average, peak or month-end value is an MF00 gate |
+| `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | `TotalBackupBytes`, `TotalRestoreBytes` and `UserDetailList[]` (`Computer`, `SizeBackup`, `SizeRestore`, `Prefix`, `AccountID`, `Destination`). Monthly per-storage-type source, one call per user per month, only for users of companies with at least one storage toggle on. Not a second charge beside the company rollup. `SizeBackup` is bytes; whether it is an average, peak or month-end value is an MF00 gate. `Destination` is formatted differently from Users `DestinationList[].Destination`, so join on `AccountID` only. Rows can name an `AccountID` that `GET /api/Accounts` does not list |
 | `GET /api/Accounts` | `ProviderAccountsModel[]` | `AccountID` → `StorageType` string for per-type columns; read once per snapshot. Storage accounts and destinations, **not** contractual terms, currency or a proven provider identity |
 
 `BillingModels` contains `CurrentSpaceUsed`, `AverageSpaceUsed`,
 `TotalRestore` and `StatisticBilling[]`. Each statistic uses `UserId`
 (different casing from license `UserID`), `CompanyName`, `AverageSpace`,
-`TotalVolumeRestore`, `PlanCost`, `StorageCost`, `RestoreCost` and `TotalCost`.
+`TotalVolumeRestore`, `PlanCost`, `StorageCost`, `RestoreCost` and `TotalCost`,
+plus the contact fields `Email`, `FirstName` and `LastName`, which are never
+persisted.
 There is no promised month echo, final flag or ISO currency in this schema.
 Validate the requested period, account timezone, returned company and scope
 against controlled reports. Do not claim a response proves its own period
-when it does not. Distinguish `UsersModels.SpaceUsed` (KB) and detail bytes
-from the unspecified scale of `BillingModels` counters.
+when it does not. On the live check every storage counter was bytes:
+`UsersModels.SpaceUsed` despite its KB label, `CurrentVolume`, `SizeBackup`,
+per-user `AverageSpace`, and the company `CurrentSpaceUsed` and
+`AverageSpaceUsed`. Decoders still check scale against the emulator profile
+and treat a changed scale as drift.
 
 No offset pagination is documented for these lists. The RMM computers route
 is not a pagination template for licensing. A keyed collection, null, an
@@ -353,8 +360,8 @@ hold any that lack the evidence in the last column.
 | consumption / `assignments` | `assignment` / `assigned_seats` | `integer_seat` / `seat` / none | Paid taken license, validated attribution or explicit unallocated share |
 | consumption / `usage` | `statement` / `storage_current` | `fractional_usage` / `gb` / none | Current snapshot, daily refresh, no month integral |
 | consumption / `usage` | `statement` / `storage_average`, `restore_volume` | `fractional_usage` / `gb_month`, `gb` respectively / none | Independently verified monthly average and restore scales; choose one reporting level |
-| consumption / `usage` | `statement` / `storage_current` per company and storage type | `fractional_usage` / `gb` / none | Users `DestinationList[].CurrentVolume` grouped by `AccountID` → Accounts `StorageType`; verified scale |
-| consumption / `usage` | `statement` / `storage_monthly` per company and storage type | `fractional_usage` / `gb` / none | Billing/Details `UserDetailList[].SizeBackup` grouped the same way; verified monthly meaning, otherwise held |
+| consumption / `usage` | `statement` / `storage_current` per company and storage type | `fractional_usage` / `gb` / none | Users `DestinationList[].CurrentVolume` grouped by `AccountID` → Accounts `StorageType`; bytes |
+| consumption / `usage` | `statement` / `storage_monthly` per company and storage type | `fractional_usage` / `gb` / none | Billing/Details `UserDetailList[].SizeBackup` grouped the same way; bytes; held until its monthly meaning is verified |
 | consumption / `storage_pools` | `pool` / `storage_current`, `storage_monthly` per storage type | `fractional_usage` / `gb` / none | Exact total of the two rows above for covered companies. Per-company allocations to this pool are whole decimal GB rounded up, in unit `GB`. See [Storage by type](#storage-by-type-and-whole-gb-quantities) |
 
 `gb_month` is a unit, not an entity family. `explicit_zero`, `missing`,
@@ -542,14 +549,26 @@ period into two segments; count the change once.
    `UserDetailList[].SizeBackup` by `AccountID` the same way, for the
    reporting month. Call it once per user per month, only for users of
    companies with at least one storage toggle on, inside the shared throttle
-   and request budget. Until MF00 confirms what `SizeBackup` means and its
-   scale, hold this measure; the company-wide `storage_average` from
-   `PUT /api/Billing` stays available as a separate, all-types measure.
+   and request budget. Join on `AccountID` only: the two routes format
+   `Destination` differently. The value is bytes. Until MF00 confirms whether
+   `SizeBackup` is an average, peak or month-end value, hold this measure;
+   the company-wide `storage_average` from `PUT /api/Billing` stays available
+   as a separate, all-types measure. On the live check, rows on listed
+   accounts were within about 4% of current volume and 1% of MSP360's billed
+   `AverageSpace`, so the measures are close but not identical.
+   - A user with no detail rows for the month contributes nothing. MSP360's
+     own billing report has no row for that user either. A row whose
+     `SizeBackup` is missing or not a number holds that company's type.
+   - A row whose `AccountID` is not in `GET /api/Accounts` has no storage
+     type. Live, these rows had path-shaped destinations, likely local
+     storage set up on the agent, and MSP360's billed `AverageSpace` left
+     them out. Show them as unclassified storage. Never add them to a column
+     or allocate them.
 3. **Both are synced; the binding picks.** Each contract-line binding names
    `storage_current` or `storage_monthly` in its core `measure` field. One
    line never bills both, and current and monthly are never added together.
 4. **Whole decimal GB, rounded up.** Keep the exact value in evidence. When
-   allocating, convert the verified scale to decimal GB (1,000,000,000 bytes)
+   allocating, convert bytes to decimal GB (1,000,000,000 bytes)
    and round up once per company, storage type, measure and period with exact
    integer arithmetic, not JS floating point. Any partial GB bills as 1 GB.
    An explicit zero stays 0. A missing or stale reading is held, never zero.
@@ -577,8 +596,19 @@ every binding is made by hand in the core contract-item Marketplace panel.
   mapped to that type's offer, with unit `GB` for storage, and that line has
   never had a binding, create one through core `createContractItemBinding`
   (`contractBindingRepository.ts`), which already serializes writes and
-  rejects overlapping authorities. Use `assigned` and the measure set beside
-  the switch, which defaults to `storage_current`.
+  rejects overlapping authorities. Use `assigned` and the storage measure
+  rule below.
+- **Storage measure.** Default to `storage_monthly`, MSP360's per-type
+  monthly figure. If no monthly figure is available for that
+  company and storage type when the line is bound, bind `storage_current`
+  instead. "Available" means the latest complete month's Billing/Details
+  returned a numeric `SizeBackup` for at least one of that company's accounts
+  of that type. Billing/Details does include storage the MSP connected
+  itself (live: its own Backblaze, AWS and local accounts), so this mainly
+  covers a company with no complete month yet. The binding records
+  `measureReason: 'monthly_unavailable'` in `metadata`. The measure is chosen
+  once, when the line is bound. If a monthly binding later has no reading,
+  the line is held and listed for review; auto-bind does not swap the measure.
 - Zero or several candidate lines create nothing and are listed for review.
 - Auto-bind never edits, replaces or ends an existing binding. It only binds
   a line that has never had a Marketplace binding, using the binding rows the
@@ -687,8 +717,8 @@ change RMM credentials, health, company membership or alert outcomes.
 | Release and replay | One dated change A 20→19; B stays 16; available 4→5; paid stays 40. No duplicate change or backdated first observation | MF07, MF10 |
 | Reporting | Daily and monthly usage never added. Company totals reconcile to the control, unrelated report excluded. Verified compatible storage proof or explicit hold | MF04–MF06, MF10 |
 | Coverage and columns | Only covered, mapped companies are allocated; excluded shares stay visible once. A new company takes the masters; an existing one does not change. Unused types are hidden by default, a user's Columns choice wins and survives reload, reset restores usage defaults | MF15 |
-| Storage by type and whole GB | Per-type current and monthly allocations round up once (1 byte → 1 GB, explicit 0 → 0, missing → held). A binding bills only its chosen measure; a `TB` service is held as `unit_mismatch`. Billing/Details calls only for covered companies | MF15, MF16 |
-| Auto-bind branch | Off: no binding is created. On: exactly one candidate line is bound once; zero or several are listed; a manual binding or unbind is never overridden | MF16 |
+| Storage by type and whole GB | Per-type current and monthly allocations round up once (1 byte → 1 GB, explicit 0 → 0, missing → held). Rows on accounts missing from `GET /api/Accounts` stay unclassified and are never allocated. A binding bills only its chosen measure; a `TB` service is held as `unit_mismatch`. Billing/Details calls only for covered companies | MF15, MF16 |
+| Auto-bind branch | Off: no binding is created. On: exactly one candidate line is bound once; zero or several are listed; a manual binding or unbind is never overridden; storage binds monthly, or current when monthly is unavailable | MF16 |
 | Interrupted walk | Last successful page retained; resume on identical data or controlled reset on drift. No inferred removal or billing from partial evidence | MF07, MF08 |
 | Decision and invoice | One open issue per eligible unresolved identity; repeated scans and corrections idempotent. Finalized snapshot unchanged, customer views contain only their own sell-side fields | MF10–MF12 |
 | Transfer and rollback | Imported rules do not trigger work. No secrets or enabled provider activity on destination by default. Previous invoices still explainable | MF13 |
@@ -735,8 +765,9 @@ infer that historical vendor facts can always be reconstructed.
 | Core compatibility | Prove funding, fractional usage, stable replay, attribution, renewal and guarded worker execution. If a seam is missing, document it and keep the dependent feature dark |
 | Contract-line quantities | Core quantity application and the identity partition resolver seam have no production caller on `027f754f0c`. S6 calls them from the MSP360 job; if a call needs a core change, raise it as a seam gap |
 | Storage quantity | Whole decimal GB, rounded up per company, type, measure and period; unit `GB`. Exact value kept in evidence. Chosen by the plan owner because core accepts whole quantities only |
+| Monthly storage meaning | Live, `SizeBackup` is bytes and within about 1% of MSP360's billed `AverageSpace`, but whether it is an average, peak or month-end value is unproven. `storage_monthly` stays held until a closed month is compared; `storage_current` and the company `storage_average` stay usable |
 | Coverage state | Lives in the marketplace connection `config` JSON (`msp360Coverage`) through the core update path. Masters and new columns start off |
-| Auto-bind | Separate optional branch, switch off by default, never overrides manual binding. Rejecting the branch leaves manual binding unchanged |
+| Auto-bind | Separate optional branch, switch off by default, never overrides manual binding. Storage binds `storage_monthly`, or `storage_current` when no monthly figure is available, as chosen by the plan owner. Rejecting the branch leaves manual binding unchanged |
 | Assets → Licenses | Out of scope: no core link from software licenses or the catalog to contract lines exists, so none is added |
 | Schema impact | Expect zero new tables. Any persistence change requires separate design, tenant isolation, migration, deletion manifest and AMP review |
 

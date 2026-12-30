@@ -205,7 +205,7 @@
   {
     "id": "F030",
     "slice": "S9",
-    "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Keep exact values and hold an unverified scale or monthly meaning.",
+    "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Values are bytes; join on AccountID only, show rows on accounts missing from Accounts as unclassified and never allocate them, keep exact values, and hold the monthly measure until its meaning is verified.",
     "implemented": false,
     "prdRefs": ["Wire contract", "Capability matrix and normalized records", "Storage by type and whole-GB quantities"]
   },
@@ -219,7 +219,7 @@
   {
     "id": "F032",
     "slice": "S10",
-    "description": "Optional separate branch: auto-bind switch off by default; bind only a single matching active contract line through core createContractItemBinding with assigned authority, never override or re-create a manual choice, and require billing:update to enable.",
+    "description": "Optional separate branch: auto-bind switch off by default; bind only a single matching active contract line through core createContractItemBinding with assigned authority, using storage_monthly or storage_current when no monthly figure is available, never override or re-create a manual choice, and require billing:update to enable.",
     "implemented": false,
     "prdRefs": ["Optional auto-bind branch", "8. Decisions and release risks"]
   }

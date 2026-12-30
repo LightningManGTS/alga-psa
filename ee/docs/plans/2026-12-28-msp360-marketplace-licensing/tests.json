@@ -212,42 +212,42 @@
   {
     "id": "T031",
     "slice": "S8",
-    "description": "MF15: with masters off, discovery and sync allocate nothing; A/B show excluded by coverage and C unmapped. Enabling cells allocates A 20 / B 16; new company E takes the masters while existing rows do not change; turning A Wasabi off affects January only. A stale second save is refused, billing-only users cannot save, and no connection row means setup-required.",
+    "description": "MF15: with masters off, discovery and sync allocate nothing; A/B show excluded by coverage and C unmapped. Enabling cells allocates A 20 / B 16; new company E takes the masters while existing rows do not change; turning A BackblazeB2 off affects January only. A stale second save is refused, billing-only users cannot save, and no connection row means setup-required.",
     "implemented": false,
     "featureIds": ["F028", "F031"]
   },
   {
     "id": "T032",
     "slice": "S8",
-    "description": "MF15: default columns are FixtureSeat, Wasabi, Amazon S3 and Local, with Azure and FixtureServer hidden. A user's Columns choice survives reload, does not affect another user, and Reset restores usage defaults. New Azure usage makes it visible by default; hidden columns keep their toggles. Check the picker ids.",
+    "description": "MF15: default columns are FixtureSeat, BackblazeB2, AmazonS3 and LocalFS, with Azure and FixtureServer hidden. A user's Columns choice survives reload, does not affect another user, and Reset restores usage defaults. New Azure usage makes it visible by default; hidden columns keep their toggles. Check the picker ids.",
     "implemented": false,
     "featureIds": ["F029"]
   },
   {
     "id": "T033",
     "slice": "S9",
-    "description": "MF16: A Wasabi current 1,100,000,000 + 400,000,000 bytes allocates 2 GB (rounded once), explicit 0 stays 0, a missing monthly field is held, 999,999,999 bytes monthly allocates 1. A storage_current binding applies 2 and a storage_monthly binding applies 1, never summed; a TB service is held as unit_mismatch.",
+    "description": "MF16: A BackblazeB2 current 1,100,000,000 (UA) + 400,000,000 (UA2) bytes allocates 2 GB (rounded once), explicit 0 stays 0, a missing monthly field is held, 999,999,999 bytes monthly allocates 1. UA2 with no December rows leaves A's monthly at 2, not held; UA's row on unlisted ACC-X shows once as unclassified and is never allocated; matching uses AccountID only although Destination strings differ. A storage_current binding applies 2 and a storage_monthly binding applies 1, never summed; a TB service is held as unit_mismatch.",
     "implemented": false,
     "featureIds": ["F030", "F031"]
   },
   {
     "id": "T034",
     "slice": "S9",
-    "description": "MF16: the December journal shows Billing/Details once each for UA and UB and never for UC; zero calls with every storage toggle off; Accounts read once per snapshot; all calls share the RMM throttle.",
+    "description": "MF16: the December journal shows Billing/Details once each for UA, UA2 and UB and never for UC; zero calls with every storage toggle off; Accounts read once per snapshot; all calls share the RMM throttle.",
     "implemented": false,
     "featureIds": ["F030"]
   },
   {
     "id": "T035",
     "slice": "S10",
-    "description": "MF16 auto-bind branch: switch off binds nothing; on binds A's single Wasabi line once with boundBy msp360-auto-bind, lists B (two lines) and E (none), leaves a manual binding alone, does not re-bind after a manual end, keeps bindings when switched off, and refuses enabling without billing:update.",
+    "description": "MF16 auto-bind branch: switch off binds nothing; on binds A's single BackblazeB2 line once with storage_monthly and boundBy msp360-auto-bind, binds B's single AmazonS3 line with storage_current and measureReason monthly_unavailable, lists B (two BackblazeB2 lines) and E (none), leaves a manual binding alone, does not re-bind after a manual end, keeps bindings when switched off, and refuses enabling without billing:update.",
     "implemented": false,
     "featureIds": ["F032"]
   },
   {
     "id": "T036",
     "slice": "S5a",
-    "description": "MF16 emulator: Users returns DestinationList, Accounts returns StorageType, Billing/Details takes UserID and Date and returns TotalBackupBytes, TotalRestoreBytes and UserDetailList; the storage controls change only their route and reset restores the MF16 table.",
+    "description": "MF16 emulator: Users returns DestinationList, Accounts returns StorageType, Billing/Details takes UserID and Date and returns TotalBackupBytes, TotalRestoreBytes and UserDetailList, including rows on accounts Accounts does not list and Destination strings that differ from Users; the storage controls change only their route and reset restores the MF16 table.",
     "implemented": false,
     "featureIds": ["F007", "F030"]
   }

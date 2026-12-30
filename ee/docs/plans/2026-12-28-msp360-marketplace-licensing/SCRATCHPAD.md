@@ -122,10 +122,53 @@ required: exercise faults and state changes against synthetic data.
 | Integration maintainer | Same scoped ids across license/user/computer/report; determine `UsersModels.Company` format, renamed and unassigned behavior | Hold ambiguous attribution at pool scope |
 | Billing reviewer | Compare a known closed company month, current month and month boundary; verify reporting timezone, date selection, date echo if any, finality and history | Provisional display only, no retroactive quantities |
 | Billing reviewer | Reconcile each counter independently to known units and scale, including GB vs GiB; compare like-for-like detail and rollup | No usage conversion, no monthly billing from a current snapshot |
-| Integration maintainer | List the `ProviderAccountsModel.StorageType` strings in use, whether local or NAS destinations appear in Users `DestinationList` at all, and the scale of `CurrentVolume` | No column for an unreported type; current per-type measure held until the scale is known |
-| Billing reviewer | Determine whether Billing/Details `SizeBackup` is a monthly average, peak or month-end value and its scale, against a known closed month | Monthly per-type measure held; company-wide `storage_average` still usable |
+| Integration maintainer | List the `ProviderAccountsModel.StorageType` strings in use, whether local or NAS destinations appear in Users `DestinationList` at all, and the scale of `CurrentVolume` | No column for an unreported type; current per-type measure held until the scale is known. **Answered by the live check below**; re-check on an API version change |
+| Billing reviewer | Determine whether Billing/Details `SizeBackup` is a monthly average, peak or month-end value, against a known closed month. Scale is answered below: bytes | Monthly per-type measure held; company-wide `storage_average` still usable |
+| Integration maintainer | Check whether Billing/Details returns rows for storage accounts the MSP connected itself (for example its own Backblaze or AWS) as well as MSP360-provided storage, and what `GET /api/Accounts` `ResellerAccountID` marks | Monthly measure unavailable for those accounts: manual monthly bindings held, auto-bind binds current. **Own storage answered below: included.** `ResellerAccountID` stays open; it was empty on every own account and no MSP360-provided account was available to compare |
 | Finance approver | Match cost components to supplier document, unit rate, currency, minimum, tax and correction policy. Identify customer vs supplier side | No markup, derived sell price or automatic publication |
 | Operator | Confirm documented reporting PUT is non-mutating, isolated across concurrent scopes and allowed for read-only integration | Disable filtered reports if unsafe; never fall back to unfiltered company data |
+
+#### Live read-only check, 2026-12-30
+
+Run against one provider tenant (the plan owner's), read only:
+`POST /api/Provider/Login`, `GET /api/Accounts`, `GET /api/Users`, and
+`PUT /api/Billing/Details` plus `PUT /api/Billing` for month 2026-11 on a
+small sample of users and companies. Only field names, type strings and
+ratios were kept. No names, ids, emails or totals were kept.
+
+- **Storage types:** `BackblazeB2`, `AmazonS3`, `Azure`, `AzureVM`,
+  `LocalFS`. Camel case, no spaces, and local storage is reported. The
+  `Azure` and `AzureVM` accounts had no user destination volume, so their
+  columns stay hidden by default.
+- **Scale, bytes everywhere:**
+  - Each user's `SpaceUsed` equalled the sum of its `CurrentVolume` values,
+    although the swagger says "(KB)". Read as KB, the tenant would hold
+    petabytes.
+  - `SizeBackup` sits beside `TotalBackupBytes` and was within about 4% of
+    `CurrentVolume`.
+  - Company `CurrentSpaceUsed` was within about 1.3% of its users'
+    `CurrentVolume` sum. `AverageSpaceUsed` matched the per-user
+    `AverageSpace` in every sampled company.
+- **Own storage:** Billing/Details returned rows for the MSP's own
+  `BackblazeB2`, `AmazonS3` and `LocalFS` accounts. `ResellerAccountID` was
+  empty on every account.
+- **Join key:** for the same user and account, Billing/Details
+  `Destination` never matched Users `Destination`,
+  `DestinationDisplayName` or `ID`. Join on `AccountID` only.
+- **Unlisted accounts:** one user had detail rows on accounts that
+  `GET /api/Accounts` does not list, with path-shaped destinations, beside
+  one row on a listed account.
+  - Summing every row gave about 7 times the user's current volume.
+  - MSP360's billed `AverageSpace` matched the listed-account row alone.
+  - Hence the PRD's unclassified rule.
+- **No rows:** a user with current volume but no detail rows for the month
+  also had no `StatisticBilling` row, so MSP360 billed nothing for it. No
+  rows contributes nothing and is not a missing reading.
+- **Meaning:** on listed accounts, `SizeBackup` was 0.96–1.00 of current
+  volume a month later and 0.99–1.01 of billed `AverageSpace`. It is close
+  to both but equal to neither, so average vs month-end stays open.
+- **Contact fields:** `StatisticBilling` also returns `Email`, `FirstName`
+  and `LastName`. They are never persisted.
 
 ### MF01 — shared host and tenant factory (T001, T002, T011, T016)
 
@@ -433,26 +476,28 @@ with documented routes, chosen emulator behavior and unresolved live gates.
 
 Reuse MF01 companies and MF02 licenses. Add `Fixture E`
 (`00000000-0000-4000-8000-000000000005`, user UE, mapped) on the **second**
-sync only. Storage account types are fixture placeholders until MF00 confirms
-the vocabulary: `ACC-W` `Wasabi`, `ACC-S3` `Amazon S3`, `ACC-AZ` `Azure`,
-`ACC-L` `Local`. License types: `FixtureSeat` (MF02) and `FixtureServer`,
-which no company holds.
+sync only. Storage account types use the live MF00 strings: `ACC-B2`
+`BackblazeB2`, `ACC-S3` `AmazonS3`, `ACC-AZ` `Azure`, `ACC-L` `LocalFS`.
+License types: `FixtureSeat` (MF02) and `FixtureServer`, which no company
+holds.
 
 1. **Start.** All masters are off. Discovery shows A and B mapped and C
    unmapped, with every cell off. Sync records evidence and makes **zero**
    allocations. A and B show "excluded by coverage" and C shows "unmapped".
-2. **Enable.** Turn on A `FixtureSeat` + `Wasabi` and B `FixtureSeat` +
-   `Wasabi` + `Amazon S3`, then masters `FixtureSeat` and `Wasabi`. Sync:
-   license allocations A 20 / B 16 (MF02) and storage allocations per MF16.
-   C still allocates nothing, and its cells cannot be toggled until mapped.
-3. **New company.** The second sync adds E with `Wasabi` and `FixtureSeat`
-   usage. E starts with `FixtureSeat` on, `Wasabi` on and `Amazon S3` off.
-   Existing rows do not change. Turning a master off later leaves E alone.
-4. **Turn off.** After December is applied, turn A `Wasabi` off. January has
-   no A `Wasabi` allocation, the December application and invoice are
-   unchanged, and the share shows once as "excluded by coverage".
-5. **Columns.** Visible by default: `FixtureSeat`, `Wasabi`, `Amazon S3`,
-   `Local`. Hidden: `Azure` (account but no destination volume) and
+2. **Enable.** Turn on A `FixtureSeat` + `BackblazeB2` and B `FixtureSeat` +
+   `BackblazeB2` + `AmazonS3`, then masters `FixtureSeat` and `BackblazeB2`.
+   Sync: license allocations A 20 / B 16 (MF02) and storage allocations per
+   MF16. C still allocates nothing, and its cells cannot be toggled until
+   mapped.
+3. **New company.** The second sync adds E with `BackblazeB2` and
+   `FixtureSeat` usage. E starts with `FixtureSeat` on, `BackblazeB2` on and
+   `AmazonS3` off. Existing rows do not change. Turning a master off later
+   leaves E alone.
+4. **Turn off.** After December is applied, turn A `BackblazeB2` off. January
+   has no A `BackblazeB2` allocation, the December application and invoice
+   are unchanged, and the share shows once as "excluded by coverage".
+5. **Columns.** Visible by default: `FixtureSeat`, `BackblazeB2`, `AmazonS3`,
+   `LocalFS`. Hidden: `Azure` (account but no destination volume) and
    `FixtureServer`. User 1 shows `Azure` through the Columns dropdown. It is
    still shown after a reload, user 2 still sees the defaults, and Reset
    hides it again. When `Azure` gets volume on a later sync it becomes visible
@@ -464,28 +509,40 @@ which no company holds.
 
 ### MF16 — storage by type, whole GB and auto-bind (T033, T034, T035, T036)
 
-The fixture profile declares `CurrentVolume` and `SizeBackup` in bytes. That
-is synthetic; a live account needs the MF00 scale. 1 GB = 1,000,000,000 bytes.
+`CurrentVolume` and `SizeBackup` are bytes, as on the live tenant (MF00).
+1 GB = 1,000,000,000 bytes. A has a second user, UA2, in MF16 only. As
+live, the fixture's Billing/Details `Destination` strings differ from the
+Users ones, so matching uses `AccountID` only.
 
 | Company / type | Current destinations (bytes) | Current GB | December `SizeBackup` (bytes) | Monthly GB |
 |---|---|---:|---|---:|
-| A / `Wasabi` | 1,100,000,000 + 400,000,000 | 2 (rounded once, not 2 + 1) | 1,200,000,000 | 2 |
-| A / `Local` | explicit 0 | 0 | explicit 0 | 0 |
-| B / `Wasabi` | 2,000,000,000 | 2 | 999,999,999 | 1 |
-| B / `Amazon S3` | 1 | 1 | field missing | held, not 0 |
-| C / `Wasabi` (unmapped) | 3,000,000,000 | not allocated | not called | — |
+| A / `BackblazeB2` | 1,100,000,000 (UA) + 400,000,000 (UA2) | 2 (rounded once, not 2 + 1) | 1,200,000,000 (UA); UA2 has no rows | 2, not held |
+| A / `LocalFS` | explicit 0 | 0 | explicit 0 | 0 |
+| A / unlisted `ACC-X` | none | — | 5,000,000,000 (UA, path-shaped `Destination`) | unclassified, never allocated |
+| B / `BackblazeB2` | 2,000,000,000 | 2 | 999,999,999 | 1 |
+| B / `AmazonS3` | 1 | 1 | field missing | held, not 0 |
+| C / `BackblazeB2` (unmapped) | 3,000,000,000 | not allocated | not called | — |
 
-- **Measures.** A's `Wasabi` line binds `storage_current` and applies 2. B's
-  `Wasabi` line binds `storage_monthly` and applies 1. No line ever gets
-  2 + 1. A line whose service unit is `TB` is held as `unit_mismatch`.
-- **Calls.** December Billing/Details is called once for UA and once for UB,
-  and never for UC. With every storage toggle off it is called zero times.
-  Accounts is read once per snapshot. All calls share the RMM throttle.
+- **Measures.** A's `BackblazeB2` line binds `storage_current` and applies 2.
+  B's `BackblazeB2` line binds `storage_monthly` and applies 1. No line ever
+  gets 2 + 1. A line whose service unit is `TB` is held as `unit_mismatch`.
+- **Rows.** UA2 has no December detail rows and no `StatisticBilling` row,
+  so it adds nothing and A's monthly is not held. UA's `ACC-X` row appears
+  once as unclassified storage, with no column and no allocation.
+- **Calls.** December Billing/Details is called once each for UA, UA2 and
+  UB, and never for UC. With every storage toggle off it is called zero
+  times. Accounts is read once per snapshot. All calls share the RMM
+  throttle.
 - **Auto-bind (S10 branch only).** With the switch off nothing is bound.
-  Switch on (measure default `storage_current`):
-  - A has exactly one active `Wasabi` line with unit `GB`: bound once with
-    `boundBy: 'msp360-auto-bind'`; a replay adds nothing.
-  - B has two `Wasabi` lines: none bound, listed for review.
+  Switch on:
+  - A has exactly one active `BackblazeB2` line with unit `GB` and a December
+    monthly reading: bound once with `storage_monthly` and
+    `boundBy: 'msp360-auto-bind'`, and applies 2; a replay adds nothing.
+  - B has exactly one active `AmazonS3` line, but December Billing/Details
+    has no usable `SizeBackup` for B's S3 account: bound with
+    `storage_current` and `measureReason: 'monthly_unavailable'`, and
+    applies 1.
+  - B has two `BackblazeB2` lines: none bound, listed for review.
   - E has no line: listed.
   - A's manually bound `FixtureSeat` line is untouched.
   - After someone ends A's auto binding by hand, the next sync does not
@@ -495,7 +552,8 @@ is synthetic; a live account needs the MF00 scale. 1 GB = 1,000,000,000 bytes.
 - **Emulator.** `GET /api/Users` returns `DestinationList`, `GET /api/Accounts`
   returns `StorageType`, and `PUT /api/Billing/Details` takes
   `{ UserID, Date }` and returns `TotalBackupBytes`, `TotalRestoreBytes` and
-  `UserDetailList`. Reset restores the table above.
+  `UserDetailList`, including rows on accounts that Accounts does not list.
+  Reset restores the table above.
 
 ## Verification sequence
 
