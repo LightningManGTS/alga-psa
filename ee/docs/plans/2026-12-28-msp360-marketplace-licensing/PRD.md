@@ -82,9 +82,13 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
    provider account and enable
    only validated sources. Display connection health, requested streams,
    scope, last successful run and the reason an unavailable stream is held.
-3. Start an explicit sync, inspect the run and retry a failed source. No
-   automatic schedule, and nothing turns on or bills because RMM was turned on
-   or because credentials were saved.
+3. Press **Sync now** on the card. It runs every source, allocates covered
+   companies and applies contract-line quantities, then shows what it read,
+   allocated, applied and held. Inspect the run and retry a failed source
+   from the core panels. Recurring sync is anticipated, not shipped: see
+   [Sync cadence and the scheduler seam](#sync-cadence-and-the-scheduler-seam).
+   Nothing turns on or bills because RMM was turned on or because
+   credentials were saved.
 4. Pause the source to stop ingestion without deleting history. After a
    credential change on either page, test Marketplace again before it resumes;
    turning RMM off or on does not change Marketplace. Do not silently adopt a different
@@ -170,7 +174,9 @@ as a component and stays unreachable until the card is mounted.
     the save if the connection's `updated_at` changed since the read.
   - Keys are company ids and type strings, never names. No new table.
   - With no marketplace connection row yet, the table shows a setup-required
-    state instead of creating one.
+    state that points at Sync now; the table itself creates nothing. The
+    first Sync now creates the row with both masters off, so it allocates
+    nothing until a cell is turned on.
 - Labels live under `integrations.marketplace.msp360.coverage.*` in every
   locale.
 
@@ -192,10 +198,13 @@ it unwired or guessing at core behaviour.
 | List entry (id, title, mark, lazy load, Enterprise gate) | shipped — `MSP360_MARKETPLACE_CARD` | nothing imports it yet |
 | Space under the card | shipped — optional `children` slot | core passes its sources panel there |
 | Coverage table (toggles, masters, Columns picker) | shipped inside the card | reachable only once the card is mounted |
+| Sync now (readers, allocation, quantity apply) | shipped inside the card | — |
+| Connection and source setup | shipped — the first Sync now provisions them through core `createMarketplaceConnectionAndSources` after its own sign-in check | core panels pause, retry and disconnect them |
+| Provider registration so `msp360` is selectable | shipped — idempotent `registerMsp360MarketplaceProvider(registry)`, called by Sync now | core bootstrap calls it once in the settings and job processes |
+| Scheduled sync | `msp360MarketplaceSyncStrategy` shipped, unregistered | core recurring marketplace job registers it, like RMM device-sync strategies |
 | Supported-marketplace list and selector | not written | core page that renders the entry |
 | Mounting the card in production | not written | one registration line in that core page |
-| Connection and source records, Disconnect | not written | core operations and controls |
-| Provider registration so `msp360` is selectable | not written | core bootstrap in the settings and job processes |
+| Disconnect | not written | core controls |
 
 Consequences a reviewer should expect:
 
@@ -205,8 +214,9 @@ Consequences a reviewer should expect:
 - Nothing here edits `MarketplaceIntegrationSettings.tsx`, its "Add
   connection" dialog, or the generic connection routes. The current flat
   connection list keeps working unchanged.
-- Nothing creates, enables or disables a `marketplace_connections` row, and no
-  Disconnect is faked. Setup stays explicit and belongs to the core.
+- Only Sync now creates the `marketplace_connections` row and its sources, and
+  only through the core operation after its sign-in check passes. Nothing
+  here enables, pauses or disables one, and no Disconnect is faked.
 - When the core list lands, adopting MSP360 is expected to be one registration
   plus passing the sources panel as `children`. If it needs more than that,
   treat it as a core seam gap and raise it rather than adding a provider
@@ -256,8 +266,10 @@ are four different things. Registration is metadata, not tenant activation.
    consumption only with their actual enabled contract descriptors. Do not
    mutate a shared registration when a single tenant lacks a license type.
 3. On explicit setup require the shared MSP360 Backup credentials, run a
-   successful Backup credential test and confirm account identity. Record
-   the connection version tested; it does not depend on an MSP360 RMM
+   successful Backup credential test and confirm account identity. Sync now
+   is that setup: every run signs in, lists companies and derives the login
+   scope before any source runs, so a rotated password needs no separate
+   Marketplace re-test. It does not depend on an MSP360 RMM
    integration being present or on. Through
    `createMarketplaceConnectionAndSources` provision `marketplace_connections`
    and `marketplace_sources` with the stable
@@ -275,10 +287,12 @@ are four different things. Registration is metadata, not tenant activation.
    entry point, **not** an automatic schedule. Temporal forwards this job in
    `ee/temporal-workflows/src/activities/job-activities.ts`. Prove a manual
    run and retry through the actual execution process, not only a test registry.
-6. A paused/disabled source, removed shared credentials, a credential change
-   not yet re-tested in Marketplace, a changed provider
-   account or lost entitlement blocks queued and manual work. Invalidate
-   cached sessions on rotation, require an explicit re-test and check binding
+   Sync now runs each source inline through core `runMarketplaceReader`, the
+   same call core `retryMarketplaceSourceIngestion` makes for an operator
+   retry, so leases, page staging and history are the core's.
+6. A paused/disabled source, removed shared credentials, a changed provider
+   account (login scope) or lost entitlement blocks queued and manual work.
+   Invalidate cached sessions on rotation and check binding
    again before resuming a page. Marketplace and RMM are turned on and off
    separately: disabling marketplace alone must not disable inventory, and
    turning RMM off does not stop Marketplace. Disconnecting either removes the
@@ -302,7 +316,7 @@ with the vendor before enabling it on a live account.
 | `GET /api/Packages` | `PackagesModels[]` | `ID`, `Enabled`, `StorageLimit`, `RestoreLimit`, `UseRestoreLimit`, Glacier fields, `Cost`. Limits are labeled “In Gb”; neither a usage value nor proof of wholesale cost |
 | `GET /api/Billing` | `BillingModels` | Reporting-month summary; do not assume historical scope or finality |
 | `PUT /api/Billing` | `FilterTotalModels { Date, CompanyName }` → `BillingModels` | Consume the returned report directly. [Method defaults](https://api.mspbackups.com/Help/Api/PUT-api-Billing): empty company ignored, empty date selects current month. Require both before a targeted read |
-| `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | `TotalBackupBytes`, `TotalRestoreBytes` and `UserDetailList[]` (`Computer`, `SizeBackup`, `SizeRestore`, `Prefix`, `AccountID`, `Destination`). Monthly per-storage-type source, one call per user per month, only for users of companies with at least one storage toggle on. Not a second charge beside the company rollup. `SizeBackup` is bytes; whether it is an average, peak or month-end value is an MF00 gate. `Destination` is formatted differently from Users `DestinationList[].Destination`, so join on `AccountID` only. Rows can name an `AccountID` that `GET /api/Accounts` does not list |
+| `PUT /api/Billing/Details` | `FilterDetailModels { Date, UserID }` → `DetailModels` | `TotalBackupBytes`, `TotalRestoreBytes` and `UserDetailList[]` (`Computer`, `SizeBackup`, `SizeRestore`, `Prefix`, `AccountID`, `Destination`). Monthly per-storage-type source, one call per user per month, only for users of companies with at least one storage toggle on. Not a second charge beside the company rollup. `SizeBackup` is bytes; the plan owner accepted it as the monthly figure, and MF00 still records whether it is an average, peak or month-end value. `Destination` is formatted differently from Users `DestinationList[].Destination`, so join on `AccountID` only. Rows can name an `AccountID` that `GET /api/Accounts` does not list |
 | `GET /api/Accounts` | `ProviderAccountsModel[]` | `AccountID` → `StorageType` string for per-type columns; read once per snapshot. Storage accounts and destinations, **not** contractual terms, currency or a proven provider identity |
 
 `BillingModels` contains `CurrentSpaceUsed`, `AverageSpaceUsed`,
@@ -357,12 +371,12 @@ hold any that lack the evidence in the last column.
 | procurement / `capacity` | `subscription_term` / `paid_capacity` | `integer_seat` / `seat` / none | Complete paid entitlement count for a confirmed seat type, with a stable funding identity. Not simply configured allowances |
 | procurement / `statements` | `statement` / `plan_cost`, `storage_cost`, `restore_cost`, `reported_total` | `monetary_amount` / `currency_unit` / required | One dated component or control total per subject. Verify economic meaning and currency before publication |
 | consumption / `balances` | `pool` / `taken_seats`, `available_seats`, `trial_seats` | `integer_seat` / `seat` / none | Unique license ids, verified scope, type and flags. Trials informational only |
-| consumption / `assignments` | `assignment` / `assigned_seats` | `integer_seat` / `seat` / none | Paid taken license, validated attribution or explicit unallocated share |
+| consumption / `assignments` | `assignment` / `assigned_seats` | `integer_seat` / `seat` / none | Paid taken licenses per company and type, aggregated so no license number is persisted; validated attribution or explicit unallocated share |
 | consumption / `usage` | `statement` / `storage_current` | `fractional_usage` / `gb` / none | Current snapshot, daily refresh, no month integral |
 | consumption / `usage` | `statement` / `storage_average`, `restore_volume` | `fractional_usage` / `gb_month`, `gb` respectively / none | Independently verified monthly average and restore scales; choose one reporting level |
-| consumption / `usage` | `statement` / `storage_current` per company and storage type | `fractional_usage` / `gb` / none | Users `DestinationList[].CurrentVolume` grouped by `AccountID` → Accounts `StorageType`; bytes |
-| consumption / `usage` | `statement` / `storage_monthly` per company and storage type | `fractional_usage` / `gb` / none | Billing/Details `UserDetailList[].SizeBackup` grouped the same way; bytes; held until its monthly meaning is verified |
-| consumption / `storage_pools` | `pool` / `storage_current`, `storage_monthly` per storage type | `fractional_usage` / `gb` / none | Exact total of the two rows above for covered companies. Per-company allocations to this pool are whole decimal GB rounded up, in unit `GB`. See [Storage by type](#storage-by-type-and-whole-gb-quantities) |
+| consumption / `usage` | `statement` / `storage_current` per company and storage type | `fractional_usage` / `GB` / none | Users `DestinationList[].CurrentVolume` grouped by `AccountID` → Accounts `StorageType`; bytes |
+| consumption / `usage` | `statement` / `storage_monthly` per company and storage type | `fractional_usage` / `GB` / none | Billing/Details `UserDetailList[].SizeBackup` grouped the same way; bytes; accepted by the plan owner as the monthly figure and recorded only for completed months |
+| consumption / `storage_pools` | `pool` / `storage_current`, `storage_monthly` per storage type | `fractional_usage` / `GB` / none | Exact total of the two rows above for covered companies. Per-company allocations to this pool are whole decimal GB rounded up, in unit `GB`. See [Storage by type](#storage-by-type-and-whole-gb-quantities) |
 
 `gb_month` is a unit, not an entity family. `explicit_zero`, `missing`,
 `unsupported`, `stale` and `removed` are statuses, not streams. Distinguish a
@@ -374,9 +388,13 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
   exactly as supplied by the validated request. Use a stable provider-account
   key, never a company name, email, transient token or arbitrary storage id.
   Phase 0 must identify a stable account boundary or block automatic reuse.
+  No provider-account id exists, so reuse is blocked by a login-derived
+  scope; see the decisions table.
 - Proposed external ids within that scope: `license:<type>`, `storage:<ID>`,
-  `capacity:<type>`, `pool:<type>`, `assignment:<licenseID>`,
-  `report:<YYYY-MM>:<companyId>:<userId>` and a distinct rollup id. Storage
+  `capacity:<type>`, `pool:<type>`, `assignment:<companyId>:<type>` (one
+  aggregate per company and license type, so license numbers are never
+  persisted), `report:<YYYY-MM>:<companyId>:<userId>` and a distinct rollup
+  id. Storage
   by type adds `storage_pool:<StorageType>:<measure>` and
   `storage_usage:<companyId>:<StorageType>:<measure>:<period>`, where period is
   the observation date for current and `YYYY-MM` for monthly. Encode
@@ -472,7 +490,9 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
    allocates a company's share of a license or storage pool only when that
    company is mapped and its toggle for the type is on. An excluded share is
    reported as "excluded by coverage" at pool scope, never moved to another
-   company or counted as unallocated capacity. Resolve toggles as of the
+   company or counted as unallocated capacity. Core records it as an
+   `unallocated` share with reason `msp360_excluded_by_coverage`; see the
+   decisions table. Resolve toggles as of the
    sync, record the coverage version used on the allocation, and never
    re-allocate an applied period because a toggle changed later.
 
@@ -550,12 +570,24 @@ period into two segments; count the change once.
    reporting month. Call it once per user per month, only for users of
    companies with at least one storage toggle on, inside the shared throttle
    and request budget. Join on `AccountID` only: the two routes format
-   `Destination` differently. The value is bytes. Until MF00 confirms whether
-   `SizeBackup` is an average, peak or month-end value, hold this measure;
-   the company-wide `storage_average` from `PUT /api/Billing` stays available
-   as a separate, all-types measure. On the live check, rows on listed
+   `Destination` differently. The value is bytes. The plan owner accepted
+   the API's figure as the monthly measure without waiting for MF00 to prove
+   whether `SizeBackup` is an average, peak or month-end value. The
+   company-wide `storage_average` from `PUT /api/Billing` stays a separate,
+   all-types measure. On the live check, rows on listed
    accounts were within about 4% of current volume and 1% of MSP360's billed
    `AverageSpace`, so the measures are close but not identical.
+   - **Completed months only.** Core refuses to revise a bounded allocation
+     share: a second share with the same start but a different quantity or
+     end fails with `overlap_conflict`. So `storage_monthly` shares are
+     recorded once per company, type and month, `[month start, next month
+     start)` with basis `source_effective`, and only after the month has
+     closed. A company that already has a share for that month is skipped;
+     a different value on a later read is reported as a revision warning,
+     not written. Contract lines bound to `storage_monthly` for the month
+     still in progress hold as `missing` until it closes, which is intended.
+   - **Finalize window.** Any sync during the first five days of a month
+     also reads the month before, so a missed or late run still finalizes it.
    - A user with no detail rows for the month contributes nothing. MSP360's
      own billing report has no row for that user either. A row whose
      `SizeBackup` is missing or not a number holds that company's type.
@@ -573,14 +605,44 @@ period into two segments; count the change once.
    integer arithmetic, not JS floating point. Any partial GB bills as 1 GB.
    An explicit zero stays 0. A missing or stale reading is held, never zero.
    Record the exact value and the rounding on the allocation evidence so an
-   invoice explanation shows both.
+   invoice explanation shows both. Observations carry GB rounded up at the
+   sixth decimal, the most `numeric(20,6)` holds, with the exact bytes in
+   record metadata.
 5. **Unit.** Allocations carry unit `GB`. A service billed from MSP360
    storage must use unit of measure `GB`. Any other unit, such as `TB` or
    `gb`, is held by the core as `unit_mismatch`, not converted.
 6. **Authority.** Storage bindings use `assigned`. It reads only client pool
    allocations, while `procured` needs funded capacity, which storage does not
-   have. If the core allocation path rejects an unfunded usage pool, record
-   the core seam gap and keep storage evidence-only; do not add a bypass.
+   have. Confirmed in core: with `assigned`, an unfunded pool reports funding
+   `missing` without holding the line, and reconciliation reads the client's
+   allocation even without a pool observation.
+
+### Sync cadence and the scheduler seam
+
+Licenses and current storage are open-ended allocation shares that start at
+the sync instant with basis `first_observed`. Each sync re-sends every company
+that already has an open share: no usage sends 0, coverage off sends
+`unallocated` with `msp360_excluded_by_coverage`, and an unmapped company sends
+`unallocated` with `no_client_mapping`. Core closes the old share and opens
+the new one only when the value changed. Quantities are then applied for the
+calendar month containing the sync. Monthly storage follows the completed-month
+rule above and applies to the month that closed.
+
+| Run | Purpose |
+|---|---|
+| Daily | Keep license and current-storage allocations fresh so prorated lines see changes within a day |
+| Last day of the month | A billing-close reading of current storage and licenses before invoices are generated |
+| Days 1–5 of the month | Finalize the previous month's `storage_monthly` shares and apply them |
+
+This slice ships **Sync now** and stops at the scheduler seam. Core has no
+recurring marketplace job yet, so `msp360/marketplace/syncStrategy.ts` exports
+`msp360MarketplaceSyncStrategy.syncMarketplace({ tenantId, connectionId, since })`,
+shaped like the RMM device-sync strategies (`action1DeviceSyncStrategy`): it
+runs under the tenant context and throws when any source or allocation fails.
+Nothing registers it. When core adds a marketplace schedule it registers the
+strategy, the same way RMM providers register theirs. The runs above are the
+cadence MSP360 needs from that schedule; the strategy works from any run
+because the finalize window covers late or missed days.
 
 ### Optional auto-bind branch
 
@@ -651,7 +713,8 @@ report boundaries, payment cadence or `DateExpired` alone.
 - Enforce the integration gate in the provider setup and execution paths,
   not just navigation. The generic job's EE check does not verify tenant
   flags or the shared MSP360 connection. Before vendor work, recheck tenant
-  `INTEGRATIONS`, the shared connection and the version Marketplace tested,
+  `INTEGRATIONS`, the shared connection and the login scope the sources
+  were created for,
   source and current scope, including sessionless workers. Marketplace does
   not require the RMM `ADVANCED_ASSETS` entitlement.
 - Follow `ee/server/src/app/api/integrations/marketplace/_guards.ts`:
@@ -681,7 +744,7 @@ fixture work before readers. S0 blocks live claims, not offline development.
 | S2 | S4 | Procurement pages for catalog, verified funding and statements; positive synthetic and held-live postures independently |
 | S3 | S4 | Consumption pages for balances, assignments, trial separation and differentiated usage; no guessed attribution |
 | S5b | S2, S3 | Conformance mode map, real migrated PostgreSQL, lifecycle and failure injection in existing CI lanes. No live credentials |
-| S6 | S5b | Real operations → runner → subject mappings → funding → binding → reconciliation → invoice/portal proof, including blocked paths, correction and tenant transfer |
+| S6 | S5b | Real operations → runner → subject mappings → funding → binding → reconciliation → invoice/portal proof, including blocked paths, correction and tenant transfer. Ships Sync now and the unregistered `msp360MarketplaceSyncStrategy` |
 | S7 | S6, S0 for each enabled capability | Operator runbook, guide, parity ledger, rollback drill and status of any unverified behavior. No live label for emulator-only work |
 | S8 | S1, S3 | Coverage card: per-company license and storage type toggles, masters for new companies and new columns, usage-driven column defaults, Columns picker with per-user preference, config stored through core `updateMarketplaceConnectionConfig`. Ships inside the unmounted card |
 | S9 | S3, S4, S8 | Storage by type: Users destinations + Accounts classification for current, gated Billing/Details fan-out for monthly, MSP360 partition resolver allocating whole GB rounded up for covered companies. S6 depends on S9 for storage |
@@ -758,15 +821,17 @@ infer that historical vendor facts can always be reconstructed.
 
 | Decision / risk | Required evidence or fallback |
 |---|---|
-| Provider account, not distributor, is the initial scope | If no stable identifier exists, block reconnect reuse. Never use an arbitrary storage destination as the provider |
+| Provider account, not distributor, is the initial scope | The Backup API exposes no provider-account id, so the scope is `login-` plus the first 16 hex digits of the SHA-256 of the lowercased Backup API username. Sync refuses when the current login's scope differs from the sources', so a reconnect to another account never reuses identities; Disconnect in core and Sync now again to start over. Never use an arbitrary storage destination as the provider |
 | A list of available licenses may be incomplete | Verify against purchased and assigned totals; otherwise visibility only, no capacity or absence inference |
 | Customer charge vs supplier cost | Compare against the actual supplier invoice. Unknown basis or currency blocks derived pricing |
 | Concurrent filtered reports | Validate returned scope, interleave A/B and two months. If requests affect each other, block filtered ingestion until safe isolation is proven |
 | Trial and eligibility boundaries | Explicitly label excluded observations. Never promote trial rows by expiry arithmetic |
 | Core compatibility | Prove funding, fractional usage, stable replay, attribution, renewal and guarded worker execution. If a seam is missing, document it and keep the dependent feature dark |
-| Contract-line quantities | Core quantity application and the identity partition resolver seam have no production caller on `027f754f0c`. S6 calls them from the MSP360 job; if a call needs a core change, raise it as a seam gap |
+| Contract-line quantities | Core quantity application and the identity partition resolver seam have no production caller on `027f754f0c`. Sync now and the unregistered `msp360MarketplaceSyncStrategy` call them; no core change was needed |
 | Storage quantity | Whole decimal GB, rounded up per company, type, measure and period; unit `GB`. Exact value kept in evidence. Chosen by the plan owner because core accepts whole quantities only |
-| Monthly storage meaning | Live, `SizeBackup` is bytes and within about 1% of MSP360's billed `AverageSpace`, but whether it is an average, peak or month-end value is unproven. `storage_monthly` stays held until a closed month is compared; `storage_current` and the company `storage_average` stay usable |
+| Monthly storage meaning | Live, `SizeBackup` is bytes and within about 1% of MSP360's billed `AverageSpace`. The plan owner accepted the API's figure as the monthly measure. It is recorded only for completed months, because core cannot revise a bounded share; MF00 still records whether it is an average, peak or month-end value |
+| Sync cadence | Sync now ships; recurring sync stops at the unregistered strategy seam until core adds a marketplace schedule. Needed cadence: daily, the last day of the month, and days 1–5 for the monthly finalize |
+| Coverage exclusion | Core partition outcomes are only `unique`, `unallocated` or `conflicting`. A mapped company with its toggle off is recorded as `unallocated` with reason `msp360_excluded_by_coverage`, so it appears in the pool's unallocated bucket but is never attributed to another company. Its contract lines hold as `missing` rather than billing 0 |
 | Coverage state | Lives in the marketplace connection `config` JSON (`msp360Coverage`) through the core update path. Masters and new columns start off |
 | Auto-bind | Separate optional branch, switch off by default, never overrides manual binding. Storage binds `storage_monthly`, or `storage_current` when no monthly figure is available, as chosen by the plan owner. Rejecting the branch leaves manual binding unchanged |
 | Assets → Licenses | Out of scope: no core link from software licenses or the catalog to contract lines exists, so none is added |

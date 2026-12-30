@@ -123,7 +123,7 @@ required: exercise faults and state changes against synthetic data.
 | Billing reviewer | Compare a known closed company month, current month and month boundary; verify reporting timezone, date selection, date echo if any, finality and history | Provisional display only, no retroactive quantities |
 | Billing reviewer | Reconcile each counter independently to known units and scale, including GB vs GiB; compare like-for-like detail and rollup | No usage conversion, no monthly billing from a current snapshot |
 | Integration maintainer | List the `ProviderAccountsModel.StorageType` strings in use, whether local or NAS destinations appear in Users `DestinationList` at all, and the scale of `CurrentVolume` | No column for an unreported type; current per-type measure held until the scale is known. **Answered by the live check below**; re-check on an API version change |
-| Billing reviewer | Determine whether Billing/Details `SizeBackup` is a monthly average, peak or month-end value, against a known closed month. Scale is answered below: bytes | Monthly per-type measure held; company-wide `storage_average` still usable |
+| Billing reviewer | Determine whether Billing/Details `SizeBackup` is a monthly average, peak or month-end value, against a known closed month. Scale is answered below: bytes | **Accepted by the plan owner as the monthly figure** without this proof; the measure ships for completed months only. Record the answer here when it is known |
 | Integration maintainer | Check whether Billing/Details returns rows for storage accounts the MSP connected itself (for example its own Backblaze or AWS) as well as MSP360-provided storage, and what `GET /api/Accounts` `ResellerAccountID` marks | Monthly measure unavailable for those accounts: manual monthly bindings held, auto-bind binds current. **Own storage answered below: included.** `ResellerAccountID` stays open; it was empty on every own account and no MSP360-provided account was available to compare |
 | Finance approver | Match cost components to supplier document, unit rate, currency, minimum, tax and correction policy. Identify customer vs supplier side | No markup, derived sell price or automatic publication |
 | Operator | Confirm documented reporting PUT is non-mutating, isolated across concurrent scopes and allowed for read-only integration | Disable filtered reports if unsafe; never fall back to unfiltered company data |
@@ -505,7 +505,8 @@ holds.
 6. **Saving.** Two admins load the same config; the second save is refused
    because `updated_at` changed, and nothing is merged silently. A user with
    only billing rights cannot save coverage. With no marketplace connection
-   row the table shows setup-required and creates nothing.
+   row the table shows setup-required and creates nothing; the first Sync now
+   creates the row with both masters off.
 
 ### MF16 — storage by type, whole GB and auto-bind (T033, T034, T035, T036)
 
@@ -526,6 +527,12 @@ Users ones, so matching uses `AccountID` only.
 - **Measures.** A's `BackblazeB2` line binds `storage_current` and applies 2.
   B's `BackblazeB2` line binds `storage_monthly` and applies 1. No line ever
   gets 2 + 1. A line whose service unit is `TB` is held as `unit_mismatch`.
+- **Month close.** December monthly shares are written by a sync on
+  2027-01-01 through 2027-01-05, bounded `[2026-12-01, 2027-01-01)` with
+  basis `source_effective`. A sync on 2026-12-20 writes no monthly share,
+  and B's December `storage_monthly` line holds as `missing` until January.
+  A second January sync leaves December's shares unchanged; a different
+  December value on that read is reported as a revision warning only.
 - **Rows.** UA2 has no December detail rows and no `StatisticBilling` row,
   so it adds nothing and A's monthly is not held. UA's `ACC-X` row appears
   once as unclassified storage, with no column and no allocation.
@@ -553,7 +560,8 @@ Users ones, so matching uses `AccountID` only.
   returns `StorageType`, and `PUT /api/Billing/Details` takes
   `{ UserID, Date }` and returns `TotalBackupBytes`, `TotalRestoreBytes` and
   `UserDetailList`, including rows on accounts that Accounts does not list.
-  Reset restores the table above.
+  Details are keyed by month; a month with no fixture rows returns an empty
+  list. Reset restores the table above.
 
 ## Verification sequence
 

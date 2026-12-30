@@ -16,7 +16,7 @@
   {
     "id": "F003",
     "slice": "S1",
-    "description": "Provision marketplace connections and sources through core operations against the tested shared MSP360 connection, with or without an MSP360 RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
+    "description": "Provision marketplace connections and sources through core operations from Sync now, after its own sign-in check against the shared MSP360 connection, with or without an MSP360 RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
     "implemented": false,
     "prdRefs": ["Registration, connection and job lifecycle"]
   },
@@ -93,7 +93,7 @@
   {
     "id": "F014",
     "slice": "S1",
-    "description": "Execute manual sync and retry through the registered ingest job. Block queued or resumed work on pause, changed account, removed shared credentials or a connection version Marketplace has not re-tested. Preserve independent RMM inventory, and keep running while RMM is off.",
+    "description": "Execute manual sync and retry through core runner operations: Sync now runs each source inline like the core retry, then allocates and applies quantities. Block queued or resumed work on pause, a changed login scope or removed shared credentials. Expose an unregistered msp360MarketplaceSyncStrategy seam for the anticipated core schedule. Preserve independent RMM inventory, and keep running while RMM is off.",
     "implemented": false,
     "prdRefs": ["Registration, connection and job lifecycle", "Settings and triage"]
   },
