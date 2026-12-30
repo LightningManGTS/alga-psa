@@ -100,7 +100,7 @@ describe('emulator suite', () => {
     const ports = SUITE_EMULATORS.map((emulator) => emulator.defaultPort);
     expect(new Set(ports).size).toBe(ports.length);
     expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'salesbuildr')!.defaultPort).toBe(4150);
-    expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'msp360')!.defaultPort).toBe(4160);
+    expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'msp360')!.defaultPort).toBe(4170);
   });
 
   it('runs the bundled scenarios end to end', async () => {

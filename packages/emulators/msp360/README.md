@@ -1,7 +1,7 @@
 # MSP360 emulator (`@alga-psa/emulator-msp360`)
 
 The two MSP360 APIs that Alga's MSP360 integration reads, served on one origin
-on port **4160**:
+on port **4170**:
 
 - the RMM **Agent API** under `/api/v1`, for fleet and per-computer statistics;
 - the **Managed Backup API** under `/api`, for login, companies, the company
@@ -22,7 +22,7 @@ live, what is documented and what is an emulator choice.
 | --- | --- |
 | RMM API token | `algasim-msp360-rmm-token`, sent as `Authorization: Bearer …` |
 | Backup API login | `algasim-msp360-backup` / `algasim-msp360-backup-password` |
-| Base URL | `http://localhost:4160` for both APIs |
+| Base URL | `http://localhost:4170` for both APIs |
 
 The emulator starts with a usable dataset and needs **no control call**:
 
@@ -55,7 +55,7 @@ company ids. The data is in [`src/seed.ts`](src/seed.ts).
 # Build the host and this package once per checkout.
 npx nx run-many -t build -p @alga-psa/emulator-host @alga-psa/emulator-msp360
 
-# Serve MSP360 alone on 4160 with the control API on 9500.
+# Serve MSP360 alone on 4170 with the control API on 9500.
 node packages/emulators/host/dist/cli.js serve -m @alga-psa/emulator-msp360
 
 # …or the whole suite: cd packages/emulators/suite && npm run build && npm start
@@ -64,8 +64,8 @@ node packages/emulators/host/dist/cli.js serve -m @alga-psa/emulator-msp360
 Then point the app at it. `server/.env.local`:
 
 ```
-MSP360_RMM_API_BASE_URL=http://127.0.0.1:4160
-MSP360_BACKUP_API_BASE_URL=http://127.0.0.1:4160
+MSP360_RMM_API_BASE_URL=http://127.0.0.1:4170
+MSP360_BACKUP_API_BASE_URL=http://127.0.0.1:4170
 ```
 
 Both variables are **deployment-level** overrides read from the server

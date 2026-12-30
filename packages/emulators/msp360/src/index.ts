@@ -6,7 +6,7 @@ import { wire } from './wire';
 const msp360Emulator: EmulatorPackage<Msp360EmulatorCore> = {
   id: 'msp360',
   displayName: 'MSP360',
-  defaultPort: 4160,
+  defaultPort: 4170,
   createCore: (env) => new Msp360EmulatorCore(env),
   register,
   wire,

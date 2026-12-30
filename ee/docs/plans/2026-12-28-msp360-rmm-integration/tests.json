@@ -150,7 +150,7 @@
   },
   {
     "id": "T016",
-    "description": "CI wiring: the emulator suite test asserts msp360 is present with defaultPort 4160 and a unique port, the e2e workflow's emulator test list and image pin include it, and the lifecycle scenario runs green against a host started with only the msp360 emulator",
+    "description": "CI wiring: the emulator suite test asserts msp360 is present with defaultPort 4170 and a unique port, the e2e workflow's emulator test list and image pin include it, and the lifecycle scenario runs green against a host started with only the msp360 emulator",
     "implemented": false,
     "slice": "S1",
     "featureIds": [

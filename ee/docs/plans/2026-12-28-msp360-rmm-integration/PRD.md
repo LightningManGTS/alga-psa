@@ -484,7 +484,7 @@ and the Action1 emulator exactly:
 - One package `packages/emulators/msp360/` — `src/core.ts` (pure state
   machine, injected clock and rng), `src/wire.ts` (vendor routes),
   `src/register.ts` (controls), `src/index.ts` (`id: 'msp360'`,
-  `defaultPort: 4160`).
+  `defaultPort: 4170`).
 - **Decision D3: one emulator package, two wire shells.** Production has two
   hosts; the emulator serves both path prefixes (`/api/v1/…` for the Agent API,
   `/api/…` for the Backup API) on one port, because the host assigns one port

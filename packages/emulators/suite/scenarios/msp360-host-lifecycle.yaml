@@ -11,7 +11,7 @@ description: >-
   matching verified vocabulary. Every state change stamps a new hourly sample;
   a single clock jump does not cross the offline or reboot grace, because the
   lifecycle restarts grace when samples are further apart than the evidence
-  gap. Point Alga at http://localhost:4160 with both MSP360_RMM_API_BASE_URL
+  gap. Point Alga at http://localhost:4170 with both MSP360_RMM_API_BASE_URL
   and MSP360_BACKUP_API_BASE_URL, connect with the RMM token
   algasim-msp360-rmm-token and the Backup login algasim-msp360-backup /
   algasim-msp360-backup-password, map "Wonderland Tea Co." to a client, then

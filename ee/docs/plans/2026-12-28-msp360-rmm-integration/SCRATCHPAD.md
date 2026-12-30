@@ -397,8 +397,8 @@ Existing edition and authorization boundaries:
 - `defaultPort` is allocated sequentially; used: 4010 msgraph, 4020 qbo,
   4030 webhook-sink, 4040 smtp-sink, 4050 stripe, 4060 xero, 4070 threecx,
   4080 levelio, 4090 huntress, 4100 google-calendar, 4110 action1,
-  4120 yeastar, 4130 algapay, 4140 zoom-phone, 4150 salesbuildr. **MSP360 takes
-  4160.**
+  4120 yeastar, 4130 algapay, 4140 zoom-phone, 4150 salesbuildr, 4160 avalara.
+  **MSP360 takes 4170.**
 - Registration: add to `DEFAULT_EMULATORS` (or `OPT_IN_EMULATORS`) in
   `packages/emulators/suite/src/index.ts`; the comment there warns that the e2e
   workflow pins the catalog exactly, so the workflow pin changes in the same PR.
@@ -452,7 +452,7 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 |---|---|---|
 | D1 | Resolve companies through Managed Backup; verify the normalized HID join before enabling inventory | The Agent API has no company directory. Backup credentials are required to resolve `CompanyModel.Id` |
 | D2 | Sync every host of every mapped company (no device browser) | Company boundary ≙ MSP customer; matches Datto/Level/Action1; keeps core untouched |
-| D3 | One emulator package, two wire shells, one port (4160) | The host assigns one port per emulator id and the e2e workflow pins the suite catalog; two packages would double CI plumbing for no test gain, and the app keeps two env overrides either way |
+| D3 | One emulator package, two wire shells, one port (4170) | The host assigns one port per emulator id and the e2e workflow pins the suite catalog; two packages would double CI plumbing for no test gain, and the app keeps two env overrides either way |
 | D4 | Remote Access = provider deep links, not sessions | No launch API exists. Links reuse `remoteControlTypes`/`remoteControlUrl` and the operator template-link mechanism, so no core UI change |
 | D5 | Alerts come from polled `summary/latest` through `reconcileConditionObservations` | No webhooks. Same shape as UniFi/Action1; no provider-emitted alert seam |
 | D6 | Unmapped hosts are reported, never guessed | Ambiguous attribution risks writing an asset to the wrong client |

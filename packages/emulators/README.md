@@ -928,7 +928,7 @@ Package detail, including the slot setup, is in
 
 ### MSP360
 
-The `msp360` emulator on port 4160 serves both MSP360 APIs that Alga reads, on
+The `msp360` emulator on port 4170 serves both MSP360 APIs that Alga reads, on
 one origin:
 
 - the RMM **Agent API** under `/api/v1`, which takes a configured bearer token;

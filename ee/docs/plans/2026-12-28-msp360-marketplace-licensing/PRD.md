@@ -458,7 +458,7 @@ fixture work before readers. S0 blocks live claims, not offline development.
 
 ### CI and emulator
 
-Extend `@alga-psa/emulator-msp360`, default port 4160 subject to RMM catalog
+Extend `@alga-psa/emulator-msp360`, default port 4170 subject to RMM catalog
 validation, **not** a second suite entry. Reuse the RMM host, injected clock,
 random source, call journal and controls. Run integration tests with dynamic
 ports. No production hostname fallback if the test host is missing.
