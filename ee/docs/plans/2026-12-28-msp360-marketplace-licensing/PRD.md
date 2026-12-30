@@ -376,7 +376,7 @@ hold any that lack the evidence in the last column.
 | consumption / `usage` | `statement` / `storage_average`, `restore_volume` | `fractional_usage` / `gb_month`, `gb` respectively / none | Independently verified monthly average and restore scales; choose one reporting level |
 | consumption / `usage` | `statement` / `storage_current` per company and storage type | `fractional_usage` / `GB` / none | Users `DestinationList[].CurrentVolume` grouped by `AccountID` → Accounts `StorageType`; bytes |
 | consumption / `usage` | `statement` / `storage_monthly` per company and storage type | `fractional_usage` / `GB` / none | Billing/Details `UserDetailList[].SizeBackup` grouped the same way; bytes; accepted by the plan owner as the monthly figure and recorded only for completed months |
-| consumption / `storage_pools` | `pool` / `storage_current`, `storage_monthly` per storage type | `fractional_usage` / `GB` / none | Exact total of the two rows above for covered companies. Per-company allocations to this pool are whole decimal GB rounded up, in unit `GB`. See [Storage by type](#storage-by-type-and-whole-gb-quantities) |
+| consumption / `storage_pools` | `pool` / `storage_current`, `storage_monthly` per storage type | `fractional_usage` / `GB` / none | Exact total of every classified row above, attributed to a company or not; the unattributed part and exact bytes are in record metadata. Coverage gates allocation, not this total. Per-company allocations to this pool are whole decimal GB rounded up, in unit `GB`. See [Storage by type](#storage-by-type-and-whole-gb-quantities) |
 
 `gb_month` is a unit, not an entity family. `explicit_zero`, `missing`,
 `unsupported`, `stale` and `removed` are statuses, not streams. Distinguish a
@@ -408,6 +408,12 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
   `computeMarketplaceContentFingerprint` on canonical fields. Test replay,
   changes of assignee alone, returns to an earlier value and revised months.
   A source ref must distinguish real transitions without including poll time.
+  MSP360 has no revision for license or current-storage facts, so their refs
+  end in the UTC observation day (`msp360:pool:<type>:<measure>:<day>`): a
+  value that changes and returns (20→19→20) on different days is new
+  evidence, and a same-day replay deduplicates. A same-day return can
+  deduplicate in evidence, but the sync still records it as an allocation
+  share. Monthly refs end in `YYYY-MM`, the identity's own period.
 - Parse int64 and decimal tokens losslessly before normalization. Use
   `normalizeExactDecimal` (`numeric(20,6)`, integer option for seats).
   Reject unsafe conversion, excess scale, overflow and fractional seats with
@@ -417,8 +423,9 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
   Record totals in `totalAmount`, not `unitAmount`. Do not use a monthly
   total as a unit cost. Quarantine conflicting currency evidence.
 - `observedAt` is capture time. Use `source_effective` only with a verified
-  instant or interval. Monthly periods are `[local month start, next local
-  month start)` converted to UTC, including DST. Set `statementPeriodStart`
+  instant or interval. MSP360's report month carries no time zone, and core
+  quantity periods are dates, so monthly periods are UTC months
+  `[YYYY-MM-01T00:00Z, next month start)`. Set `statementPeriodStart`
   and `statementPeriodEnd` independently of effective dates. A report
   without reliable finality is provisional (`isFinal: false`).
 - For `first_observed` omit invented effective dates. The runner anchors to
@@ -588,6 +595,8 @@ period into two segments; count the change once.
      still in progress hold as `missing` until it closes, which is intended.
    - **Finalize window.** Any sync during the first five days of a month
      also reads the month before, so a missed or late run still finalizes it.
+     Outside that window a sync makes no Billing/Details calls; the month in
+     progress is never read.
    - A user with no detail rows for the month contributes nothing. MSP360's
      own billing report has no row for that user either. A row whose
      `SizeBackup` is missing or not a number holds that company's type.

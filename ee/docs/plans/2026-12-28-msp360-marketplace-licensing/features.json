@@ -205,7 +205,7 @@
   {
     "id": "F030",
     "slice": "S9",
-    "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Values are bytes; join on AccountID only, show rows on accounts missing from Accounts as unclassified and never allocate them, keep exact values, and hold the monthly measure until its meaning is verified.",
+    "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Values are bytes; join on AccountID only, show rows on accounts missing from Accounts as unclassified and never allocate them, keep exact values, and record the monthly measure only for completed months, as the plan owner accepted.",
     "implemented": false,
     "prdRefs": ["Wire contract", "Capability matrix and normalized records", "Storage by type and whole-GB quantities"]
   },

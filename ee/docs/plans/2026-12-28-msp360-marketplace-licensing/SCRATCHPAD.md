@@ -346,7 +346,7 @@ independently of the adapter. Blank amount/currency means absent, not zero.
 | `offer` / `license:FixtureSeat` | `offer_terms` / `term` | stable vendor SKU; no price |
 | `subscription_term` / `capacity:FixtureSeat` | `paid_capacity` / `seat` | `quantityValue="40.000000"`, `offerExternalId="license:FixtureSeat"`; no invented dates |
 | `pool` / `pool:FixtureSeat` | `taken_seats` / `seat` | `"36.000000"`; available and trials separate |
-| `assignment` / `assignment:L01` | `assigned_seats` / `seat` | `"1.000000"`, `poolExternalId="pool:FixtureSeat"`, stable assignee, company A |
+| `assignment` / `assignment:<A>:FixtureSeat` | `assigned_seats` / `seat` | `"20.000000"`, `subject.externalParentId="pool:FixtureSeat"`, assignee `company:<A>`; C is `explicit_zero`. No license number is persisted |
 | `statement` / `report:2026-11:A:UA` | `storage_average` / `gb_month` | `"120.000000"`, `[2026-11-01,2026-12-01)` UTC for verified November |
 | Same report subject | `storage_cost` / `currency_unit` | `totalAmount="24.000000"`, fixture currency, no synthetic unit rate |
 
@@ -360,6 +360,16 @@ counts. Test 20→19→20 and A→B→A. A static value-only digest can lose the
 return transition. Require a verified revision or deterministic transition
 identity tied to prior accepted evidence; if unavailable, block automatic
 application of that stream until solved, not a random UUID per poll.
+
+**Chosen transition identity (S4 records).** The runner persists
+`subject.externalParentId` but drops `poolExternalId` and
+`assigneeExternalId`, so the pool link rides on the subject parent. License
+and current-storage refs end in the UTC observation day; monthly refs end in
+the month. Proven in `marketplaceRecords.test.ts`: a replay with reordered
+users and a later clock on the same day keeps every fingerprint, the next day
+changes snapshot fingerprints, and a monthly fingerprint never changes with
+the day. Allocation shares come from the sync, not from evidence dedup, so a
+same-day 20→19→20 still closes and reopens shares.
 
 ### MF08 — bounded walks, conflicts and removal (T006, T008, T023, T024)
 
