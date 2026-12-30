@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
+import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { loadAssetMatchIndex, matchAssetFromIndex, type AssetMatchIndex } from '@alga-psa/assets/lib/assetMatchResolver';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import type {
   NormalizedRmmDeviceType,
   NormalizedRmmExternalDeviceSnapshot,
 } from '@alga-psa/shared/rmm/contracts';
-import { MSP360_PROVIDER, Msp360Error, normalizeMsp360Hid } from './contracts';
+import { MSP360_PROVIDER, Msp360Error, msp360ErrorMessage, normalizeMsp360Hid } from './contracts';
 import {
   msp360OwnSettings, msp360TestedConnectionVersion, parseMsp360Settings, parseStoredRmmSettings,
   type Msp360Settings,
@@ -285,6 +287,7 @@ export async function runMsp360DeviceSync(
 
   const state = await loadMsp360DeviceState(db);
   const assets = await loadMsp360Assets(db);
+  let assetIndex: AssetMatchIndex | null | undefined;
   const vocabulary = options.vocabulary === undefined ? MSP360_VERIFIED_VOCABULARY : options.vocabulary;
   const staged: Array<{ report: Msp360StatReport; mapping: Msp360CompanyMapping; assetId: string }> = [];
   for (const mapping of enabledMappings) {
@@ -294,6 +297,16 @@ export async function runMsp360DeviceSync(
       return report || computer.backupInstalled === true ? [{ computer, report }] : [];
     });
     if (!companyHosts.length) continue;
+    // Keep optional lookups outside the write transaction: a failed SQL read aborts a PostgreSQL transaction.
+    if (assetIndex === undefined && companyHosts.some(({ computer, report }) =>
+      !report && !state.get(computer.hid)?.assetId && !assets.has(computer.hid))) {
+      assetIndex = await loadAssetMatchIndex(knex, tenant).catch((error: unknown) => {
+        logger.warn('[MSP360] Backup asset index unavailable; continuing with device identity only.', {
+          tenant, error: msp360ErrorMessage(error),
+        });
+        return null;
+      });
+    }
     try {
       const outcome = await knex.transaction(async (trx) => {
         await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:msp360:mapping:${mapping.mapping_id}`]);
@@ -334,6 +347,26 @@ export async function runMsp360DeviceSync(
           const diskUsage = mapMsp360DiskUsage(diskByHid.get(computer.hid) ?? null, vocabulary);
           if (diskUsage?.length) snapshot.extension = { ...snapshot.extension, diskUsage };
           const previous = state.get(computer.hid);
+          let matchedBackupAssetId = !report && previous?.metadata.resolverMatch === true
+            ? previous.assetId ?? undefined : undefined;
+          if (assetIndex && !report && !previous?.assetId && !assets.has(computer.hid)) {
+            try {
+              const match = matchAssetFromIndex(assetIndex, {
+                clientId: mapping.client_id,
+                serialNumber: snapshot.serialNumber,
+                macAddresses: snapshot.extension?.systemInfo,
+                assetTag: snapshot.assetTag,
+                hostname: computer.name, // The display name can fall back to the vendor HID.
+              });
+              if (match.outcome === 'matched' && assetIndex.assetsById.get(match.assetId)?.clientId === mapping.client_id) {
+                matchedBackupAssetId = match.assetId;
+              }
+            } catch (error) {
+              logger.warn('[MSP360] Backup asset matching failed; continuing with device identity only.', {
+                tenant, mappingId: mapping.mapping_id, error: msp360ErrorMessage(error),
+              });
+            }
+          }
           const sourceTime = report?.time ?? computer.lastActivity ?? undefined;
           const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
           if (shouldSkipMsp360Host({ sourceTime, snapshot, previous, syncHash, since: options.since })) {
@@ -364,6 +397,7 @@ export async function runMsp360DeviceSync(
           };
           const ingested = await ingestNormalizedRmmDeviceSnapshot({
             tenant, knex: trx, resolvedClientId: mapping.client_id, snapshot, writeRmmLink: Boolean(report),
+            matchedBackupAssetId,
           });
           if (ingested.action === 'failed') {
             throw new Msp360Error('rmm', 'request', 'An MSP360 computer could not be imported. This company was rolled back.');
@@ -466,6 +500,7 @@ export async function refreshMsp360Host(
   }
   const sourceTime = hostReport?.time ?? computer.lastActivity ?? undefined;
   const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
+  const matchedBackupAssetId = !hostReport && previous?.metadata.resolverMatch === true ? input.assetId : undefined;
   snapshot.metadata = {
     syncHash,
     statTime: sourceTime ?? null,
@@ -492,6 +527,7 @@ export async function refreshMsp360Host(
     }
     const ingested = await ingestNormalizedRmmDeviceSnapshot({
       tenant, knex: trx, resolvedClientId: input.clientId, snapshot, writeRmmLink: Boolean(hostReport),
+      matchedBackupAssetId,
     });
     if (ingested.action === 'failed') {
       throw new Msp360Error('rmm', 'request', 'MSP360 could not refresh this asset. Please try again.');

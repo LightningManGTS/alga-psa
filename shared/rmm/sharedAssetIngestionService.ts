@@ -21,6 +21,8 @@ export interface IngestNormalizedRmmDeviceSnapshotInput {
    * leave another RMM's inventory alone. Defaults to true.
    */
   writeRmmLink?: boolean;
+  /** A provider-resolved Backup target, subordinate to an established device identity. */
+  matchedBackupAssetId?: string;
 }
 
 type ExternalMappingRow = {
@@ -348,6 +350,16 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'rmm_provider');
     }
 
+    // A resolver hit is only a hint. A moved or already claimed candidate falls through to creation.
+    const tryBackupMatch = input.writeRmmLink === false && !existingAsset && !mappingId &&
+      Boolean(input.matchedBackupAssetId && input.resolvedClientId);
+    if (tryBackupMatch) {
+      existingAsset = await db.table('assets')
+        .where({ asset_id: input.matchedBackupAssetId, client_id: input.resolvedClientId })
+        .whereNull('backup_provider').whereNull('backup_device_id')
+        .forUpdate().first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'rmm_provider');
+    }
+
     if (!mappingId && existingAsset?.asset_id) {
       const assetScopedMapping = await db.table('tenant_external_entity_mappings')
         .where({
@@ -355,10 +367,14 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           alga_entity_type: 'asset',
           alga_entity_id: existingAsset.asset_id,
         })
-        .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
+        .first<ExternalMappingRow & { external_entity_id: string }>('id', 'alga_entity_id', 'external_realm_id', 'external_entity_id');
 
       if (assetScopedMapping?.id) {
-        mappingId = assetScopedMapping.id;
+        if (tryBackupMatch && assetScopedMapping.external_entity_id !== snapshot.externalDeviceId) {
+          existingAsset = null;
+        } else {
+          mappingId = assetScopedMapping.id;
+        }
       }
     }
 
@@ -382,8 +398,9 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       ?? (scopeMapping?.client_id ? String(scopeMapping.client_id) : null);
     const assignmentMode = scopeMapping?.contact_assignment_mode ?? 'suggest';
 
-    const backupOnManagedAsset = input.writeRmmLink === false && existingAsset?.rmm_provider &&
-      existingAsset.rmm_provider !== snapshot.provider;
+    const resolverMatch = input.writeRmmLink === false && existingAsset && existingAsset.asset_id === input.matchedBackupAssetId;
+    const backupOnManagedAsset = input.writeRmmLink === false && (resolverMatch ||
+      (existingAsset?.rmm_provider && existingAsset.rmm_provider !== snapshot.provider));
     if (existingAsset?.asset_id && !backupOnManagedAsset) {
       const assetId = String(existingAsset.asset_id);
       // FR-B6: `status` is the human lifecycle state and is set only on
@@ -437,6 +454,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
 
     if (existingAsset?.asset_id) {
       const assetId = String(existingAsset.asset_id);
+      const metadata = resolverMatch ? { ...snapshot.metadata, resolverMatch: true } : snapshot.metadata ?? {};
       if (mappingId) {
         await db.table('tenant_external_entity_mappings')
           .where({ id: mappingId })
@@ -444,7 +462,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             external_realm_id: snapshot.externalScopeId,
             sync_status: 'synced',
             last_synced_at: trx.fn.now(),
-            metadata: snapshot.metadata ?? {},
+            metadata,
           });
       } else {
         await db.table('tenant_external_entity_mappings').insert({
@@ -456,7 +474,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           external_realm_id: snapshot.externalScopeId,
           sync_status: 'synced',
           last_synced_at: trx.fn.now(),
-          metadata: snapshot.metadata ?? {},
+          metadata,
         });
       }
 

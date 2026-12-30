@@ -253,7 +253,7 @@
   {
     "id": "T029",
     "slice": "S1",
-    "description": "Backup agent link: shared ingestion with writeRmmLink false creates and maps a device without rmm_* or recovers it by Backup ID without duplicating it or changing another RMM's inventory. Sync and refresh maintain only MSP360 links. Verify Backup Console alone and alongside another RMM, routing each action by its own device ID. Check asset permissions, remote_access closure, record scope, rmm:execute_command, missing adapters, malformed types and unsafe URLs.",
+    "description": "Backup agent link: verify mapping and Backup ID precedence, match a unique same-client hostname only on the Backup-only path, create on ambiguous, unavailable or stale matches and preserve other RMM inventory. Verify Backup Console alone and alongside another RMM, routing each action by its own device ID. Check asset permissions, remote_access closure, record scope, rmm:execute_command, missing adapters, malformed types and unsafe URLs.",
     "implemented": true,
     "featureIds": ["F030"]
   }

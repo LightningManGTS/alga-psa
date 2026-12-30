@@ -457,8 +457,13 @@ branch still ships alone if this change is declined.
   - type parsing and `isSafeRemoteSessionUrl`.
 
   The Remote Access button also shows when only the backup link is set.
-- **Unchanged.** Without a device mapping or Backup ID we cannot infer
-  identity from another provider's ID. The following stay RMM-only:
+- **Backup-only fallback.** Without a device mapping or Backup ID, use
+  `assetMatchResolver` with its default keys and available Backup data only.
+  Reuse only a unique match within the mapped client. Recheck the target
+  under lock and preserve its inventory. Create a new asset if matching is
+  unavailable, ambiguous or the target is already taken. Never use this
+  fallback for RMM reports.
+- **Unchanged.** The following stay RMM-only:
   - refresh, reboot and scripts;
   - the RMM vitals panel;
   - the "managed by RMM" list filter;

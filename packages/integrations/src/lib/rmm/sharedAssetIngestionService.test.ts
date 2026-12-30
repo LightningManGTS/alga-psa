@@ -374,6 +374,51 @@ describe('sharedAssetIngestionService', () => {
     expect(state.assets[0].rmm_provider ?? null).toBeNull();
   });
 
+  it('binds a resolved Backup target once and creates a separate asset for a competing HID', async () => {
+    const asset = {
+      tenant: 'tenant_1', asset_id: 'pc', client_id: 'client_1', asset_type: 'server',
+      name: 'Existing', serial_number: 'manual', rmm_provider: 'ninjaone', rmm_device_id: '42',
+    };
+    const state: DbState = {
+      assets: [{ ...asset }], workstation_assets: [], server_assets: [],
+      tenant_external_entity_mappings: [], rmm_organization_mappings: [],
+    };
+    const input = {
+      tenant: 'tenant_1', resolvedClientId: 'client_1', snapshot: buildSnapshot({ provider: 'msp360' }),
+      knex: createFakeKnex(state), writeRmmLink: false, matchedBackupAssetId: 'pc',
+    };
+    await expect(ingestNormalizedRmmDeviceSnapshot(input)).resolves.toMatchObject({ action: 'updated', assetId: 'pc' });
+    expect(state.assets).toEqual([asset]);
+    expect(state.tenant_external_entity_mappings[0].metadata.resolverMatch).toBe(true);
+    const competing = { ...input, snapshot: { ...input.snapshot, externalDeviceId: 'another' } };
+    const created = await ingestNormalizedRmmDeviceSnapshot(competing);
+    expect(created.action).toBe('created');
+    expect(created.assetId).not.toBe('pc');
+    expect(state.tenant_external_entity_mappings[1].metadata.resolverMatch).toBeUndefined();
+    await expect(ingestNormalizedRmmDeviceSnapshot(competing)).resolves.toMatchObject({
+      action: 'updated', assetId: created.assetId,
+    });
+    expect(state.assets).toHaveLength(2);
+    expect(state.assets[0]).toEqual(asset);
+  });
+
+  it.each([{ client_id: 'other' }, { backup_provider: 'msp360', backup_device_id: 'occupied' }])(
+    'creates instead of claiming a moved or already linked Backup candidate (%o)', async fields => {
+      const asset = { tenant: 'tenant_1', asset_id: 'pc', client_id: 'client_1', ...fields };
+      const state: DbState = {
+        assets: [{ ...asset }], workstation_assets: [], server_assets: [],
+        tenant_external_entity_mappings: [], rmm_organization_mappings: [],
+      };
+      const result = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1', resolvedClientId: 'client_1', snapshot: buildSnapshot({ provider: 'msp360' }),
+        knex: createFakeKnex(state), writeRmmLink: false, matchedBackupAssetId: 'pc',
+      });
+      expect(result.action).toBe('created');
+      expect(state.assets[0]).toEqual(asset);
+      expect(state.tenant_external_entity_mappings[0].alga_entity_id).toBe(result.assetId);
+    },
+  );
+
   it('recovers a Backup mapping by backup ID without replacing another RMM or its inventory', async () => {
     const asset = {
       tenant: 'tenant_1', asset_id: 'existing', client_id: 'client_1', asset_type: 'workstation',
