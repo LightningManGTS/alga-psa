@@ -154,6 +154,42 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
   the database-backed conformance run in the verification sequence is still
   to do.
 
+## Implementation Notes (2026-12-31) — coverage table (S8 UI)
+
+- **Files.** `Msp360CoverageTable.tsx` sits below the credentials on the
+  Marketplace card. `msp360/msp360CoverageModel.ts` is a pure, client-safe
+  model: columns, visibility, rows, cell and master setters, equality, sync
+  counts, and the warning, stream and measure keys the labels use. The card
+  passes `credentialsReady` only when credentials are saved and not being
+  edited.
+- **Columns.** License types come first, then storage types, taken from the
+  last discovery plus any type that exists only in saved coverage. A
+  license and a storage type with the same name get separate ids. Types in
+  use show by default. The Columns menu keeps per-user overrides through
+  `useUserPreference` under
+  `integrations.marketplace.msp360.coverage.columnVisibility`, as in the
+  Bucket hours report. A hidden column keeps its switches and master, and
+  Reset clears the overrides.
+- **Switches.** Cells are read-only for unmapped companies and for users
+  without system settings update. A master changes only the defaults. A
+  company with no saved entry gets a copy of the masters when one of its
+  switches changes, which matches the server's `msp360CompanyCoverage`.
+  `autoBind` is preserved but not editable; that belongs to S10.
+- **Save and conflicts.** A save sends the loaded `updatedAt`. On
+  `coverage_conflict` the card reloads the server's coverage, so the draft is
+  discarded, and shows the conflict message.
+- **Sync now** stays off until credentials are saved, while edits are
+  unsaved, and for read-only users. The summary shows pool and contract line
+  counts, run failures and warnings from `coverage.warnings.<code>`, with
+  company ids replaced by names and stream and measure labels translated.
+- **Load once.** The load effect depends only on `load`, so a new `t` (for
+  example after a language switch) neither reloads nor wipes a draft.
+- **Tests.** `coverageModel.test.ts`, `coverageTable.test.tsx`,
+  `marketplaceCard.test.tsx` and `locales.test.ts`. The locale test checks
+  every warning code, stream key and measure label in each locale. All run in
+  `ee/server/vitest.unit.config.ts`. T031 and T032 stay open until the MF15
+  run on a migrated database covers two users, reloads and real allocations.
+
 ## Fixture ledger
 
 ### MF00 — manual evidence gates (T014, T015)
