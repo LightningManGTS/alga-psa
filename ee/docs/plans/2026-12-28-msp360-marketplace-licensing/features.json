@@ -17,7 +17,7 @@
     "id": "F003",
     "slice": "S1",
     "description": "Provision marketplace connections and sources through core operations from Sync now, after its own sign-in check against the shared MSP360 connection, with or without an MSP360 RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Registration, connection and job lifecycle"]
   },
   {
@@ -94,7 +94,7 @@
     "id": "F014",
     "slice": "S1",
     "description": "Execute manual sync and retry through core runner operations: Sync now runs each source inline like the core retry, then allocates and applies quantities. Block queued or resumed work on pause, a changed login scope or removed shared credentials. Expose an unregistered msp360MarketplaceSyncStrategy seam for the anticipated core schedule. Preserve independent RMM inventory, and keep running while RMM is off.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Registration, connection and job lifecycle", "Settings and triage"]
   },
   {
@@ -206,14 +206,14 @@
     "id": "F030",
     "slice": "S9",
     "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Values are bytes; join on AccountID only, show rows on accounts missing from Accounts as unclassified and never allocate them, keep exact values, and record the monthly measure only for completed months, as the plan owner accepted.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Wire contract", "Capability matrix and normalized records", "Storage by type and whole-GB quantities"]
   },
   {
     "id": "F031",
     "slice": "S9",
     "description": "Implement the MSP360 identity partition resolver: allocate only covered, mapped companies, report excluded shares once, and round storage up once to whole decimal GB per company, type, measure and period in unit GB so core quantity application can bill the measure each binding picks.",
-    "implemented": false,
+        "implemented": true,
     "prdRefs": ["Company attribution", "Storage by type and whole-GB quantities", "Monetary and storage acceptance gate"]
   },
   {

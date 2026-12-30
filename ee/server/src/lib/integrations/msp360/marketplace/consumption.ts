@@ -42,11 +42,19 @@ export interface Msp360MarketplaceSession {
   backup: Msp360MarketplaceBackup;
 }
 
+export interface Msp360SnapshotContext {
+  tenant: string;
+  connectionId: string;
+  streamKey: Msp360MarketplaceStreamKey;
+}
+
 export interface Msp360ConsumptionReaderDeps {
   now?: () => Date;
   cacheTtlMs?: number;
   loadSession?: (tenant: string) => Promise<Msp360MarketplaceSession>;
   assertAccess?: (tenant: string) => Promise<void>;
+  /** Sees the snapshot each page was cut from, so Sync now allocates exactly what the runs ingested. */
+  onSnapshot?: (snapshot: Msp360MarketplaceSnapshot, context: Msp360SnapshotContext) => void;
 }
 
 export const MSP360_SNAPSHOT_CACHE_TTL_MS = 5 * 60_000;
@@ -57,7 +65,8 @@ const MAX_CACHED_SNAPSHOTS = 64;
 
 const sha16 = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 
-async function loadSharedSession(tenant: string): Promise<Msp360MarketplaceSession> {
+/** Signs in through the shared MSP360 connection and derives the login scope. */
+export async function loadMsp360MarketplaceSession(tenant: string): Promise<Msp360MarketplaceSession> {
   const [{ readMsp360Connection }, { buildMsp360BackupClient }] = await Promise.all([
     import('../credentials'),
     import('../connection'),
@@ -148,7 +157,7 @@ function streamDigest(
 export function createMsp360ConsumptionReader(deps: Msp360ConsumptionReaderDeps = {}): MarketplaceReader {
   const now = deps.now ?? (() => new Date());
   const ttlMs = deps.cacheTtlMs ?? MSP360_SNAPSHOT_CACHE_TTL_MS;
-  const loadSession = deps.loadSession ?? loadSharedSession;
+  const loadSession = deps.loadSession ?? loadMsp360MarketplaceSession;
   const assertAccess = deps.assertAccess ?? assertMarketplaceTier;
   const cache = new Map<string, { expiresAt: number; snapshot: Promise<Msp360MarketplaceSnapshot> }>();
 
@@ -209,6 +218,7 @@ export function createMsp360ConsumptionReader(deps: Msp360ConsumptionReaderDeps 
     }
 
     const streamKey = request.streamKey as Msp360MarketplaceStreamKey;
+    deps.onSnapshot?.(snapshot, { tenant: request.tenant, connectionId: request.connection.connectionId, streamKey });
     const records = snapshot.records[streamKey];
     const digest = streamDigest(snapshot, request, months);
     const pageSize = Math.max(1, Math.floor(request.pageSize));

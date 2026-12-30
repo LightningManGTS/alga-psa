@@ -177,6 +177,12 @@ as a component and stays unreachable until the card is mounted.
     state that points at Sync now; the table itself creates nothing. The
     first Sync now creates the row with both masters off, so it allocates
     nothing until a cell is turned on.
+  - Each Sync now also saves what it saw under `msp360Discovery`
+    (`observedAt`, every directory company with the license and storage
+    types it used, and every type in the license and account lists), so the
+    card draws rows and default columns without calling MSP360. Companies
+    first seen on that sync get their own copy of the masters in the same
+    write.
 - Labels live under `integrations.marketplace.msp360.coverage.*` in every
   locale.
 
@@ -238,11 +244,12 @@ responsibilities, not one mandatory file per row.
 | `ee/server/src/lib/integrations/msp360/connectionConsumers.ts`, `credentials.ts` | Shared MSP360 connection; Marketplace is already an entry using only the Backup credentials | Use `saveMsp360Connection(tenant, 'marketplace', …)` and the shared actions and form; no second copy of the credentials |
 | `ee/server/src/lib/integrations/msp360/marketplace/adapter.ts` | Pure factory, credential slots, streams, measures, reader map | No import-time registration, vendor calls, flags or secret reads |
 | `.../marketplace/identity.ts`, `bootstrap.ts` | Provider key, `mbs-v2` namespace, login-derived account scope and the two secret refs; idempotent registration into a registry | Bootstrap installs once per registry, survives a hot reload and surfaces a different `msp360` registration instead of replacing it |
-| `.../marketplace/connection.ts` | Explicit setup, source configuration and authorization using the shared MSP360 connection | No tenant state captured in a process-wide provider object |
+| `.../marketplace/connectionRecord.ts` | Find, create and validate the one MSP360 connection and its four sources through core operations under a tenant advisory lock; config writes with a stale-read check | No tenant state captured in a process-wide provider object; a changed login, namespace or secret ref fails closed |
 | `.../marketplace/records.ts` | Typed decoding, identities, exact values, time and row rejections | Pure, deterministic, no Knex or billing imports |
 | `.../marketplace/consumption.ts` | Stream dispatch, one cached snapshot per sync and bounded normalized pages | The only reader. Procurement is not declared until its evidence exists (see the capability matrix) |
-| `.../marketplace/coverage.ts` | Read, validate and save the `msp360Coverage` connection config; resolve master defaults for new companies and types | Only through core `updateMarketplaceConnectionConfig`; no table, no direct config SQL |
+| `.../marketplace/coverage.ts` | Read, validate and save the `msp360Coverage` connection config; give newly discovered companies the masters; keep the last discovery under `msp360Discovery` | Only through core `updateMarketplaceConnectionConfig`; no table, no direct config SQL |
 | `.../marketplace/partitionResolver.ts` | MSP360 `MarketplaceIdentityPartitionResolver`: per company and type allocations gated by coverage, storage rounded up to whole GB | Implements the core seam; writes through `recordPoolAllocationOutcomes`, never contract tables |
+| `.../marketplace/sync.ts`, `settings.ts`, `syncStrategy.ts` | Sync now orchestration (runs, discovery, allocation, quantity apply), the card's coverage load/save, and the unregistered scheduler entry point | Every core call is injectable for unit tests; quantities only through core `applyMarketplaceContractItemQuantity` |
 | `ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx` | Coverage toggles, masters and Columns picker inside the MSP360 card | Reuses DataTable, `useUserPreference` and the Bucket hours picker pattern |
 | `ee/server/src/lib/integrations/marketplace/` | Existing registry, operations, runner, evidence repository, coverage and downstream services | Use public exports; keep vendor logic out of core |
 | `packages/emulators/msp360/` | Extend RMM emulator with deterministic reports and controls | No provider runtime dependency on emulator code |
@@ -503,9 +510,15 @@ without changing any existing identity.
 2. Take `CompanyModel.Id` from the Backup API company directory; the RMM API
    has no company names. Resolve it to an Alga client through this tenant's
    MSP360 `rmm_organization_mappings.external_organization_id` when the
-   MSP360 RMM integration row exists, whether or not RMM is on; otherwise use
-   the core Marketplace mapping flow. With no mapping, skip linking for that
-   company and report it as unmapped rather than waiting on RMM. Recheck the
+   MSP360 RMM integration row exists, whether or not RMM is on. With no
+   mapping, skip linking for that company and report it as unmapped rather
+   than waiting on RMM. Without an MSP360 RMM integration row there is no
+   per-company mapping at all: every company is `no_client_mapping` and Sync
+   now warns `no_rmm_integration`. Core Marketplace account mappings are not
+   a fallback, because they map one login (connection, account scope and
+   namespace) to one client, not each MSP360 company. A per-company client
+   picker on the Marketplace card is possible later work, not in this plan.
+   Recheck the
    mapping before applying attribution. Treat disabled, conflicting, moved,
    missing and unmapped companies separately in diagnostics.
 3. Use the core's subject mapping and allocation services for the confirmed
@@ -666,6 +679,25 @@ the new one only when the value changed. Quantities are then applied for the
 calendar month containing the sync. Monthly storage follows the completed-month
 rule above and applies to the month that closed.
 
+What a sync leaves alone rather than zeroing:
+
+- A license type with an unreadable row is held: the pool is reported
+  `held` and nothing is sent. So is a mapped type missing from the license
+  list while any license row had no readable type, because its seats may be
+  in that row.
+- A company whose current-storage reading is held, or that has current
+  storage MSP360 could not classify, keeps its open share unchanged.
+- Sync now runs the four sources first and allocates nothing unless all four
+  complete. If coverage was saved mid-sync and the sources read different
+  snapshots, the last one is used and `snapshot_changed_between_streams` is
+  reported.
+- One pool or contract line failing is reported and the rest continue.
+
+The quantity period is a calendar month, which need not match a contract's
+billing cycle. Core reads the client's allocations as dated segments inside
+the period it is given, so a share that changed mid-month still prorates;
+the month only decides which unbilled period is applied.
+
 | Run | Purpose |
 |---|---|
 | Daily | Keep license and current-storage allocations fresh so prorated lines see changes within a day |
@@ -674,9 +706,13 @@ rule above and applies to the month that closed.
 
 This slice ships **Sync now** and stops at the scheduler seam. Core has no
 recurring marketplace job yet, so `msp360/marketplace/syncStrategy.ts` exports
-`msp360MarketplaceSyncStrategy.syncMarketplace({ tenantId, connectionId, since })`,
+`msp360MarketplaceSyncStrategy.syncMarketplace({ tenantId })`,
 shaped like the RMM device-sync strategies (`action1DeviceSyncStrategy`): it
-runs under the tenant context and throws when any source or allocation fails.
+runs under the tenant context, calls the same `syncMsp360Marketplace` as Sync
+now, and throws when any source run, pool or contract line did not finish so
+the job retries. What already applied stays applied. It takes no connection
+id or cursor: there is one MSP360 connection per tenant, and every sync is a
+full snapshot.
 Nothing registers it. When core adds a marketplace schedule it registers the
 strategy, the same way RMM providers register theirs. The runs above are the
 cadence MSP360 needs from that schedule; the strategy works from any run
@@ -760,6 +796,12 @@ report boundaries, payment cadence or `DateExpired` alone.
   and retries; billing or invoice read/update for issue review/mutation.
   Retain existing catalog, contract and client-portal scope checks. A billing
   reviewer cannot configure secrets by virtue of invoice privileges.
+  The card's Sync now, load-coverage and save-coverage actions check, in
+  order: Enterprise build, not a client-portal user, `marketplace-core` for
+  the tenant and user, `system_settings` read (load) or update (sync, save),
+  then the `INTEGRATIONS` tier. Their errors show only MSP360 and core
+  Marketplace messages written for operators; anything else is logged and
+  shown as a generic failure.
 - Scope every lookup and join by tenant, integration and relevant connection
   keys. Denied work makes no vendor request. Do not leak a foreign object's
   existence. Forward no credentials between hosts.

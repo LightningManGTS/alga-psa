@@ -104,6 +104,56 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
   the core connection `config.msp360Coverage`; column visibility is a
   per-user preference, not connection config.
 
+## Implementation Notes (2026-12-30) — coverage and Sync now (S8 backend)
+
+- **Files.** `marketplace/connectionRecord.ts` (connection and four sources),
+  `coverage.ts` (schema, merge, version, discovery), `partitionResolver.ts`,
+  `sync.ts` (orchestrator), `settings.ts` (card load/save view),
+  `syncStrategy.ts` (scheduler seam). The actions in
+  `msp360MarketplaceActions.ts` are `syncMsp360MarketplaceNowAction`,
+  `loadMsp360MarketplaceCoverageAction` and
+  `saveMsp360MarketplaceCoverageAction`; Test is unchanged.
+- **Sign-in first.** Sync now reads the Backup company list before it finds
+  or creates the marketplace connection, so a refused login creates no
+  connection, source or run.
+- **Gate order.** Enterprise build, then not a client user, then
+  `marketplace-core` (off by default in `featureFlagRuntime.ts`), then
+  `system_settings` read or update, then the `INTEGRATIONS` tier. Error text
+  shown to users comes only from `Msp360MarketplaceError`, `Msp360Error`
+  and core marketplace operation and configuration errors; anything else is
+  logged and shown as a generic failure. The unregistered scheduler strategy
+  revalidates the connection, sources and tier but not `marketplace-core`;
+  that check belongs to the core schedule that registers it, so F013 stays
+  open until then.
+- **Attribution decision.** Per-company client comes only from the MSP360 RMM
+  organization mappings. Core marketplace account mappings are keyed by
+  login (connection, scope, namespace), so they cannot attribute one
+  MSP360 company; without an RMM row every company is `no_client_mapping`
+  and Sync now warns `no_rmm_integration`. A Marketplace-only company picker
+  remains possible later.
+- **What is never zeroed.** Held license pools (unreadable row, or a type
+  missing while any row had no type), held current storage and
+  unclassified current storage keep their open shares.
+- **Monthly storage.** The first `SizeBackup` reading for a closed month
+  wins. A later, different value is reported as
+  `monthly_storage_recorded` and does not change the share. `SizeBackup` is
+  used as MSP360 reports it; whether it is a month average or month-end value
+  is still unconfirmed and accepted as is.
+- **Quantity periods** are calendar months: the sync month for licenses and
+  current storage, the closed month for monthly storage. Core handles dated
+  allocation segments inside that period.
+- **Coverage saves.** Sync merges discovery without a stale-read check, so a
+  coverage save based on a load from before a sync returns
+  `coverage_conflict`; the user reloads and saves again.
+- **Scheduler.** `msp360MarketplaceSyncStrategy.syncMarketplace({ tenantId })`
+  runs the same sync and throws when a run, pool or line did not finish.
+  Nothing registers it until core adds a marketplace schedule.
+- **Tests.** `marketplaceSync.test.ts`, `marketplaceActions.test.ts` and
+  `marketplaceSyncStrategy.test.ts` under
+  `ee/server/src/__tests__/unit/integrations/msp360/` inject every core call;
+  the database-backed conformance run in the verification sequence is still
+  to do.
+
 ## Fixture ledger
 
 ### MF00 — manual evidence gates (T014, T015)

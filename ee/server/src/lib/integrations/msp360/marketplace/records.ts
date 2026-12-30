@@ -51,6 +51,33 @@ export const msp360StorageUsageExternalId = (
   period: string,
 ) => `storage_usage:${enc(companyId)}:${enc(storageType)}:${measure}:${period}`;
 
+export type Msp360PoolRef =
+  | { kind: 'license'; type: string }
+  | { kind: 'storage'; type: string; measure: Msp360StorageMeasure };
+
+/** Reads a pool external id this provider wrote; anything else is null. */
+export function parseMsp360PoolExternalId(externalId: string): Msp360PoolRef | null {
+  const decode = (value: string) => {
+    try {
+      const decoded = decodeURIComponent(value);
+      return decoded && enc(decoded) === value ? decoded : null;
+    } catch {
+      return null;
+    }
+  };
+  const license = /^pool:([^:]+)$/.exec(externalId);
+  if (license) {
+    const type = decode(license[1]);
+    return type ? { kind: 'license', type } : null;
+  }
+  const storage = /^storage_pool:([^:]+):([a-z_]+)$/.exec(externalId);
+  if (storage && (MSP360_STORAGE_MEASURES as readonly string[]).includes(storage[2])) {
+    const type = decode(storage[1]);
+    return type ? { kind: 'storage', type, measure: storage[2] as Msp360StorageMeasure } : null;
+  }
+  return null;
+}
+
 /** Bytes as decimal GB, rounded up at the sixth decimal (the most `numeric(20,6)` holds). */
 export function msp360BytesToGb(bytes: bigint): string {
   const micro = (bytes + BYTES_PER_MICRO_GB - 1n) / BYTES_PER_MICRO_GB;
@@ -171,6 +198,10 @@ export interface Msp360MarketplaceSnapshot {
   storage: readonly Msp360StorageTotals[];
   unclassifiedStorage: readonly Msp360UnclassifiedStorage[];
   companies: readonly Msp360CompanyActivity[];
+  /** Every company in the Backup directory, users or not, sorted by id. */
+  directory: readonly { companyId: string; companyName: string }[];
+  /** False when a license had no readable type, so a type missing from `licenses` may still hold seats. */
+  licenseTypesComplete: boolean;
   /** Every license type in the license list, sorted. */
   licenseTypes: readonly string[];
   /** Every storage type in the account list, sorted. */
@@ -504,6 +535,12 @@ export function buildMsp360MarketplaceSnapshot(
     storageTypes: [...(companyStorageTypes.get(companyId) ?? [])].sort(byText),
   }));
 
+  const directoryNames = new Map<string, string>();
+  for (const { id, name } of source.companies) if (!directoryNames.has(id)) directoryNames.set(id, name.trim());
+  const directory = [...directoryNames]
+    .sort(([a], [b]) => byText(a, b))
+    .map(([companyId, companyName]) => ({ companyId, companyName }));
+
   return {
     observedAt,
     day,
@@ -513,6 +550,8 @@ export function buildMsp360MarketplaceSnapshot(
     storage,
     unclassifiedStorage,
     companies,
+    directory,
+    licenseTypesComplete: !everyTypeHeld,
     licenseTypes,
     storageTypes,
     userCompanies,
