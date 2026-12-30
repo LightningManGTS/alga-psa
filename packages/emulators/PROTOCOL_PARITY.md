@@ -421,32 +421,63 @@ Unverified / open:
 ## MSP360
 
 The [wire tests](msp360/tests/rest.test.ts) use one local origin for
-the Agent API (`/api/v1`) and Managed Backup API (`/api`). No live account is
-used. The published specs are stored with the
+the Agent API (`/api/v1`) and Managed Backup API (`/api`). The published specs
+are stored with the
 [RMM plan](../../ee/docs/plans/2026-12-28-msp360-rmm-integration/PRD.md).
+Shapes marked live were checked on 2026-12-29 with read-only calls against one
+MSP360 account. No data from that account is stored in the emulator or tests.
 
+- Live, Agent API:
+  - The default fleet order changes between requests, so offset paging can
+    repeat some HIDs and skip others.
+  - `orderBy=hid` (also `Hid` and `header.hid`) sorts by the HID string;
+    any other field answers 500.
+  - A `pageSize` up to 200 is honoured and a larger one is served 50 rows.
+  - Rows carry the HID in a `header.hid` envelope with the statistics in
+    `data[]`, unlike the published flat item schemas. Arm `hid-shape-mismatch`
+    for the published flat rows.
+  - A per-HID read answers `{ aggregations, data, total }`. It needs the HID
+    exactly as published, otherwise 404, and a known computer without that
+    kind answers an empty `data`.
+- Live, HIDs: almost every Windows HID is published upper-cased and braced,
+  and other platforms bare and lower-cased. The Backup `ComputerHID` is the
+  same string as the RMM `header.hid`.
+- Live, Backup API:
+  - The login token is accepted in `Authorization: Bearer` and refused in a
+    `Token` header. `configure backupAuthHeader=Token` keeps the other mode
+    for consumers that send it.
+  - The computer listing answers `{ Computers, Count }`, with `Count` the
+    full listing size. It lists every computer, whatever its platform or
+    agents. An unassigned computer has a `null` `CompanyId` and `CompanyName`.
+  - Rows carry `OSTypeString` (`windows`, `linux` or `apple`), `HasBackupApp`
+    and `Apps` entries of `{ ApplicationId, Version, Online }`, where
+    `ApplicationId` is `rmm`, `backup` or `ra`. `HasBackupApp` agrees with
+    whether `Apps` lists `backup`.
 - Documented: the Agent bearer scheme, the host, hdd, software and summary
-  fleet routes with their page envelope and flat item schemas, and the
-  per-HID routes, which publish no response schema. The Backup
-  login route and request keys, unpaged company directory, computer path
-  paging and license listing. The Windows-only computer list follows vendor
-  Help. The Backup login reads `access_token` as in the vendor example.
-- Seed choices: Backup accepts one of `Token` or `Authorization: Bearer`
-  per run. Its token lifetime, computer response envelope and default fleet
-  page sizes are synthetic. Every stat row is wrapped in a seed-only
-  `header.hid` and `data[]` envelope; arm `hid-shape-mismatch` for the
-  published flat rows without HID. A per-HID read answers a one-row page,
-  or 404 for an unknown HID. `configure backupPlatforms=all` adds the two
-  cross-platform joins to the computer list; nothing published shows Mac or
-  Linux membership. 429 with `Retry-After` is an emulator fault, not a
-  documented quota.
+  fleet routes with their page envelope, and the per-HID routes, which publish
+  no response schema. The Backup login route and request keys, the unpaged
+  company directory, computer path paging and the license listing. The Backup
+  login reads `access_token` as in the vendor example.
+  - Vendor Help describes the computer listing as Windows computers with a
+    company. The live listing is wider, so the emulator serves every
+    computer and keeps the documented listing behind
+    `configure backupPlatforms=windows` and the `backup-listing-windows-only`
+    fault.
+- Seed choices:
+  - Every company, computer, HID and agent version is synthetic, as is which
+    computers run Backup. An agent is `Online` unless its computer is
+    offline.
+  - The Backup token lifetime and the default fleet page size of 100 are
+    synthetic.
+  - `unstable-order` moves the default order by one row per request. That
+    reproduces the effect of the live order change, not its pattern.
+  - `maxPageSize` lowers the page cap so tests can walk many pages.
+  - 429 with `Retry-After` is an emulator fault, not a documented quota.
 - Error bodies: the Agent API documents ProblemDetails only for the per-HID
   404, and the emulator uses it for every Agent error. The Backup
   `{ message }` body is synthetic; no Backup error body is published.
-- `maxPageSize` caps the fleet page served whatever `pageSize` asked for, and
-  the envelope echoes the served size. The real maximum is unpublished. The
-  RMM bearer is configured with an optional lifetime rather than exchanged,
-  because no expiry is published.
+- The RMM bearer is configured with an optional lifetime rather than
+  exchanged, because no expiry is published.
 - Sample time: the summary feed is documented to mix alert data with hourly
   statistics. The emulator keeps one sample `time` per computer, shared by all
   four stat kinds. State changes stamp a new sample; adding alerts or software
@@ -454,16 +485,20 @@ used. The published specs are stored with the
 - State strings: `Online`/`Offline` and the SMART `Ok`/`Critical` values are
   the emulator's. MSP360 publishes no state vocabulary, so Alga acts on them
   only with a matching verified vocabulary.
-- Removing a company detaches its computers: they leave the Backup listing
-  but stay in the RMM fleet. That is the "customer left" path a consumer must
-  survive, not observed MSP360 behaviour.
+- Removing a company leaves its computers in the RMM fleet and in the Backup
+  listing with a `null` company, the shape an unassigned computer has live.
+  The removal is the "customer left" path a consumer must survive, not
+  observed MSP360 behaviour.
 - The [licensing plan's](../../ee/docs/plans/2026-12-28-msp360-marketplace-licensing/PRD.md)
   baseline includes 45 synthetic licenses, of which 4 are returned by
   `isAvailable=true`. That filter behavior does not prove that the live
   feed can be used as evidence of complete paid capacity.
-- Not yet covered: live HID identity and cross-platform company attribution,
-  the live state vocabulary and per-kind sample cadence, and supplier
-  usage/cost and billing acceptance.
+- Not yet covered:
+  - the listing's `LastActivity` and `RemoteManagementAvailable` fields and
+    its `Message` and `StatusCode` envelope keys;
+  - the few live Windows HIDs published bare;
+  - live error bodies, the live state vocabulary and per-kind sample cadence;
+  - supplier usage/cost and billing acceptance.
 
 ## Salesbuildr
 

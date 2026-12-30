@@ -35,7 +35,7 @@ export function emptyMsp360ConnectionDraft(
     rmmToken: '',
     backupUsername: '',
     backupPassword: '',
-    backupAuthHeader: stored?.backupAuthHeader === 'Bearer' ? 'Bearer' : 'Token',
+    backupAuthHeader: stored?.backupAuthHeader === 'Token' ? 'Token' : 'Bearer',
     requestsPerMinute: String(stored?.requestsPerMinute ?? 30),
   };
 }
@@ -189,8 +189,8 @@ export function Msp360ConnectionFields({
           placeholder={t('integrations.msp360.connection.backupAuthHeader', { defaultValue: 'Backup API token header' })}
           onValueChange={value => update({ backupAuthHeader: value === 'Bearer' ? 'Bearer' : 'Token' })}
           options={[
-            { value: 'Token', label: 'Token' },
             { value: 'Bearer', label: 'Bearer' },
+            { value: 'Token', label: 'Token' },
           ]}
         />
       </SettingsField>

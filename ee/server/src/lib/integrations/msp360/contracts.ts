@@ -71,11 +71,28 @@ export const companyDirectorySchema = z.array(z.object({
   Name: z.string().trim().min(1),
 }));
 
+export const backupApplicationIdSchema = z.enum(['backup', 'rmm', 'ra']);
+export type Msp360BackupApplicationId = z.infer<typeof backupApplicationIdSchema>;
+
 export const backupComputerPageSchema = z.object({
   Computers: z.array(z.object({
     ComputerHID: z.string().trim().min(1),
-    CompanyName: z.string().trim().min(1),
+    // A computer without a company assignment returns empty id and name, which is
+    // an unresolved host rather than a page that failed to parse.
+    CompanyId: z.union([z.uuid(), z.string().trim()]).nullable().optional(),
+    CompanyName: z.string().trim().min(1).nullable().optional(),
+    OSTypeString: z.string().trim().min(1).nullable().optional(),
+    LastActivity: z.string().trim().min(1).nullable().optional(),
+    RemoteManagementAvailable: z.boolean().nullable().optional(),
+    HasBackupApp: z.boolean().nullable().optional(),
+    Apps: z.array(z.object({
+      ApplicationId: z.string().trim().min(1).optional(),
+      Online: z.boolean().nullable().optional(),
+    }).passthrough()).nullable().optional(),
   }).passthrough()),
+  // The computer listing reports its fleet size in `Count`; `Total` is kept for
+  // endpoints that spell the field that way.
+  Count: z.number().int().nonnegative().optional(),
   Total: z.number().int().nonnegative().optional(),
 }).passthrough();
 
@@ -96,12 +113,25 @@ export const statPageSchema = z.object({
   pageSize: z.number().int().positive(),
 }).passthrough();
 
+/** The per-computer stat route answers `{ aggregations, data, total }`, with no paging fields. */
+export const hidStatSchema = z.object({
+  data: z.array(z.unknown()),
+  total: z.number().int().nonnegative().optional(),
+}).passthrough();
+
 export function normalizeMsp360Hid(value: string, api: Msp360Api = 'rmm'): string {
   const normalized = value.trim().replace(/^\{|\}$/g, '').toLowerCase();
   if (!z.uuid().safeParse(normalized).success) {
     throw new Msp360Error(api, 'invalid-response', 'MSP360 returned an invalid computer HID.');
   }
   return normalized;
+}
+
+/** A company id is usable only when it is a UUID; empty or malformed ids count as absent. */
+export function normalizeMsp360CompanyId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  return z.uuid().safeParse(normalized).success ? normalized : null;
 }
 
 export const hostProbeSchema = z.object({

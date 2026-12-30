@@ -49,7 +49,7 @@ describe('shared MSP360 connection fields', () => {
     expect(msp360ConnectionInput('marketplace', draft)).toEqual({
       backupUsername: undefined,
       backupPassword: 'new-password',
-      backupAuthHeader: 'Token',
+      backupAuthHeader: 'Bearer',
       requestsPerMinute: 30,
     });
   });

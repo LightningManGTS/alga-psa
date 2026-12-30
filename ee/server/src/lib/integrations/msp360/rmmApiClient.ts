@@ -1,13 +1,15 @@
 import {
-  Msp360Error, accessTokenSchema, hostProbeSchema, normalizeMsp360Hid, statKindSchema, statPageSchema,
+  Msp360Error, accessTokenSchema, hidStatSchema, hostProbeSchema, normalizeMsp360Hid, statKindSchema, statPageSchema,
   statReportSchema,
 } from './contracts';
 import type { Msp360StatKind } from './contracts';
 import { Msp360TokenCache } from './tokenCache';
 import { Msp360Transport, type Msp360Throttle } from './transport';
 
-const FLEET_PAGE_SIZE = 100;
+// MSP360 honours page sizes up to 200 and silently serves 50 above that.
+const FLEET_PAGE_SIZE = 200;
 const MAX_FLEET_PAGES = 200;
+const FLEET_WALK_ATTEMPTS = 3;
 
 export type Msp360StatReport = {
   id?: number;
@@ -64,14 +66,47 @@ export class Msp360RmmApiClient {
   async listStats(kind: Msp360StatKind): Promise<Msp360StatReport[]> {
     const parsedKind = statKindSchema.safeParse(kind);
     if (!parsedKind.success) throw new Msp360Error('rmm', 'configuration', 'Invalid MSP360 stat kind.');
+    for (let attempt = 1; attempt <= FLEET_WALK_ATTEMPTS; attempt += 1) {
+      const reports = await this.walkFleet(parsedKind.data);
+      if (reports) return reports;
+    }
+    throw new Msp360Error('rmm', 'invalid-response', 'MSP360 changed its fleet while Alga was reading pages. Nothing was imported.');
+  }
 
+  async getStatForHid(kind: Msp360StatKind, vendorHid: string): Promise<Msp360StatReport | null> {
+    const parsedKind = statKindSchema.safeParse(kind);
+    if (!parsedKind.success) throw new Msp360Error('rmm', 'configuration', 'Invalid MSP360 stat kind.');
+    const hid = normalizeMsp360Hid(vendorHid);
+    // The route only matches the HID exactly as MSP360 published it; any other casing or bracing is a 404.
+    const body = await this.read(
+      `/api/v1/computers/${encodeURIComponent(vendorHid.trim())}/stat/${parsedKind.data}/latest`,
+    );
+    const page = hidStatSchema.safeParse(body);
+    if (!page.success || page.data.data.length > 1 ||
+      (page.data.total !== undefined && page.data.total !== page.data.data.length)) {
+      throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned an unreadable per-computer stat page.');
+    }
+    // A known computer that has not published this kind yet answers with no rows.
+    if (page.data.data.length === 0) return null;
+    const report = statReportSchema.safeParse(page.data.data[0]);
+    if (!report.success || normalizeMsp360Hid(report.data.header.hid) !== hid) {
+      throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned a per-computer stat row for a different HID.');
+    }
+    return { id: report.data.id, time: report.data.time, hid, data: report.data.data };
+  }
+
+  /**
+   * One complete walk in HID order, or null when the fleet moved under it: the total changed or a
+   * HID repeated, which shifts the sorted pages. Without `orderBy` the vendor's page order is unstable.
+   */
+  private async walkFleet(kind: Msp360StatKind): Promise<Msp360StatReport[] | null> {
     const collected: Msp360StatReport[] = [];
     const seen = new Set<string>();
     let expectedTotal: number | undefined;
 
     for (let pageNumber = 1; pageNumber <= MAX_FLEET_PAGES; pageNumber += 1) {
       const body = await this.read(
-        `/api/v1/computers/stat/${parsedKind.data}/latest?pageNumber=${pageNumber}&pageSize=${FLEET_PAGE_SIZE}`,
+        `/api/v1/computers/stat/${kind}/latest?pageNumber=${pageNumber}&pageSize=${FLEET_PAGE_SIZE}&orderBy=hid`,
       );
       const page = statPageSchema.safeParse(body);
       if (!page.success || page.data.pageNumber !== pageNumber ||
@@ -79,63 +114,35 @@ export class Msp360RmmApiClient {
         throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned an unreadable fleet page. Nothing was imported.');
       }
       if (page.data.total !== undefined) {
-        if (expectedTotal !== undefined && expectedTotal !== page.data.total) {
-          throw new Msp360Error('rmm', 'invalid-response', 'MSP360 changed its fleet total while Alga was reading pages. Nothing was imported.');
-        }
+        if (expectedTotal !== undefined && expectedTotal !== page.data.total) return null;
         expectedTotal = page.data.total;
       }
 
-      const rows = page.data.items.map((item) => {
+      for (const item of page.data.items) {
         const report = statReportSchema.safeParse(item);
         if (!report.success) {
           throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned a fleet row without a usable HID envelope. Nothing was imported.');
         }
         const hid = normalizeMsp360Hid(report.data.header.hid);
-        if (seen.has(hid)) {
-          throw new Msp360Error('rmm', 'invalid-response', 'MSP360 repeated a computer HID while paging. Nothing was imported.');
-        }
+        if (seen.has(hid)) return null;
         seen.add(hid);
-        return { id: report.data.id, time: report.data.time, hid, data: report.data.data };
-      });
-      collected.push(...rows);
+        collected.push({ id: report.data.id, time: report.data.time, hid, data: report.data.data });
+      }
 
       const done = expectedTotal !== undefined
         ? collected.length >= expectedTotal
-        : rows.length < page.data.pageSize;
+        : page.data.items.length < page.data.pageSize;
       if (done) {
         if (expectedTotal !== undefined && collected.length !== expectedTotal) {
           throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned an incomplete fleet listing. Nothing was imported.');
         }
         return collected;
       }
-      if (rows.length === 0) {
+      if (page.data.items.length === 0) {
         throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned an incomplete fleet listing. Nothing was imported.');
       }
     }
     throw new Msp360Error('rmm', 'invalid-response', 'MSP360 fleet paging exceeded the supported limit. Nothing was imported.');
-  }
-
-  async getStatForHid(kind: Msp360StatKind, rawHid: string): Promise<Msp360StatReport | null> {
-    const parsedKind = statKindSchema.safeParse(kind);
-    if (!parsedKind.success) throw new Msp360Error('rmm', 'configuration', 'Invalid MSP360 stat kind.');
-    const hid = normalizeMsp360Hid(rawHid);
-    const body = await this.read(
-      `/api/v1/computers/${encodeURIComponent(hid)}/stat/${parsedKind.data}/latest`,
-    );
-    const page = statPageSchema.safeParse(body);
-    if (!page.success || page.data.pageNumber !== 1 || page.data.items.length > page.data.pageSize ||
-      page.data.items.length > 1 || (page.data.total !== undefined && page.data.total !== page.data.items.length)) {
-      throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned an unreadable per-computer stat page.');
-    }
-    if (page.data.items.length === 0) {
-      if (parsedKind.data === 'software' && (page.data.total === undefined || page.data.total === 0)) return null;
-      throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned an empty per-computer stat page.');
-    }
-    const report = statReportSchema.safeParse(page.data.items[0]);
-    if (!report.success || normalizeMsp360Hid(report.data.header.hid) !== hid) {
-      throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned a per-computer stat row for a different HID.');
-    }
-    return { id: report.data.id, time: report.data.time, hid, data: report.data.data };
   }
 
   private async read(path: string): Promise<unknown> {

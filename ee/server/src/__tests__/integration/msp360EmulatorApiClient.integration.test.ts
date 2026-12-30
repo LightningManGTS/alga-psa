@@ -82,7 +82,7 @@ describe('MSP360 Enterprise API probes against the emulator', () => {
 
   it('coalesces Backup logins and reuses a new session after revocation', async () => {
     const backup = new Msp360BackupApiClient({
-      username: backupUsername, password: backupPassword, authHeader: 'Token', throttle: new Msp360Throttle(120),
+      username: backupUsername, password: backupPassword, authHeader: 'Bearer', throttle: new Msp360Throttle(120),
     });
     const [first, second] = await Promise.all([backup.listCompanies(), backup.listCompanies()]);
     expect(first).toHaveLength(4);
@@ -100,11 +100,11 @@ describe('MSP360 Enterprise API probes against the emulator', () => {
   });
 
   it('walks every stat kind and the Backup computer listing across capped pages', async () => {
-    await callControl('actions/configure', { backupPlatforms: 'all', maxPageSize: 3 });
+    await callControl('actions/configure', { maxPageSize: 3 });
     const throttle = new Msp360Throttle(120);
     const rmm = new Msp360RmmApiClient({ loadRmmToken: async () => rmmToken, throttle });
     const backup = new Msp360BackupApiClient({
-      username: backupUsername, password: backupPassword, authHeader: 'Token', throttle,
+      username: backupUsername, password: backupPassword, authHeader: 'Bearer', throttle,
     });
 
     const [hosts, disks, software, summaries, computers] = await Promise.all([
@@ -119,29 +119,48 @@ describe('MSP360 Enterprise API probes against the emulator', () => {
     expect(software).toHaveLength(24);
     expect(summaries).toHaveLength(25);
     expect(new Set(hosts.map(({ hid }) => hid)).size).toBe(25);
-    expect(hosts[0]).toMatchObject({ hid: '00000000-0000-4000-800a-000000000001' });
-    expect(hosts[0].data[0]).toHaveProperty('computerName');
-    expect(computers).toHaveLength(23);
-    expect(computers[0]).toEqual({
+    expect(hosts.find(({ hid }) => hid === computers[0].hid)?.data[0]).toMatchObject({ computerName: 'H01' });
+    expect(computers).toHaveLength(25);
+    expect(computers[0]).toMatchObject({
       hid: '00000000-0000-4000-800a-000000000001',
+      vendorHid: '{00000000-0000-4000-800A-000000000001}',
+      companyId: '00000000-0000-4000-8000-000000000001',
       companyName: 'Fixture A',
+      os: 'windows',
+      backupInstalled: true,
+      applications: ['backup', 'rmm'],
     });
+    expect(computers.filter(({ companyId, companyName }) => companyId === null && companyName === null)
+      .map(({ vendorHid, os, backupInstalled }) => ({ vendorHid, os, backupInstalled }))).toEqual([
+      { vendorHid: '00000000-0000-4000-800a-000000000024', os: 'apple', backupInstalled: false },
+      { vendorHid: '00000000-0000-4000-800a-000000000025', os: 'linux', backupInstalled: false },
+    ]);
     expect(requests().filter((request) =>
       'path' in request && request.path === '/api/v1/computers/stat/host/latest')).toHaveLength(9);
     expect(requests().filter((request) =>
       'path' in request && request.path.startsWith('/api/Computers/'))).toHaveLength(1);
 
-    expect(await rmm.getStatForHid('host', hosts[0].hid)).toMatchObject({
-      hid: hosts[0].hid,
+    expect(await rmm.getStatForHid('host', computers[0].vendorHid)).toMatchObject({
+      hid: computers[0].hid,
       data: [{ computerName: 'H01' }],
     });
   });
 
-  it.each(['total-drift', 'duplicate-ids'] as const)('rejects an incomplete %s fleet walk', async (fault) => {
+  it('reads a complete HID-ordered fleet while the default order moves between pages', async () => {
+    await callControl('actions/configure', { maxPageSize: 3 });
+    await callControl('faults/unstable-order/arm');
+    const rmm = new Msp360RmmApiClient({ loadRmmToken: async () => rmmToken, throttle: new Msp360Throttle(120) });
+    const hosts = await rmm.listHostStats();
+    expect(new Set(hosts.map(({ hid }) => hid)).size).toBe(25);
+  });
+
+  it.each(['total-drift', 'duplicate-ids'] as const)('rejects a fleet that keeps moving under %s', async (fault) => {
     await callControl('actions/configure', { maxPageSize: 3 });
     await callControl(`faults/${fault}/arm`, fault === 'total-drift' ? { by: 1 } : {});
     const rmm = new Msp360RmmApiClient({ loadRmmToken: async () => rmmToken, throttle: new Msp360Throttle(120) });
     await expect(rmm.listHostStats()).rejects.toMatchObject({ kind: 'invalid-response' });
+    expect(requests().filter((request) =>
+      'path' in request && request.path === '/api/v1/computers/stat/host/latest')).toHaveLength(6);
   });
 
   it('rejects flat fleet rows without a verifiable HID and malformed Backup pages', async () => {
@@ -151,7 +170,7 @@ describe('MSP360 Enterprise API probes against the emulator', () => {
 
     await callControl('faults/malformed-page/arm');
     const backup = new Msp360BackupApiClient({
-      username: backupUsername, password: backupPassword, authHeader: 'Token', throttle: new Msp360Throttle(120),
+      username: backupUsername, password: backupPassword, authHeader: 'Bearer', throttle: new Msp360Throttle(120),
     });
     await expect(backup.listComputers()).rejects.toMatchObject({ kind: 'invalid-response' });
   });

@@ -197,7 +197,7 @@ describe('emulator suite', () => {
     });
     expect(host('MARCH-SRV02')).toMatchObject({ pendingReboot: false, liveAlerts: 0, backupListing: 'windows' });
     expect(host('MARCH-SRV01')).toBeUndefined();
-    expect(host('DORMOUSE-MAC')).toMatchObject({ backupListing: 'extended' });
+    expect(host('DORMOUSE-MAC')).toMatchObject({ companyId: null, backupListing: 'extended' });
     expect(host('GLASS-WS01')).toMatchObject({ companyId: '36000000-0000-4000-8000-00000000f002' });
   });
 

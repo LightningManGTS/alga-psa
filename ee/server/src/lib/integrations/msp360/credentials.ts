@@ -85,7 +85,9 @@ function fromSecrets(values: Record<SecretName, string | null>): Msp360StoredCon
     rmmToken: values[MSP360_RMM_TOKEN_SECRET],
     backupUsername: values[MSP360_BACKUP_USERNAME_SECRET],
     backupPassword: values[MSP360_BACKUP_PASSWORD_SECRET],
-    backupAuthHeader: values[MSP360_BACKUP_AUTH_HEADER_SECRET] === 'Bearer' ? 'Bearer' : 'Token',
+    // Bearer is the default because the live Backup API answers 401 for the
+    // legacy `Token:` header; tenants on an endpoint that wants it can still pick it.
+    backupAuthHeader: values[MSP360_BACKUP_AUTH_HEADER_SECRET] === 'Token' ? 'Token' : 'Bearer',
     requestsPerMinute: requestsPerMinuteFrom(values[MSP360_REQUESTS_PER_MINUTE_SECRET]),
     version: values[MSP360_CONNECTION_VERSION_SECRET],
   };
@@ -191,7 +193,7 @@ export async function saveMsp360Connection(
     if (backupPassword) next[MSP360_BACKUP_PASSWORD_SECRET] = backupPassword;
     if (input.backupAuthHeader) next[MSP360_BACKUP_AUTH_HEADER_SECRET] = input.backupAuthHeader;
     if (input.requestsPerMinute !== undefined) next[MSP360_REQUESTS_PER_MINUTE_SECRET] = String(input.requestsPerMinute);
-    const previousHeader = previous[MSP360_BACKUP_AUTH_HEADER_SECRET] === 'Bearer' ? 'Bearer' : 'Token';
+    const previousHeader = previous[MSP360_BACKUP_AUTH_HEADER_SECRET] === 'Token' ? 'Token' : 'Bearer';
     const credentialsChanged = (Object.keys(next) as SecretName[]).some((name) => {
       if (name === MSP360_REQUESTS_PER_MINUTE_SECRET) return false;
       if (name === MSP360_BACKUP_AUTH_HEADER_SECRET) return next[name] !== previousHeader;

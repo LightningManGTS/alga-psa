@@ -1,6 +1,7 @@
 import {
-  Msp360Error, backupComputerPageSchema, backupCredentialsSchema, backupLoginSchema, companyDirectorySchema,
-  normalizeMsp360Hid, type Msp360BackupAuthHeader,
+  Msp360Error, backupApplicationIdSchema, backupComputerPageSchema, backupCredentialsSchema, backupLoginSchema,
+  companyDirectorySchema, normalizeMsp360CompanyId, normalizeMsp360Hid,
+  type Msp360BackupApplicationId, type Msp360BackupAuthHeader,
 } from './contracts';
 import { Msp360TokenCache } from './tokenCache';
 import { Msp360Transport, type Msp360Throttle } from './transport';
@@ -8,7 +9,40 @@ import { Msp360Transport, type Msp360Throttle } from './transport';
 const COMPUTER_PAGE_SIZE = 500;
 const MAX_COMPUTER_PAGES = 200;
 
-export type Msp360BackupComputer = { hid: string; companyName: string };
+export type Msp360BackupComputer = {
+  hid: string;
+  /** The HID exactly as MSP360 published it; the RMM per-computer routes only match this form. */
+  vendorHid: string;
+  companyId: string | null;
+  companyName: string | null;
+  os: string | null;
+  lastActivity: string | null;
+  remoteManagementAvailable: boolean | null;
+  /** True only when the flag and the application list agree that Backup is installed. */
+  backupInstalled: boolean | null;
+  applications: Msp360BackupApplicationId[];
+};
+
+function backupInstallationEvidence(
+  flag: boolean | null | undefined,
+  applications: Msp360BackupApplicationId[],
+): boolean | null {
+  const listed = applications.includes('backup');
+  if (flag === true && listed) return true;
+  if (flag === false && !listed) return false;
+  return null;
+}
+
+function parseApplications(value: unknown): Msp360BackupApplicationId[] {
+  if (!Array.isArray(value)) return [];
+  const ids: Msp360BackupApplicationId[] = [];
+  for (const app of value) {
+    const raw = app && typeof app === 'object' ? (app as { ApplicationId?: unknown }).ApplicationId : undefined;
+    const parsed = backupApplicationIdSchema.safeParse(typeof raw === 'string' ? raw.trim().toLowerCase() : raw);
+    if (parsed.success && !ids.includes(parsed.data)) ids.push(parsed.data);
+  }
+  return ids;
+}
 
 export class Msp360BackupApiClient {
   private readonly transport: Msp360Transport;
@@ -53,20 +87,32 @@ export class Msp360BackupApiClient {
       if (!page.success || page.data.Computers.length > COMPUTER_PAGE_SIZE) {
         throw new Msp360Error('backup', 'invalid-response', 'MSP360 returned an unreadable computer page. Nothing was imported.');
       }
-      if (page.data.Total !== undefined) {
-        if (expectedTotal !== undefined && expectedTotal !== page.data.Total) {
+      const reportedTotal = page.data.Count ?? page.data.Total;
+      if (reportedTotal !== undefined) {
+        if (expectedTotal !== undefined && expectedTotal !== reportedTotal) {
           throw new Msp360Error('backup', 'invalid-response', 'MSP360 changed its computer total while Alga was reading pages. Nothing was imported.');
         }
-        expectedTotal = page.data.Total;
+        expectedTotal = reportedTotal;
       }
 
-      const rows = page.data.Computers.map(({ ComputerHID, CompanyName }) => {
-        const hid = normalizeMsp360Hid(ComputerHID, 'backup');
+      const rows = page.data.Computers.map((computer) => {
+        const hid = normalizeMsp360Hid(computer.ComputerHID, 'backup');
         if (seen.has(hid)) {
           throw new Msp360Error('backup', 'invalid-response', 'MSP360 repeated a computer HID while paging. Nothing was imported.');
         }
         seen.add(hid);
-        return { hid, companyName: CompanyName };
+        const applications = parseApplications(computer.Apps);
+        return {
+          hid,
+          vendorHid: computer.ComputerHID.trim(),
+          companyId: normalizeMsp360CompanyId(computer.CompanyId),
+          companyName: computer.CompanyName?.trim() || null,
+          os: computer.OSTypeString?.trim().toLowerCase() || null,
+          lastActivity: computer.LastActivity?.trim() || null,
+          remoteManagementAvailable: computer.RemoteManagementAvailable ?? null,
+          backupInstalled: backupInstallationEvidence(computer.HasBackupApp, applications),
+          applications,
+        };
       });
       collected.push(...rows);
       offset += rows.length;

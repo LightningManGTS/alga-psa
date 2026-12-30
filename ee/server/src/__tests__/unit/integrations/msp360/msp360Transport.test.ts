@@ -107,3 +107,68 @@ describe('MSP360 transport boundaries', () => {
     });
   });
 });
+
+describe('MSP360 RMM stat reads', () => {
+  const hid = (n: number) => `00000000-0000-4000-800a-00000000000${n}`;
+  const row = (n: number) => ({ id: n, time: '2026-12-01T00:00:00.000Z', header: { hid: `{${hid(n).toUpperCase()}}` }, data: [{}] });
+
+  function stubRmm(respond: (url: URL) => unknown) {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    vi.stubEnv('MSP360_RMM_API_BASE_URL', undefined);
+    const request = vi.fn<typeof fetch>(async (input) => Response.json(respond(new URL(String(input)))));
+    vi.stubGlobal('fetch', request);
+    const rmm = new Msp360RmmApiClient({ loadRmmToken: async () => 'fixture-rmm-token', throttle: new Msp360Throttle(120) });
+    const settle = async <T>(work: Promise<T>): Promise<{ value: T } | { error: unknown }> => {
+      const settled = work.then((value) => ({ value }), (error: unknown) => ({ error }));
+      await vi.advanceTimersByTimeAsync(10_000);
+      return settled;
+    };
+    return { request, rmm, settle };
+  }
+
+  it('walks HID-ordered pages and re-reads the fleet when a computer moved between pages', async () => {
+    let walk = 0;
+    const { request, rmm, settle } = stubRmm((url) => {
+      const pageNumber = Number(url.searchParams.get('pageNumber'));
+      if (pageNumber === 1) walk += 1;
+      const items = pageNumber === 1 ? [row(1), row(2)] : walk === 1 ? [row(2), row(3)] : [row(3), row(4)];
+      return { items, pageNumber, pageSize: 2, total: 4 };
+    });
+
+    const { value } = await settle(rmm.listHostStats()) as { value: { hid: string }[] };
+    expect(value.map(({ hid }) => hid)).toEqual([hid(1), hid(2), hid(3), hid(4)]);
+    expect(request).toHaveBeenCalledTimes(4);
+    const query = new URL(String(request.mock.calls[0][0])).searchParams;
+    expect(Object.fromEntries(query)).toEqual({ pageNumber: '1', pageSize: '200', orderBy: 'hid' });
+  });
+
+  it('imports nothing when the fleet keeps moving across three walks', async () => {
+    const { request, rmm, settle } = stubRmm((url) => {
+      const pageNumber = Number(url.searchParams.get('pageNumber'));
+      return { items: [row(pageNumber)], pageNumber, pageSize: 1, total: pageNumber === 1 ? 2 : 3 };
+    });
+
+    expect(await settle(rmm.listHostStats())).toMatchObject({
+      error: { kind: 'invalid-response', message: expect.stringContaining('changed its fleet') },
+    });
+    expect(request).toHaveBeenCalledTimes(6);
+  });
+
+  it('reads one computer by the HID exactly as MSP360 published it', async () => {
+    const published = `{${hid(1).toUpperCase()}}`;
+    const bodies = [
+      { aggregations: [], data: [row(1)], total: 1 },
+      { aggregations: [], data: [], total: 0 },
+      { aggregations: [], data: [row(2)], total: 1 },
+    ];
+    const { request, rmm, settle } = stubRmm(() => bodies.shift());
+
+    expect(await settle(rmm.getStatForHid('host', published))).toMatchObject({ value: { hid: hid(1), id: 1 } });
+    expect(new URL(String(request.mock.calls[0][0])).pathname)
+      .toBe(`/api/v1/computers/${encodeURIComponent(published)}/stat/host/latest`);
+    expect(await settle(rmm.getStatForHid('software', published))).toEqual({ value: null });
+    expect(await settle(rmm.getStatForHid('hdd', published))).toMatchObject({
+      error: { kind: 'invalid-response', message: expect.stringContaining('different HID') },
+    });
+  });
+});

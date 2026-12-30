@@ -34,7 +34,7 @@ This starts every emulator on its default port and the console at
 | `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
 | `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory, categories, opportunities, approved quotes and sync state with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Sends webhooks with configured headers and retries. Comes up with a small account from a previous PSA |
 | `avalara` | `@alga-psa/emulator-avalara` | 4160 | Avalara AvaTax REST v2 (`/api/v2`): ping, companies, tax codes, entity use codes, address validation, and transactions with commit, uncommit, void, adjust and refund. HTTP Basic account ID and license key, locked (filed) documents, `$include`, faults and lost responses. **Rates are made up** |
-| `msp360` | `@alga-psa/emulator-msp360` | 4170 | MSP360 on one origin: the RMM Agent API (`/api/v1`) with bearer auth and paged fleet and per-HID host, hdd, software and summary statistics, plus the Managed Backup API (`/api`) with login, companies, path-paged company attribution of computers, and licenses. Comes up with a seeded fleet |
+| `msp360` | `@alga-psa/emulator-msp360` | 4170 | MSP360 on one origin: the RMM Agent API (`/api/v1`) with bearer auth and paged, HID-orderable fleet and per-HID host, hdd, software and summary statistics, plus the Managed Backup API (`/api`) with login, companies, the path-paged computer listing that carries company attribution and agents, and licenses. Comes up with a seeded fleet |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
@@ -933,16 +933,16 @@ one origin:
 
 - the RMM **Agent API** under `/api/v1`, which takes a configured bearer token;
 - the **Managed Backup API** under `/api`. It takes the token from
-  `POST /api/Provider/Login` (valid 3600 s) in a `Token` header, or in
-  `Authorization: Bearer` after `configure backupAuthHeader=Bearer`.
+  `POST /api/Provider/Login` (valid 3600 s) in `Authorization: Bearer`, or in
+  a `Token` header after `configure backupAuthHeader=Token`.
 
 It starts with a dataset: four companies, *Fixture A* to *Fixture D*, and 25
 computers.
 
-- 21 Windows computers belong to those companies.
-- Two cross-platform computers are left out of the Windows-only Backup
-  listing.
-- Two computers have no company.
+- 21 Windows computers and two cross-platform ones belong to those companies.
+- Two computers have no company; the Backup listing shows them with a `null`
+  company.
+- Five computers run the Backup agent beside RMM.
 
 Together they cover every state the integration reads: offline, pending
 reboot, live and ended alerts, critical SMART and unknown. Ids are
@@ -950,11 +950,11 @@ deterministic.
 
 | Route | Behaviour |
 | --- | --- |
-| `GET /api/v1/computers/stat/{host,hdd,software,summary}/latest` | The fleet walk: `pageNumber`/`pageSize` in, `{ items, total, pageNumber, pageSize }` out, each row wrapped in a `header.hid` envelope |
-| `GET /api/v1/computers/:hid/stat/{kind}/latest` | One computer as a one-row page. An unknown HID answers a 404 ProblemDetails |
+| `GET /api/v1/computers/stat/{host,hdd,software,summary}/latest` | The fleet walk: `pageNumber`/`pageSize` (up to 200; larger asks get 50) and an optional `orderBy=hid` in, `{ items, total, pageNumber, pageSize }` out, each row wrapped in a `header.hid` envelope. Any other `orderBy` answers 500 |
+| `GET /api/v1/computers/:hid/stat/{kind}/latest` | One computer as `{ aggregations, data, total }`. The HID must be sent as published; any other form, or an unknown HID, answers a 404 ProblemDetails |
 | `POST /api/Provider/Login` | `{ UserName, Password }` in, `{ access_token }` out |
 | `GET /api/Companies` | Every company, unpaged |
-| `GET /api/Computers/:offset/:count` | Paged in the path; `{ Computers: [{ ComputerHID, CompanyName }], Total }`. Windows-only unless `configure backupPlatforms=all` |
+| `GET /api/Computers/:offset/:count` | Paged in the path; `{ Computers, Count }`. Each row carries `ComputerHID`, `CompanyId`, `CompanyName`, `OSTypeString`, `HasBackupApp` and `Apps`. Lists every computer unless `configure backupPlatforms=windows` |
 | `GET /api/Licenses` | Synthetic licenses. `isAvailable=true` returns only the untaken ones |
 
 ```bash
@@ -962,7 +962,7 @@ algasim state  msp360 hosts
 algasim action msp360 host-offline -p '{"hid":"00000000-0000-4000-800a-000000000001"}'
 algasim action msp360 set-pending-reboot -p '{"hid":"00000000-0000-4000-800a-000000000002","pendingReboot":true}'
 algasim seed   msp360 alert -p '{"hid":"00000000-0000-4000-800a-000000000003","title":"Backup plan failed"}'
-algasim action msp360 configure -p '{"backupPlatforms":"all","maxPageSize":5}'
+algasim action msp360 configure -p '{"backupPlatforms":"windows","maxPageSize":5}'
 algasim clock  advance 1h
 algasim action msp360 update-host -p '{"hid":"00000000-0000-4000-800a-000000000001","patch":{}}'
 ```
@@ -986,7 +986,8 @@ Faults:
 
 - `rate-limit`: 429 with `Retry-After` on either API.
 - `operation-fault`: one operation, a trailing-`*` prefix or `*`.
-- `slow-stat`, `total-drift`, `duplicate-ids` and `malformed-page`.
+- `slow-stat`, `total-drift`, `duplicate-ids`, `unstable-order` and
+  `malformed-page`.
 - `backup-listing-windows-only` and `hid-shape-mismatch`.
 
 The transport faults apply too.
@@ -995,7 +996,8 @@ State views: `config` (secrets masked), `companies`, `hosts` and `faults`.
 
 One bundled scenario, `msp360-host-lifecycle`, follows one company:
 
-1. Three hosts appear.
+1. Three hosts appear. The two Windows hosts are filed as assets; the Mac,
+   listed without a company, stays unresolved.
 2. The fleet drifts:
    - the workstation goes offline with a critical SMART state, and its
      software changes;

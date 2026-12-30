@@ -23,6 +23,7 @@ export {
   Msp360WireError,
   STAT_KINDS,
   normalizeHid,
+  publishedHid,
 } from './core';
 export type {
   BackupAuthHeader,
@@ -43,6 +44,7 @@ export {
 } from './seed';
 export type {
   BackupListing,
+  Msp360AppId,
   Msp360SeedAlert,
   Msp360SeedCompany,
   Msp360SeedComputer,

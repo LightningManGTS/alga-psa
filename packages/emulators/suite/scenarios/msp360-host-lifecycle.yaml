@@ -1,8 +1,8 @@
 name: msp360-host-lifecycle
 description: >-
   The MSP360 walk on one company: three hosts appear and a device sync files
-  the two Windows hosts as assets — the Mac stays unresolved, because the
-  Backup computer listing that attributes hosts to companies is Windows-only.
+  the two Windows hosts as assets — the Mac stays unresolved, because MSP360
+  lists it without a company.
   Then the fleet drifts: the workstation goes offline and its disk reports a
   critical SMART state, the server asks for a reboot, raises a live alert and
   is renamed, the workstation's software changes, and the company itself is
@@ -24,8 +24,7 @@ steps:
       rmmToken: algasim-msp360-rmm-token
       backupUsername: algasim-msp360-backup
       backupPassword: algasim-msp360-backup-password
-      backupAuthHeader: Token
-      backupPlatforms: windows
+      backupAuthHeader: Bearer
   - seed: msp360/company
     params:
       id: 36000000-0000-4000-8000-00000000f001
@@ -86,12 +85,11 @@ steps:
         model: ProLiant DL360 Gen11
         serialNumber: M3SN900002
         totalPhysicalMemory: '137438953472'
-  # Listed in the RMM fleet but not in the Windows-only Backup listing, so
+  # Listed in the RMM fleet and in the Backup listing with no company, so
   # company resolution leaves it unresolved.
   - seed: msp360/computer
     params:
       hid: 36000000-0000-4000-8000-00000000e003
-      companyId: 36000000-0000-4000-8000-00000000f001
       info:
         computerName: DORMOUSE-MAC
         osName: macOS

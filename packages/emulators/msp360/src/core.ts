@@ -8,6 +8,7 @@ import {
   isWindowsPlatform,
   seedAlert,
   type BackupListing,
+  type Msp360AppId,
   type Msp360SeedAlert,
   type Msp360SeedCompany,
   type Msp360SeedComputer,
@@ -24,10 +25,15 @@ export const MSP360_DEFAULT_CREDENTIALS = {
 export const MSP360_BACKUP_TOKEN_TTL_SECONDS = 3600;
 /** Served when a fleet request omits `pageSize`. */
 export const MSP360_DEFAULT_PAGE_SIZE = 100;
-export const MSP360_DEFAULT_MAX_PAGE_SIZE = 100;
+/** MSP360 honours page sizes up to 200 and serves 50 rows to any larger request. */
+export const MSP360_DEFAULT_MAX_PAGE_SIZE = 200;
+export const MSP360_OVERSIZE_PAGE_SIZE = 50;
 
 export type BackupAuthHeader = 'Token' | 'Bearer';
-/** `windows` serves the documented Windows-only listing; `all` adds the cross-platform rows. */
+/**
+ * `all` lists every computer, as MSP360 does, with a null company on unassigned rows. `windows` narrows the
+ * listing to Windows computers that have a company, as the vendor method documents.
+ */
 export type BackupPlatforms = 'windows' | 'all';
 export type StatKind = 'host' | 'hdd' | 'software' | 'summary';
 export const STAT_KINDS: readonly StatKind[] = ['host', 'hdd', 'software', 'summary'];
@@ -47,7 +53,7 @@ export interface Msp360Config {
   backupPassword: string;
   backupAuthHeader: BackupAuthHeader;
   backupPlatforms: BackupPlatforms;
-  /** Largest fleet page served whatever `pageSize` asked for; the envelope echoes the served size. */
+  /** Largest fleet page honoured; a larger `pageSize` gets 50 rows, or this size if smaller. The envelope echoes the served size. */
   maxPageSize: number;
 }
 
@@ -65,11 +71,13 @@ export interface Msp360Faults {
   flatShape: boolean;
   malformedPage: boolean;
   duplicateIds: boolean;
-  /** Added to the fleet `total` and Backup `Total` from the second page onwards. */
+  /** Rotate the default fleet order on every request, as the vendor does without `orderBy`. */
+  unstableOrder: boolean;
+  /** Added to the fleet `total` and Backup `Count` from the second page onwards. */
   totalDrift: number;
   slowStat: { ms: number; kinds: StatKind[] } | null;
   rateLimit: { remaining: number; retryAfterSeconds: number } | null;
-  /** Drops the cross-platform rows even when the listing is configured for every platform. */
+  /** Narrows the listing to Windows computers with a company even when it is configured for every platform. */
   backupListingWindowsOnly: boolean;
 }
 
@@ -78,6 +86,7 @@ export interface SeedComputerInput {
   info: Record<string, unknown> & { computerName: string; osName: string };
   companyId?: string | null;
   backupListing?: BackupListing;
+  apps?: Msp360AppId[];
   statTime?: string;
   disks?: Msp360SeedComputer['disks'];
   software?: Msp360SeedSoftware[] | null;
@@ -90,6 +99,7 @@ export interface HostPatch {
   statTime?: string;
   companyId?: string | null;
   backupListing?: BackupListing;
+  apps?: Msp360AppId[];
   disks?: Msp360SeedComputer['disks'];
   software?: Msp360SeedSoftware[] | null;
 }
@@ -99,8 +109,8 @@ export type AlertInput = Partial<Omit<Msp360SeedAlert, 'beginUtcTime'>>;
 const defaultConfig = (): Msp360Config => ({
   ...MSP360_DEFAULT_CREDENTIALS,
   rmmTokenLifetimeSeconds: null,
-  backupAuthHeader: 'Token',
-  backupPlatforms: 'windows',
+  backupAuthHeader: 'Bearer',
+  backupPlatforms: 'all',
   maxPageSize: MSP360_DEFAULT_MAX_PAGE_SIZE,
 });
 
@@ -108,6 +118,7 @@ const noFaults = (): Msp360Faults => ({
   flatShape: false,
   malformedPage: false,
   duplicateIds: false,
+  unstableOrder: false,
   totalDrift: 0,
   slowStat: null,
   rateLimit: null,
@@ -118,6 +129,20 @@ const zeroCounters = () => ({ token: 0, company: 0, computer: 0, alert: 0 });
 
 export const normalizeHid = (hid: string): string => hid.trim().replace(/^\{|\}$/g, '').toLowerCase();
 
+/** MSP360 publishes Windows HIDs braced and upper-cased, and other platforms bare and lower-cased, on both APIs. */
+export const publishedHid = (computer: Msp360SeedComputer): string =>
+  isWindowsPlatform(String(computer.info.osName)) ? `{${computer.hid.toUpperCase()}}` : computer.hid;
+
+/** The Backup listing's `OSTypeString` vocabulary. */
+const osTypeString = (osName: string): string =>
+  isWindowsPlatform(osName) ? 'windows' : osName === 'macOS' ? 'apple' : osName === 'Linux' ? 'linux' : 'undefined';
+
+/** Synthetic agent versions; the listing reports one per application. */
+const APP_VERSIONS: Record<Msp360AppId, string> = { rmm: '2.9.0', backup: '7.9.0', ra: '6.3.0' };
+
+/** `orderBy` accepts only the HID field; the vendor answers 500 for any other field. */
+const HID_ORDER = /^(header\.)?hid$/i;
+
 export class Msp360EmulatorCore implements EmulatorCore {
   config: Msp360Config = defaultConfig();
   faults: Msp360Faults = noFaults();
@@ -126,6 +151,7 @@ export class Msp360EmulatorCore implements EmulatorCore {
   computers: Msp360SeedComputer[] = createSeedComputers();
   private readonly backupSessions = new Map<string, number>();
   private counters = zeroCounters();
+  private orderTurn = 0;
   private rmmTokenConfiguredAt: number;
 
   constructor(private readonly env: HostEnv) {
@@ -135,6 +161,7 @@ export class Msp360EmulatorCore implements EmulatorCore {
   reset(): void {
     this.config = defaultConfig();
     this.faults = noFaults();
+    this.orderTurn = 0;
     this.operationFaults.length = 0;
     this.companies = createSeedCompanies();
     this.computers = createSeedComputers();
@@ -263,7 +290,7 @@ export class Msp360EmulatorCore implements EmulatorCore {
     return company;
   }
 
-  /** Detaches the company's computers, which leave the Backup listing but stay in the RMM fleet. */
+  /** Detaches the company's computers, which stay in the RMM fleet and in the Backup listing without a company. */
   removeCompany(id: string): { company: Msp360SeedCompany; detached: string[] } {
     const company = this.company(id);
     this.companies = this.companies.filter((candidate) => candidate !== company);
@@ -295,7 +322,6 @@ export class Msp360EmulatorCore implements EmulatorCore {
       : normalizeHid(input.hid);
     if (this.findComputer(hid)) throw new Msp360WireError(409, `Computer ${hid} already exists.`);
     const companyId = this.companyIdOrNull(input.companyId);
-    const windows = isWindowsPlatform(input.info.osName);
     const computer: Msp360SeedComputer = {
       hid,
       statTime: input.statTime ?? this.isoNow(),
@@ -303,8 +329,9 @@ export class Msp360EmulatorCore implements EmulatorCore {
       disks: input.disks ?? [],
       software: input.software === undefined ? [] : input.software,
       summary: { ...defaultSummary(), ...input.summary },
-      backupListing: input.backupListing ?? (companyId === null ? 'none' : windows ? 'windows' : 'extended'),
+      backupListing: input.backupListing ?? (isWindowsPlatform(input.info.osName) ? 'windows' : 'extended'),
       companyId,
+      apps: input.apps ?? ['rmm'],
     };
     this.computers.push(computer);
     return computer;
@@ -313,9 +340,10 @@ export class Msp360EmulatorCore implements EmulatorCore {
   /** Patches the computer and stamps a new hourly sample unless the patch sets `statTime` itself. */
   updateHost(hid: string, patch: HostPatch): Msp360SeedComputer {
     const computer = this.computer(hid);
-    const { info, summary, statTime, companyId, backupListing, disks, software } = patch;
+    const { info, summary, statTime, companyId, backupListing, apps, disks, software } = patch;
     if (companyId !== undefined) computer.companyId = this.companyIdOrNull(companyId);
     if (backupListing !== undefined) computer.backupListing = backupListing;
+    if (apps !== undefined) computer.apps = apps;
     if (disks !== undefined) computer.disks = disks;
     if (software !== undefined) computer.software = software;
     if (info) Object.assign(computer.info, info);
@@ -385,23 +413,33 @@ export class Msp360EmulatorCore implements EmulatorCore {
     return {
       id,
       time: computer.statTime,
-      header: { hid: `{${computer.hid.toUpperCase()}}`, computerName: computer.info.computerName },
+      header: { hid: publishedHid(computer), computerName: computer.info.computerName },
       data,
     };
   }
 
-  private rows(kind: StatKind): unknown[] {
-    if (this.faults.flatShape) return this.computers.flatMap((computer) => this.statData(computer, kind) ?? []);
-    return this.computers.flatMap((computer, index) => {
-      const report = this.report(computer, kind, index + 1);
+  private rows(kind: StatKind, orderBy?: string): unknown[] {
+    let ordered = this.computers.map((computer, index) => ({ computer, id: index + 1 }));
+    if (orderBy !== undefined) {
+      if (!HID_ORDER.test(orderBy)) throw new Msp360WireError(500, 'The requested sort field is not supported.');
+      ordered.sort((a, b) => (publishedHid(a.computer) < publishedHid(b.computer) ? -1 : 1));
+    } else if (this.faults.unstableOrder && ordered.length > 0) {
+      // Shift one row later per request, so the next offset page repeats a row the previous page served.
+      const turn = ++this.orderTurn % ordered.length;
+      ordered = [...ordered.slice(-turn), ...ordered.slice(0, -turn)];
+    }
+    if (this.faults.flatShape) return ordered.flatMap(({ computer }) => this.statData(computer, kind) ?? []);
+    return ordered.flatMap(({ computer, id }) => {
+      const report = this.report(computer, kind, id);
       return report ? [report] : [];
     });
   }
 
-  pageStat(kind: StatKind, pageNumber: number, pageSize: number) {
-    const served = Math.min(pageSize, this.config.maxPageSize);
+  pageStat(kind: StatKind, pageNumber: number, pageSize: number, orderBy?: string) {
+    const { maxPageSize } = this.config;
+    const served = pageSize <= maxPageSize ? pageSize : Math.min(MSP360_OVERSIZE_PAGE_SIZE, maxPageSize);
     if (this.faults.malformedPage) return { items: 'malformed', total: 0, pageNumber, pageSize: served };
-    const rows = this.rows(kind);
+    const rows = this.rows(kind, orderBy);
     const start = (pageNumber - 1) * served;
     const items = rows.slice(start, start + served);
     if (this.faults.duplicateIds && pageNumber > 1 && items.length > 0) items[0] = rows[0];
@@ -413,30 +451,43 @@ export class Msp360EmulatorCore implements EmulatorCore {
     };
   }
 
-  /** Per-HID routes publish no response schema; the emulator answers a one-row page for the computer. */
+  /**
+   * One computer as `{ aggregations, data, total }`. The route matches only the HID as published; any
+   * other casing or bracing is unknown. A known computer without this kind answers with no rows.
+   */
   deviceStat(kind: StatKind, hid: string) {
-    const computer = this.computer(hid);
-    if (this.faults.malformedPage) return { items: 'malformed', total: 0, pageNumber: 1, pageSize: 1 };
-    const items = this.faults.flatShape
+    const computer = this.computers.find((candidate) => publishedHid(candidate) === hid);
+    if (!computer) throw new Msp360WireError(404, `Unknown computer ${hid}.`);
+    if (this.faults.malformedPage) return { aggregations: [], data: 'malformed', total: 0 };
+    const data = this.faults.flatShape
       ? this.statData(computer, kind) ?? []
       : [this.report(computer, kind, this.computers.indexOf(computer) + 1)].filter((report) => report !== null);
-    return { items, total: items.length, pageNumber: 1, pageSize: Math.max(items.length, 1) };
+    return { aggregations: [], data, total: data.length };
   }
 
   backupComputers(offset: number, count: number) {
-    const crossPlatform = this.config.backupPlatforms === 'all' && !this.faults.backupListingWindowsOnly;
+    const everyComputer = this.config.backupPlatforms === 'all' && !this.faults.backupListingWindowsOnly;
     const rows = this.computers
-      .filter(({ backupListing, companyId }) => companyId !== null &&
-        (backupListing === 'windows' || (backupListing === 'extended' && crossPlatform)))
-      .map((computer) => ({
-        ComputerHID: computer.hid,
-        CompanyName: this.companies.find(({ Id }) => Id === computer.companyId)?.Name ?? '',
-      }));
+      .filter(({ backupListing, companyId }) => everyComputer
+        ? backupListing !== 'none'
+        : backupListing === 'windows' && companyId !== null)
+      .map((computer) => {
+        const company = this.companies.find(({ Id }) => Id === computer.companyId);
+        const online = computer.info.computerState !== MSP360_SEED_STATES.hostOffline;
+        return {
+          ComputerHID: publishedHid(computer),
+          CompanyId: company?.Id ?? null,
+          CompanyName: company?.Name ?? null,
+          OSTypeString: osTypeString(String(computer.info.osName)),
+          HasBackupApp: computer.apps.includes('backup'),
+          Apps: computer.apps.map((id) => ({ ApplicationId: id, Version: APP_VERSIONS[id], Online: online })),
+        };
+      });
     const page = rows.slice(offset, offset + count);
     if (this.faults.duplicateIds && offset > 0 && page.length > 0) page[0] = rows[0];
     return {
       Computers: this.faults.malformedPage ? 'malformed' : page,
-      Total: rows.length + (offset > 0 ? this.faults.totalDrift : 0),
+      Count: rows.length + (offset > 0 ? this.faults.totalDrift : 0),
     };
   }
 }

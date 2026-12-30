@@ -98,12 +98,12 @@ export function wire(router: Router, core: Msp360EmulatorCore): void {
   for (const kind of STAT_KINDS) {
     const fleetPath = `/api/v1/computers/stat/${kind}/latest`;
     router.get(fleetPath, operation(`GET ${fleetPath}`), requireRmm, route(async (req, res) => {
-      const { pageNumber = '1', pageSize = String(MSP360_DEFAULT_PAGE_SIZE) } = req.query;
+      const { pageNumber = '1', pageSize = String(MSP360_DEFAULT_PAGE_SIZE), orderBy } = req.query;
       if (!isInteger(pageNumber, 1) || !isInteger(pageSize, 1)) {
         throw new Msp360WireError(400, 'Expected positive pageNumber and pageSize integers.');
       }
       await delay(core.slowStatMs(kind));
-      res.json(core.pageStat(kind, Number(pageNumber), Number(pageSize)));
+      res.json(core.pageStat(kind, Number(pageNumber), Number(pageSize), orderBy === undefined ? undefined : String(orderBy)));
     }));
 
     const computerPath = `/api/v1/computers/:hid/stat/${kind}/latest`;

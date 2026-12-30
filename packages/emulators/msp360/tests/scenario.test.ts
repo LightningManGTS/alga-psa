@@ -74,7 +74,7 @@ describe('msp360-host-lifecycle on an isolated host', () => {
     ]));
     expect(names('seeders')).toEqual(expect.arrayContaining(['company', 'computer', 'software', 'alert']));
     expect(names('faults')).toEqual(expect.arrayContaining([
-      'rate-limit', 'operation-fault', 'slow-stat', 'total-drift', 'duplicate-ids', 'malformed-page',
+      'rate-limit', 'operation-fault', 'slow-stat', 'total-drift', 'duplicate-ids', 'unstable-order', 'malformed-page',
       'backup-listing-windows-only', 'hid-shape-mismatch',
     ]));
     expect(names('stateViews')).toEqual(expect.arrayContaining(['config', 'companies', 'hosts', 'faults']));

@@ -64,26 +64,33 @@ describe('MSP360 emulator on a shared origin', () => {
     expect((await get(fleetPath)).status).toBe(401);
     expect((await get(fleetPath, bearer)).status).toBe(401);
     expect((await get(fleetPath, rmmHeaders)).status).toBe(200);
-    expect((await get('/api/Companies', { Token: MSP360_DEFAULT_CREDENTIALS.rmmToken })).status).toBe(401);
-    expect((await get('/api/Companies', bearer)).status).toBe(401);
-    expect((await get('/api/Companies', { Token: token })).status).toBe(200);
-
-    await runControl('actions/configure', { backupAuthHeader: 'Bearer' });
+    expect((await get('/api/Companies', rmmHeaders)).status).toBe(401);
     expect((await get('/api/Companies', { Token: token })).status).toBe(401);
-    expect((await get('/api/Companies', { ...bearer, Token: token })).status).toBe(401);
     expect((await get('/api/Companies', bearer)).status).toBe(200);
 
-    await runControl('actions/revoke-tokens');
+    await runControl('actions/configure', { backupAuthHeader: 'Token' });
     expect((await get('/api/Companies', bearer)).status).toBe(401);
+    expect((await get('/api/Companies', { ...bearer, Token: token })).status).toBe(401);
+    expect((await get('/api/Companies', { Token: token })).status).toBe(200);
+
+    await runControl('actions/revoke-tokens');
+    expect((await get('/api/Companies', { Token: token })).status).toBe(401);
     const freshToken = await login();
     host.clock.advance('1h');
-    expect((await get('/api/Companies', { Authorization: `Bearer ${freshToken}` })).status).toBe(401);
+    expect((await get('/api/Companies', { Token: freshToken })).status).toBe(401);
     expect((await get(fleetPath, rmmHeaders)).status).toBe(200);
   });
 
-  it('walks the mixed RMM fleet independently of the Windows-only Backup list', async () => {
+  it('walks the mixed RMM fleet and a Backup listing of every computer', async () => {
     type Report = { header: { hid: string }; data: { osName: string }[] };
-    type Computer = { ComputerHID: string; CompanyName: string };
+    type Computer = {
+      ComputerHID: string;
+      CompanyId: string | null;
+      CompanyName: string | null;
+      OSTypeString: string;
+      HasBackupApp: boolean;
+      Apps: { ApplicationId: string; Version: string; Online: boolean }[];
+    };
     const fleet: Report[] = [];
     for (let pageNumber = 1; pageNumber <= 6; pageNumber += 1) {
       const response = await get(`${fleetPath}?pageNumber=${pageNumber}&pageSize=5`, rmmHeaders);
@@ -94,7 +101,7 @@ describe('MSP360 emulator on a shared origin', () => {
       fleet.push(...page.items);
     }
 
-    const headers = { Token: await login() };
+    const headers = { Authorization: `Bearer ${await login()}` };
     const response = await get('/api/Companies', headers);
     expect(response.status).toBe(200);
     const companies: { Id: string; Name: string }[] = await response.json();
@@ -104,21 +111,35 @@ describe('MSP360 emulator on a shared origin', () => {
     for (let offset = 0; offset <= 25; offset += 5) {
       const response = await get(`/api/Computers/${offset}/5`, headers);
       expect(response.status).toBe(200);
-      const page: { Computers: Computer[]; Total: number } = await response.json();
-      expect(page.Total).toBe(21);
-      expect(page.Computers).toHaveLength(offset < 20 ? 5 : offset === 20 ? 1 : 0);
+      const page: { Computers: Computer[]; Count: number } = await response.json();
+      expect(page.Count).toBe(25);
+      expect(page.Computers).toHaveLength(offset < 25 ? 5 : 0);
       computers.push(...page.Computers);
     }
 
     const windows = fleet
       .filter(({ data }) => data[0].osName.startsWith('Windows'))
-      .map(({ header }) => header.hid.slice(1, -1).toLowerCase());
+      .map(({ header }) => header.hid);
     expect(fleet.filter(({ data }) => data[0].osName === 'macOS')).toHaveLength(2);
     expect(fleet.filter(({ data }) => data[0].osName === 'Linux')).toHaveLength(2);
-    expect(new Set(computers.map(({ ComputerHID }) => ComputerHID)).size).toBe(21);
-    expect(computers.map(({ ComputerHID }) => ComputerHID)).toEqual(windows);
-    expect(companies.map(({ Name }) => computers.filter(({ CompanyName }) => CompanyName === Name).length))
-      .toEqual([10, 6, 3, 2]);
+    expect(fleet.filter(({ header }) => header.hid.startsWith('{'))).toHaveLength(windows.length);
+    expect(computers.map(({ ComputerHID }) => ComputerHID)).toEqual(fleet.map(({ header }) => header.hid));
+    expect(companies.map(({ Id }) => computers.filter(({ CompanyId }) => CompanyId === Id).length))
+      .toEqual([10, 8, 3, 2]);
+    expect(computers.filter(({ CompanyId }) => CompanyId !== null).every(({ CompanyId, CompanyName }) =>
+      companies.find(({ Id }) => Id === CompanyId)?.Name === CompanyName)).toBe(true);
+    expect(computers.filter(({ CompanyId, CompanyName }) => CompanyId === null && CompanyName === null)
+      .map(({ ComputerHID }) => ComputerHID)).toEqual([seedHid(24), seedHid(25)]);
+    expect(computers.map(({ OSTypeString }) => OSTypeString).filter((os) => os !== 'windows'))
+      .toEqual(['apple', 'linux', 'apple', 'linux']);
+    expect(computers.filter(({ HasBackupApp }) => HasBackupApp).map(({ ComputerHID }) => ComputerHID))
+      .toEqual([1, 2, 11, 19, 22].map((number) => `{${seedHid(number).toUpperCase()}}`));
+    expect(computers.every(({ HasBackupApp, Apps }) =>
+      HasBackupApp === Apps.some(({ ApplicationId }) => ApplicationId === 'backup'))).toBe(true);
+    expect(computers[0].Apps).toEqual([
+      { ApplicationId: 'backup', Version: expect.any(String), Online: true },
+      { ApplicationId: 'rmm', Version: expect.any(String), Online: true },
+    ]);
     const invalidPage = await get(`${fleetPath}?pageNumber=0`, rmmHeaders);
     expect(invalidPage.status).toBe(400);
     expect(await invalidPage.json()).toMatchObject({ status: 400, title: 'Bad Request' });
@@ -132,7 +153,7 @@ describe('MSP360 emulator on a shared origin', () => {
     const readHost = async () => (await (await get(url, rmmHeaders)).json()).items[0];
     const baseline = await readHost();
     const oldToken = await login();
-    await runControl('actions/configure', { backupAuthHeader: 'Bearer' });
+    await runControl('actions/configure', { backupAuthHeader: 'Token' });
     await runControl('faults/hid-shape-mismatch/arm');
     const flat = await readHost();
     expect(flat).toEqual(expect.objectContaining({ computerName: 'H01' }));
@@ -146,13 +167,13 @@ describe('MSP360 emulator on a shared origin', () => {
     expect(host.instance('msp360').requests.snapshot().requests).toEqual([]);
     expect(await readHost()).toEqual(baseline);
     const freshToken = await login();
-    expect((await get('/api/Companies', { Token: oldToken })).status).toBe(401);
-    expect((await get('/api/Companies', { Token: freshToken })).status).toBe(200);
+    expect((await get('/api/Companies', { Authorization: `Bearer ${oldToken}` })).status).toBe(401);
+    expect((await get('/api/Companies', { Authorization: `Bearer ${freshToken}` })).status).toBe(200);
   });
 
   it('separates paid, assigned, spare and trial licenses without changing the fleet', async () => {
     type License = { ID: string; IsTrial: boolean; IsTaken: boolean; UserID: string };
-    const headers = { Token: await login() };
+    const headers = { Authorization: `Bearer ${await login()}` };
     const read = async (query = ''): Promise<License[]> => {
       const response = await get(`/api/Licenses${query}`, headers);
       expect(response.status).toBe(200);
@@ -244,10 +265,32 @@ describe('MSP360 emulator seed controls and faults', () => {
     expect(h01.data[0]).toMatchObject({ totalPhysicalMemory: '17179869184', updatesInfo: { availableUpdatesCount: 3 } });
 
     const single = await get('/api/v1/computers/{00000000-0000-4000-800A-000000000005}/stat/hdd/latest', rmmHeaders);
-    expect(await single.json()).toMatchObject({ total: 1, items: [{ data: [{}, {}] }] });
-    const unknown = await get('/api/v1/computers/unknown/stat/host/latest', rmmHeaders);
-    expect(unknown.status).toBe(404);
-    expect(await unknown.json()).toMatchObject({ status: 404, title: 'Not Found' });
+    expect(await single.json()).toMatchObject({ aggregations: [], total: 1, data: [{ data: [{}, {}] }] });
+    const unpublished = await get('/api/v1/computers/{00000000-0000-4000-800A-000000000003}/stat/software/latest', rmmHeaders);
+    expect(await unpublished.json()).toEqual({ aggregations: [], data: [], total: 0 });
+    for (const hid of ['unknown', seedHid(5)]) {
+      const unknown = await get(`/api/v1/computers/${hid}/stat/host/latest`, rmmHeaders);
+      expect(unknown.status).toBe(404);
+      expect(await unknown.json()).toMatchObject({ status: 404, title: 'Not Found' });
+    }
+  });
+
+  it('orders by HID only on request, rotates the default order under unstable-order, and clamps oversized pages', async () => {
+    const hids = async (query: string) => (await readPage('host', query)).items.map(({ header }) => header?.hid);
+    const sorted = await hids('?pageSize=100&orderBy=hid');
+    expect(sorted).toEqual([...sorted].sort());
+    expect(await hids('?pageSize=100&orderBy=header.hid')).toEqual(sorted);
+    expect((await get(`${fleetPath}?orderBy=time`, rmmHeaders)).status).toBe(500);
+
+    await runControl('faults/unstable-order/arm');
+    const walked = [...await hids('?pageNumber=1&pageSize=5'), ...await hids('?pageNumber=2&pageSize=5')];
+    expect(new Set(walked).size).toBeLessThan(10);
+    expect([...await hids('?pageNumber=1&pageSize=5&orderBy=hid'), ...await hids('?pageNumber=2&pageSize=5&orderBy=hid')])
+      .toEqual(sorted.slice(0, 10));
+    await runControl('faults/unstable-order/disarm');
+
+    expect(await readPage('host', '?pageSize=200')).toMatchObject({ pageSize: 200 });
+    expect(await readPage('host', '?pageSize=201')).toMatchObject({ pageSize: 50 });
   });
 
   it('seeds offline, pending-reboot, alert, SMART and unknown states on mapped hosts only', async () => {
@@ -271,23 +314,24 @@ describe('MSP360 emulator seed controls and faults', () => {
     expect(hosts.filter(({ hostState }) => hostState === 0).map(({ computerName }) => computerName)).toEqual(['H07', 'H13']);
   });
 
-  it('adds the cross-platform joins only when configured and drops them again under the fault', async () => {
-    const headers = { Token: await login() };
-    const total = async () => (await (await get('/api/Computers/0/1', headers)).json()).Total;
+  it('narrows the Backup listing to Windows computers with a company when configured or under the fault', async () => {
+    const headers = { Authorization: `Bearer ${await login()}` };
+    const total = async () => (await (await get('/api/Computers/0/1', headers)).json()).Count;
+    expect(await total()).toBe(25);
+    const page = await (await get('/api/Computers/16/2', headers)).json();
+    expect(page.Computers.map(({ CompanyName, OSTypeString }: { CompanyName: string; OSTypeString: string }) =>
+      [CompanyName, OSTypeString])).toEqual([['Fixture B', 'apple'], ['Fixture B', 'linux']]);
+    await runControl('actions/configure', { backupPlatforms: 'windows' });
     expect(await total()).toBe(21);
     await runControl('actions/configure', { backupPlatforms: 'all' });
-    expect(await total()).toBe(23);
-    const page = await (await get('/api/Computers/16/10', headers)).json();
-    expect(page.Computers.slice(0, 2).map(({ CompanyName }: { CompanyName: string }) => CompanyName))
-      .toEqual(['Fixture B', 'Fixture B']);
     await runControl('faults/backup-listing-windows-only/arm');
     expect(await total()).toBe(21);
     await runControl('faults/backup-listing-windows-only/disarm');
-    expect(await total()).toBe(23);
+    expect(await total()).toBe(25);
   });
 
   it('serves rate limits, drift, duplicates and malformed pages on both surfaces while armed, then recovers', async () => {
-    const headers = { Token: await login() };
+    const headers = { Authorization: `Bearer ${await login()}` };
     const backupPage = async (offset: number) => (await get(`/api/Computers/${offset}/5`, headers)).json();
     await runControl('faults/rate-limit/arm', { remaining: 1, retryAfterSeconds: 7 });
     const limited = await get(`${fleetPath}?pageSize=1`, rmmHeaders);
@@ -299,8 +343,8 @@ describe('MSP360 emulator seed controls and faults', () => {
     await runControl('faults/total-drift/arm', { by: 3 });
     expect((await readPage('host', '?pageNumber=1&pageSize=5')).total).toBe(25);
     expect((await readPage('host', '?pageNumber=2&pageSize=5')).total).toBe(28);
-    expect((await backupPage(0)).Total).toBe(21);
-    expect((await backupPage(5)).Total).toBe(24);
+    expect((await backupPage(0)).Count).toBe(25);
+    expect((await backupPage(5)).Count).toBe(28);
     await runControl('faults/total-drift/disarm');
 
     await runControl('faults/duplicate-ids/arm');
@@ -317,7 +361,7 @@ describe('MSP360 emulator seed controls and faults', () => {
   });
 
   it('fails single operations with the surface error body and slows only the selected stat kinds', async () => {
-    const headers = { Token: await login() };
+    const headers = { Authorization: `Bearer ${await login()}` };
     await runControl('faults/operation-fault/arm', {
       operation: 'GET /api/Computers/:offset/:count', status: 503, message: 'Listing unavailable', retryAfterSeconds: 5,
     });
@@ -347,11 +391,11 @@ describe('MSP360 emulator seed controls and faults', () => {
     expect((await readState('faults')).slowStat).toBeNull();
   });
 
-  it('seeds, renames and removes companies while detached hosts stay in the fleet', async () => {
-    const headers = { Token: await login() };
+  it('seeds, renames and removes companies while detached hosts stay listed without a company', async () => {
+    const headers = { Authorization: `Bearer ${await login()}` };
     const listing = async () => (await (await get('/api/Computers/0/100', headers)).json()) as {
-      Computers: { ComputerHID: string; CompanyName: string }[];
-      Total: number;
+      Computers: { ComputerHID: string; CompanyId: string | null; CompanyName: string | null }[];
+      Count: number;
     };
     const seeded = await runControl('seed/company', { name: 'Fixture A' });
     expect(seeded.companies[0]).toMatchObject({ Id: '00000000-0000-4000-8000-000000000101', Name: 'Fixture A' });
@@ -359,12 +403,15 @@ describe('MSP360 emulator seed controls and faults', () => {
     expect(companies.filter(({ Name }) => Name === 'Fixture A')).toHaveLength(2);
 
     await runControl('actions/rename-company', { companyId: '00000000-0000-4000-8000-000000000002', name: 'Fixture B Renamed' });
-    expect((await listing()).Computers.find(({ ComputerHID }) => ComputerHID === seedHid(11))?.CompanyName)
+    expect((await listing()).Computers.find(({ ComputerHID }) => ComputerHID === `{${seedHid(11).toUpperCase()}}`)?.CompanyName)
       .toBe('Fixture B Renamed');
 
     const removed = await runControl('actions/remove-company', { companyId: '00000000-0000-4000-8000-000000000004' });
     expect(removed.detached).toEqual([seedHid(22), seedHid(23)]);
-    expect((await listing()).Total).toBe(19);
+    const afterRemoval = await listing();
+    expect(afterRemoval.Count).toBe(25);
+    expect(afterRemoval.Computers.filter(({ CompanyId, CompanyName }) => CompanyId === null && CompanyName === null))
+      .toHaveLength(4);
     expect((await readPage('host', '?pageSize=1')).total).toBe(25);
     await runControl('actions/rename-company', { companyId: '00000000-0000-4000-8000-000000000004', name: 'Gone' }, 404);
   });
@@ -411,10 +458,18 @@ describe('MSP360 emulator seed controls and faults', () => {
       hid: '{00000000-0000-4000-800A-0000000000FF}',
       info: { computerName: 'EXTRA', osName: 'Windows' },
       companyId: '00000000-0000-4000-8000-000000000001',
+      apps: ['rmm', 'backup', 'ra'],
     });
     expect((await readPage('host')).total).toBe(26);
-    const headers = { Token: await login() };
-    expect((await (await get('/api/Computers/0/1', headers)).json()).Total).toBe(22);
+    const headers = { Authorization: `Bearer ${await login()}` };
+    const extraRow = await (await get('/api/Computers/25/1', headers)).json();
+    expect(extraRow.Count).toBe(26);
+    expect(extraRow.Computers[0]).toMatchObject({
+      ComputerHID: '{00000000-0000-4000-800A-0000000000FF}',
+      OSTypeString: 'windows',
+      HasBackupApp: true,
+      Apps: [{ ApplicationId: 'rmm' }, { ApplicationId: 'backup' }, { ApplicationId: 'ra' }],
+    });
     await runControl('actions/host-offline', { hid: '00000000-0000-4000-800a-0000000000ff' });
     const extra = (await readPage('host', '?pageNumber=26&pageSize=1')).items[0];
     expect(extra.data[0]).toMatchObject({ computerName: 'EXTRA', computerState: 0 });
@@ -427,9 +482,9 @@ describe('MSP360 emulator seed controls and faults', () => {
     });
     expect(generated.hids).toEqual([1, 2, 3].map((n) => `00000000-0000-4000-800b-00000000000${n}`));
     expect((await readPage('host')).total).toBe(28);
-    expect((await (await get('/api/Computers/0/1', headers)).json()).Total).toBe(21);
-    await runControl('actions/configure', { backupPlatforms: 'all' });
-    expect((await (await get('/api/Computers/0/1', headers)).json()).Total).toBe(26);
+    expect((await (await get('/api/Computers/0/1', headers)).json()).Count).toBe(28);
+    await runControl('actions/configure', { backupPlatforms: 'windows' });
+    expect((await (await get('/api/Computers/0/1', headers)).json()).Count).toBe(21);
     await runControl('seed/computer', { hid: seedHid(1), info: { computerName: 'DUP', osName: 'Windows' } }, 409);
   });
 });

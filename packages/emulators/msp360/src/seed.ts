@@ -35,8 +35,10 @@ export const createSeedCompanies = (): Msp360SeedCompany[] =>
   ['A', 'B', 'C', 'D'].map((suffix, index) => companyRecord(`00000000-0000-4000-8000-00000000000${index + 1}`, `Fixture ${suffix}`));
 
 export type Msp360Platform = 'Windows' | 'Windows Server' | 'macOS' | 'Linux';
-/** `windows` rows are always listed; `extended` rows only when the listing is configured for every platform. */
+/** `extended` rows leave the Backup listing when it is narrowed to Windows; `none` rows are never listed. */
 export type BackupListing = 'windows' | 'extended' | 'none';
+/** Agent applications the Backup listing reports in `Apps`. */
+export type Msp360AppId = 'rmm' | 'backup' | 'ra';
 
 export interface Msp360SeedDisk {
   basic: { deviceId: string; pnpDeviceId: string; model: string; type: string; serial: string };
@@ -111,6 +113,7 @@ export interface Msp360SeedComputer {
   summary: Msp360SeedSummary;
   backupListing: BackupListing;
   companyId: string | null;
+  apps: Msp360AppId[];
 }
 
 const GIB = 1024 ** 3;
@@ -132,10 +135,8 @@ function companyIndexOf(number: number): number | null {
   return null;
 }
 
-function backupListingOf(number: number): BackupListing {
-  if (number === 17 || number === 18) return 'extended';
-  return companyIndexOf(number) === null ? 'none' : 'windows';
-}
+// Every seed computer runs the RMM agent; a few also run Backup, at least one per company.
+const BACKUP_AGENTS = [1, 2, 11, 19, 22];
 
 function disksOf(number: number, platform: Msp360Platform): Msp360SeedDisk[] {
   const volumes = isWindowsPlatform(platform) ? ['C:', 'D:'] : ['/', '/data'];
@@ -295,8 +296,9 @@ export function createSeedComputers(): Msp360SeedComputer[] {
       disks: disksOf(number, platform),
       software: softwareOf(number, platform),
       summary: summaryOf(number),
-      backupListing: backupListingOf(number),
+      backupListing: isWindowsPlatform(platform) ? 'windows' : 'extended',
       companyId: companyIndex === null ? null : companies[companyIndex].Id,
+      apps: BACKUP_AGENTS.includes(number) ? ['backup', 'rmm'] : ['rmm'],
     };
   });
 }

@@ -8,10 +8,13 @@ on port **4160**:
   attribution of computers, and licenses.
 
 Modeled from the published Agent and Managed Backup API specs stored with the
-[RMM plan](../../../ee/docs/plans/2026-12-28-msp360-rmm-integration/PRD.md)
-and from vendor Help. Nothing here was captured from a live MSP360 account.
-[../PROTOCOL_PARITY.md](../PROTOCOL_PARITY.md#msp360) lists what is documented
-and what is an emulator choice.
+[RMM plan](../../../ee/docs/plans/2026-12-28-msp360-rmm-integration/PRD.md),
+from vendor Help, and from read-only checks against a live MSP360 account. The
+checks set the wire shapes only: fleet ordering and page sizes, the per-HID
+envelope, HID formats, Backup authentication and the Backup computer listing.
+Every company, computer, version and state served here is synthetic.
+[../PROTOCOL_PARITY.md](../PROTOCOL_PARITY.md#msp360) lists what was observed
+live, what is documented and what is an emulator choice.
 
 ## Credentials and default data
 
@@ -26,11 +29,14 @@ The emulator starts with a usable dataset and needs **no control call**:
 - **Companies.** Four Backup companies, *Fixture A* to *Fixture D*.
 - **Computers.** 25 in the RMM fleet: 21 Windows, 2 macOS, 2 Linux.
   - The Windows computers belong to a company: ten to A, six to B, three to C
-    and two to D.
-  - Two cross-platform computers on B, H17 (macOS) and H18 (Linux), are left
-    out of the Windows-only Backup computer listing. `configure
-    backupPlatforms=all` lists them.
-  - H24 and H25 have no company.
+    and two to D. B also has H17 (macOS) and H18 (Linux).
+  - H24 (macOS) and H25 (Linux) have no company. The Backup listing shows them
+    with a `null` company id and name.
+  - The Backup listing serves all 25, as MSP360 does. `configure
+    backupPlatforms=windows` narrows it to the 21 Windows computers that have
+    a company, as the vendor method documents.
+- **Agents.** Every computer runs the RMM agent. H01, H02, H11, H19 and H22
+  also run the Backup agent, one or more per company.
 - **States.** Every state the integration reads appears at least once:
   - two computers offline with an aged sample;
   - two pending a reboot;
@@ -76,20 +82,25 @@ integration.
 
 | Route | Behaviour |
 | --- | --- |
-| `GET /api/v1/computers/stat/{host,hdd,software,summary}/latest` | The fleet walk. `pageNumber` (from 1) and `pageSize` (default 100) in; `{ items, total, pageNumber, pageSize }` out. `pageSize` echoes the size actually served, which `maxPageSize` caps. Each row is `{ id, time, header: { hid, computerName }, data: [...] }` with the HID upper-cased and braced. Computers with `null` software are left out of the software walk |
-| `GET /api/v1/computers/:hid/stat/{host,hdd,software,summary}/latest` | One computer as a one-row page. The HID matches with or without braces, in any case. An unknown HID answers 404 |
+| `GET /api/v1/computers/stat/{host,hdd,software,summary}/latest` | The fleet walk. `pageNumber` (from 1), `pageSize` (default 100) and an optional `orderBy` in; `{ items, total, pageNumber, pageSize }` out. A `pageSize` up to 200 is honoured and a larger one is served 50 rows; `maxPageSize` lowers the cap, and `pageSize` echoes the size served. `orderBy=hid` (or `header.hid`, any case) sorts by the HID string as published; any other field answers 500. Without `orderBy` rows come in seed order, which the `unstable-order` fault moves between requests. Each row is `{ id, time, header: { hid, computerName }, data: [...] }`. Computers with `null` software are left out of the software walk |
+| `GET /api/v1/computers/:hid/stat/{host,hdd,software,summary}/latest` | One computer as `{ aggregations: [], data: [row], total }`. The HID must be sent exactly as published; any other casing or bracing answers 404, as does an unknown HID. A known computer with nothing of that kind answers with an empty `data` |
 | `POST /api/Provider/Login` | JSON `{ UserName, Password }` in, `{ access_token }` out, valid for 3600 s. Wrong credentials answer 401 and a malformed body answers 400 |
 | `GET /api/Companies` | Every company, unpaged |
-| `GET /api/Computers/:offset/:count` | Paged in the path; `{ Computers: [{ ComputerHID, CompanyName }], Total }`. Lists only Windows computers that have a company, unless `configure backupPlatforms=all` |
+| `GET /api/Computers/:offset/:count` | Paged in the path; `{ Computers, Count }`, where `Count` is the full listing size. Each row is `{ ComputerHID, CompanyId, CompanyName, OSTypeString, HasBackupApp, Apps: [{ ApplicationId, Version, Online }] }`. Lists every computer; a computer without a company has `null` `CompanyId` and `CompanyName`. `OSTypeString` is `windows`, `apple` or `linux`, and `ApplicationId` is `rmm`, `backup` or `ra`. `configure backupPlatforms=windows` lists only Windows computers that have a company |
 | `GET /api/Licenses` | Synthetic license rows. `isAvailable=true` returns only the untaken ones |
+
+HID formats follow MSP360 on both APIs: Windows computers are published
+upper-cased and braced, other platforms bare and lower-cased. The Backup
+`ComputerHID` is the same string as the RMM `header.hid`.
 
 Authentication:
 
 - **Agent API:** needs `Authorization: Bearer <RMM token>`. A request that
   carries a `Token` header is refused.
-- **Backup API:** needs the login token in exactly one header, `Token: <token>`
-  (the default) or `Authorization: Bearer <token>`. `configure
-  backupAuthHeader` chooses which one, and the other is refused.
+- **Backup API:** needs the login token in exactly one header,
+  `Authorization: Bearer <token>` (the default, as MSP360 accepts) or
+  `Token: <token>`. `configure backupAuthHeader` chooses which one, and the
+  other is refused.
 - A missing, unknown, revoked or expired token answers 401.
 
 Error bodies:
@@ -106,19 +117,19 @@ algasim state  msp360 hosts
 algasim seed   msp360 company -p '{"name":"Acme Rockets"}'
 algasim seed   msp360 computer -p '{"companyId":"<company id>","info":{"computerName":"WS-900","osName":"Windows"}}'
 algasim action msp360 host-offline -p '{"hid":"00000000-0000-4000-800a-000000000001"}'
-algasim action msp360 configure -p '{"backupPlatforms":"all","maxPageSize":5}'
+algasim action msp360 configure -p '{"backupPlatforms":"windows","maxPageSize":5}'
 algasim clock  advance 1h
 algasim action msp360 update-host -p '{"hid":"00000000-0000-4000-800a-000000000001","patch":{}}'
 ```
 
 | Kind | Name | What it does |
 | --- | --- | --- |
-| action | `configure` | Sets the RMM token and its lifetime in seconds from this call (`null` never expires), the Backup username and password, and the Backup header mode (`Token` or `Bearer`). Also sets `backupPlatforms` (`windows` or `all`) and `maxPageSize` |
+| action | `configure` | Sets the RMM token and its lifetime in seconds from this call (`null` never expires), the Backup username and password, and the Backup header mode (`Bearer`, the default, or `Token`). Also sets `backupPlatforms` (`all`, the default, or `windows`) and `maxPageSize` (default 200) |
 | action | `revoke-tokens` | Every Backup login token answers 401 from now on. The RMM token is configured, not exchanged, so rotate or expire it with `configure` |
 | seeder | `company` | Adds a company, with an optional `id`; `count` adds many. Names may repeat, which is the ambiguous-name case |
 | action | `rename-company` | Renames a company: the rename a rediscovery must survive without losing its client mapping |
-| action | `remove-company` | The "customer left" path. The company's computers leave the Backup listing but stay in the RMM fleet |
-| seeder | `computer` | Adds a computer. `info` needs `computerName` and `osName`. Optional: `hid`, `companyId`, `backupListing` (`windows`, `extended` or `none`), `statTime`, `disks`, `software` and `summary`; `count` adds many |
+| action | `remove-company` | The "customer left" path. The company's computers stay in the RMM fleet and in the Backup listing, without a company |
+| seeder | `computer` | Adds a computer. `info` needs `computerName` and `osName`. Optional: `hid`, `companyId`, `backupListing` (`windows`; `extended`, left out of a Windows-only listing; or `none`, never listed), `apps` (default `["rmm"]`), `statTime`, `disks`, `software` and `summary`; `count` adds many |
 | action | `host-offline` / `host-online` | Flips host and summary state, stamping a new sample. `sampleMinutesAgo` backdates the offline sample |
 | action | `set-pending-reboot` | Sets summary `pendingReboot` to `true`, `false` or `null` |
 | action | `set-smart-state` | Sets the summary SMART state string, such as `Ok` or `Critical`, or `null` for unknown |
@@ -130,10 +141,11 @@ algasim action msp360 update-host -p '{"hid":"00000000-0000-4000-800a-0000000000
 | fault | `rate-limit` | The next N requests on either API answer 429 with `Retry-After` |
 | fault | `operation-fault` | Fails one operation N times, with any status and that API's error body. Takes an operation (e.g. `GET /api/Computers/:offset/:count`), a trailing-`*` prefix or `*` |
 | fault | `slow-stat` | Delays fleet and per-HID stat responses by N ms, for every kind or only the listed ones |
-| fault | `total-drift` | Fleet `total` and Backup `Total` grow from the second page onwards |
+| fault | `total-drift` | Fleet `total` and Backup `Count` grow from the second page onwards |
 | fault | `duplicate-ids` | Every page after the first repeats the first row |
+| fault | `unstable-order` | The default fleet order moves by one row on every request, as MSP360's does, so offset paging repeats some HIDs and skips others. `orderBy=hid` is unaffected |
 | fault | `malformed-page` | Fleet `items` and Backup `Computers` come back as a string |
-| fault | `backup-listing-windows-only` | Keeps the Backup listing Windows-only even with `backupPlatforms=all` |
+| fault | `backup-listing-windows-only` | Narrows the Backup listing to Windows computers with a company even with `backupPlatforms=all` |
 | fault | `hid-shape-mismatch` | Serves the published flat stat rows, without the HID envelope |
 
 **How samples move.** A row's `time` is that computer's latest hourly sample.
@@ -154,14 +166,15 @@ State views:
 
 - `config`: secrets masked, plus the RMM token expiry and live Backup sessions.
 - `companies`
-- `hosts`: one row per computer, with its company, Backup listing, sample time,
-  states and alert counts.
+- `hosts`: one row per computer, with its company, Backup listing, apps, sample
+  time, states and alert counts.
 - `faults`
 
 ## Tests
 
 - Wire contract: [`tests/rest.test.ts`](tests/rest.test.ts). Covers both
-  authentication schemes, fleet and per-HID walks, Backup paging, licenses,
+  authentication schemes, ordered and unordered fleet walks, per-HID reads,
+  the Backup listing and its paging, licenses,
   sample stamping and every fault.
 - Scenario: [`tests/scenario.test.ts`](tests/scenario.test.ts). Runs the
   lifecycle scenario on an isolated host, repeats it after a reset, and checks

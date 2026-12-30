@@ -41,6 +41,7 @@ function presentConfig(core: Msp360EmulatorCore) {
 
 const Hid = z.string().min(1);
 const BackupListing = z.enum(['windows', 'extended', 'none']);
+const Apps = z.array(z.enum(['rmm', 'backup', 'ra']));
 const HostInfo = z.object({ computerName: z.string().min(1), osName: z.string().min(1) }).passthrough();
 const SummaryState = z.object({
   title: z.string(),
@@ -109,6 +110,7 @@ const HostPatchSchema = z.object({
   statTime: z.iso.datetime().optional(),
   companyId: z.string().min(1).nullable().optional(),
   backupListing: BackupListing.optional(),
+  apps: Apps.optional(),
   disks: z.array(Disk).optional(),
   software: z.array(SoftwareRow).nullable().optional(),
 }).strict();
@@ -119,7 +121,7 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
   reg.action({
     name: 'configure',
     description:
-      'Set the accepted RMM bearer and its lifetime in seconds from now (null never expires), the Backup API username/password, the Backup header mode (Token or Bearer), whether the Backup computer listing stays Windows-only or lists every platform, and maxPageSize — the largest fleet page served whatever pageSize was asked for, echoed in the envelope',
+      'Set the accepted RMM bearer and its lifetime in seconds from now (null never expires), the Backup API username/password, the Backup header mode (Bearer, the default and live behaviour, or Token), whether the Backup computer listing serves every computer (all, the default and live behaviour) or only Windows computers with a company (windows), and maxPageSize — the largest fleet page honoured (default 200); a larger pageSize is served 50 rows, or maxPageSize if smaller, and the envelope echoes the served size',
     params: z.object({
       rmmToken: z.string().min(1).optional(),
       rmmTokenLifetimeSeconds: z.number().int().min(1).max(31_536_000).nullable().optional(),
@@ -170,7 +172,7 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
 
   reg.action({
     name: 'remove-company',
-    description: 'Remove a Backup company. Its computers leave the Backup listing but stay in the RMM fleet, so Alga must keep their assets',
+    description: 'Remove a Backup company. Its computers stay in the RMM fleet and in the Backup listing without a company, so Alga must keep their assets',
     params: z.object({ companyId: z.string().min(1) }),
     run: ({ companyId }) => control(() => core.removeCompany(companyId)),
   });
@@ -180,13 +182,14 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
   reg.seeder({
     name: 'computer',
     description:
-      'Add a computer (hid optional; host `info` needs computerName and osName) with optional companyId, backupListing (default: windows for a Windows computer with a company, extended for other platforms, none without a company), statTime, disks, software (null omits it from the software walk) and summary; `count` seeds that many numbered computers with generated HIDs',
+      'Add a computer (hid optional; host `info` needs computerName and osName) with optional companyId, backupListing (default: windows for a Windows computer, extended for other platforms, which leave a Windows-only listing; none is never listed), apps (agents the Backup listing reports, default [rmm]), statTime, disks, software (null omits it from the software walk) and summary; `count` seeds that many numbered computers with generated HIDs',
     params: z.object({
       hid: Hid.optional(),
       count: z.number().int().min(1).max(5000).optional(),
       info: HostInfo,
       companyId: z.string().min(1).nullable().optional(),
       backupListing: BackupListing.optional(),
+      apps: Apps.optional(),
       statTime: z.iso.datetime().optional(),
       disks: z.array(Disk).optional(),
       software: z.array(SoftwareRow).nullable().optional(),
@@ -272,7 +275,7 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
   reg.action({
     name: 'update-host',
     description:
-      'Patch a computer: shallow-merge host `info` and `summary` (summary.alerts replaces the list, so [] clears it), or set statTime, companyId, backupListing, disks or software. Stamps a new sample now unless the patch sets statTime; an empty patch just stamps a new sample',
+      'Patch a computer: shallow-merge host `info` and `summary` (summary.alerts replaces the list, so [] clears it), or set statTime, companyId, backupListing, apps, disks or software. Stamps a new sample now unless the patch sets statTime; an empty patch just stamps a new sample',
     params: z.object({ hid: Hid, patch: HostPatchSchema }),
     run: ({ hid, patch }) => control(() => ({ computer: core.updateHost(hid, patch as HostPatch) })),
   });
@@ -334,7 +337,7 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
 
   reg.fault({
     name: 'total-drift',
-    description: 'Inflate the fleet `total` and Backup `Total` from the second page onwards, so a walk cannot prove it read everything',
+    description: 'Inflate the fleet `total` and Backup `Count` from the second page onwards, so a walk cannot prove it read everything',
     params: z.object({ by: z.number().int().min(1).max(10_000).default(1) }),
     arm: ({ by }) => { core.faults.totalDrift = by ?? 1; },
     disarm: () => { core.faults.totalDrift = 0; },
@@ -349,6 +352,14 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
   });
 
   reg.fault({
+    name: 'unstable-order',
+    description: 'Rotate the default fleet order on every request, as MSP360 does without `orderBy`, so offset paging repeats some HIDs and skips others. `orderBy=hid` is unaffected',
+    params: z.object({}),
+    arm: () => { core.faults.unstableOrder = true; },
+    disarm: () => { core.faults.unstableOrder = false; },
+  });
+
+  reg.fault({
     name: 'malformed-page',
     description: 'Serve fleet `items` and Backup `Computers` as a string instead of an array',
     params: z.object({}),
@@ -358,7 +369,7 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
 
   reg.fault({
     name: 'backup-listing-windows-only',
-    description: 'Drop non-Windows rows from the Backup computer listing even when configure lists every platform, as the vendor method documents',
+    description: 'Narrow the Backup computer listing to Windows computers with a company even when configure lists every computer, as the vendor method documents',
     params: z.object({}),
     arm: () => { core.faults.backupListingWindowsOnly = true; },
     disarm: () => { core.faults.backupListingWindowsOnly = false; },
@@ -386,13 +397,14 @@ export function register(reg: ControlRegistry, core: Msp360EmulatorCore): void {
   });
   reg.stateView({
     name: 'hosts',
-    description: 'Computers with company attribution, Backup listing, sample time, states and alert counts',
-    get: () => core.computers.map(({ hid, info, companyId, backupListing, statTime, software, summary }) => ({
+    description: 'Computers with company attribution, Backup listing and apps, sample time, states and alert counts',
+    get: () => core.computers.map(({ hid, info, companyId, backupListing, apps, statTime, software, summary }) => ({
       hid,
       computerName: info.computerName,
       osName: info.osName,
       companyId,
       backupListing,
+      apps,
       statTime,
       hostState: info.computerState,
       summaryState: summary.computerState,
