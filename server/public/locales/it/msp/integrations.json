@@ -4579,7 +4579,19 @@
             "label": "Stato SMART critico",
             "help": "Uno stato SMART critico verificato persiste oltre il periodo di tolleranza."
           }
-        }
+        },
+        "unresolvedHosts": "Host non associati",
+        "unresolvedHostsDescription": "Questi computer MSP360 non appartengono a un’azienda associata, quindi Alga non ha creato alcun asset per loro.",
+        "unresolvedDeviceColumn": "Dispositivo",
+        "unresolvedOsColumn": "Sistema operativo",
+        "unresolvedAvailableColumn": "Controllo remoto disponibile",
+        "unresolvedLastSeenColumn": "Ultima visualizzazione",
+        "unresolvedReasonColumn": "Motivo",
+        "unresolvedReasonNoBackup": "Il servizio backup non ha registrazioni per questo computer.",
+        "unresolvedReasonCompany": "La sua azienda MSP360 non è stata associata a un cliente.",
+        "unresolvedReasonClient": "La sua azienda non è associata o la sincronizzazione degli asset è disattivata per essa.",
+        "unresolvedTruncated": "L’elenco è limitato e potrebbe non mostrare tutti gli host non associati.",
+        "unresolvedHiddenDetails": "I dettagli degli host richiedono l’accesso a tutti i clienti."
       }
     },
     "sso": {

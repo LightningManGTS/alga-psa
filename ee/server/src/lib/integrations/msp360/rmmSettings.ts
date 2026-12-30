@@ -1,4 +1,6 @@
 export const MSP360_SOFTWARE_PER_RUN_DEFAULT = 50;
+export const MSP360_SOFTWARE_PER_RUN_MAX = 500;
+export const MSP360_GRACE_MINUTES_MAX = 7 * 24 * 60;
 export const MSP360_INLINE_SOFTWARE_LIMIT = 3;
 export const MSP360_ALERT_SIGNAL_IDS = [
   'HOST_OFFLINE',
@@ -55,7 +57,7 @@ export function parseMsp360Settings(raw: unknown): Msp360Settings {
   const softwarePerRun = Number(own.softwarePerRun);
   return {
     softwarePerRun: Number.isFinite(softwarePerRun)
-      ? Math.min(500, Math.max(0, Math.round(softwarePerRun)))
+      ? Math.min(MSP360_SOFTWARE_PER_RUN_MAX, Math.max(0, Math.round(softwarePerRun)))
       : MSP360_SOFTWARE_PER_RUN_DEFAULT,
     includePatchCounts: own.includePatchCounts !== false,
   };
@@ -75,7 +77,7 @@ export function parseMsp360AlertSettings(raw: unknown): Msp360AlertSettings {
     return [id, {
       enabled: current.enabled === true,
       graceMinutes: Number.isFinite(grace)
-        ? Math.min(7 * 24 * 60, Math.max(0, Math.round(grace)))
+        ? Math.min(MSP360_GRACE_MINUTES_MAX, Math.max(0, Math.round(grace)))
         : fallback.graceMinutes,
     }];
   })) as Msp360AlertSettings;

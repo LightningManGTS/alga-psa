@@ -24,10 +24,21 @@ const report = (data: Record<string, unknown>[], overrides: Partial<Msp360StatRe
 });
 
 describe('MSP360 company attribution', () => {
+  const computer = (hid: string, companyName: string | null): Msp360BackupComputer => ({
+    hid,
+    vendorHid: hid,
+    companyId: null,
+    companyName,
+    os: null,
+    lastActivity: null,
+    remoteManagementAvailable: null,
+    backupInstalled: null,
+    applications: [],
+  });
   const computers: Msp360BackupComputer[] = [
-    { hid: '00000000-0000-4000-800a-000000000001', companyName: 'Fixture A' },
-    { hid: '00000000-0000-4000-800a-000000000002', companyName: 'Missing Co' },
-    { hid: '00000000-0000-4000-800a-000000000003', companyName: 'Duplicate Co' },
+    computer('00000000-0000-4000-800a-000000000001', 'Fixture A'),
+    computer('00000000-0000-4000-800a-000000000002', 'Missing Co'),
+    computer('00000000-0000-4000-800a-000000000003', 'Duplicate Co'),
   ];
 
   it('resolves only exact unique names and keeps missing or ambiguous names unresolved', () => {
@@ -38,7 +49,7 @@ describe('MSP360 company attribution', () => {
     ], computers);
 
     expect(resolved.get(computers[0].hid)).toEqual({
-      status: 'resolved', companyId: '00000000-0000-4000-8000-000000000001', companyName: 'Fixture A',
+      status: 'resolved', companyId: '00000000-0000-4000-8000-000000000001', companyName: 'Fixture A', reason: 'unique_name',
     });
     expect(resolved.get(computers[1].hid)).toMatchObject({ status: 'unmatched', companyId: null });
     expect(resolved.get(computers[2].hid)).toMatchObject({ status: 'ambiguous', companyId: null });

@@ -6,10 +6,11 @@ import type { ColumnDefinition, IClient } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import {
   SettingsField,
@@ -22,7 +23,8 @@ import { QuickAddClient } from '@alga-psa/clients/components';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useClientNames } from '@alga-psa/ui/hooks/useClientNames';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmDeviceSyncSettings } from '@alga-psa/integrations/components/settings/integrations/RmmDeviceSyncSettings';
 import { RmmAlertAutomationSettings } from '@alga-psa/integrations/components/settings/integrations/RmmAlertAutomationSettings';
@@ -38,6 +40,9 @@ import {
   updateMsp360Mapping,
 } from '../../../lib/actions/integrations/msp360Actions';
 import {
+  MSP360_GRACE_MINUTES_MAX, MSP360_SOFTWARE_PER_RUN_DEFAULT, MSP360_SOFTWARE_PER_RUN_MAX,
+} from '../../../lib/integrations/msp360/rmmSettings';
+import {
   Msp360ConnectionFields,
   emptyMsp360ConnectionDraft,
   hasUnsavedMsp360Credentials,
@@ -48,7 +53,24 @@ import {
 type SettingsResult = Awaited<ReturnType<typeof getMsp360Settings>>;
 type Settings = Extract<SettingsResult, { success: true }>['data'];
 type Mapping = Settings['mappings'][number];
+type SyncResult = Extract<Awaited<ReturnType<typeof syncMsp360DevicesAction>>, { success: true }>['data'];
+type UnresolvedHost = SyncResult['unmappedHosts'][number];
 type AlertSignal = 'HOST_OFFLINE' | 'PENDING_REBOOT' | 'ACTIVE_ALERT' | 'CRITICAL_SMART';
+
+const UNRESOLVED_REASONS: Record<UnresolvedHost['reason'], { key: string; defaultValue: string }> = {
+  no_backup_record: {
+    key: 'integrations.rmm.msp360.unresolvedReasonNoBackup',
+    defaultValue: 'No backup record for this computer.',
+  },
+  unresolved_company: {
+    key: 'integrations.rmm.msp360.unresolvedReasonCompany',
+    defaultValue: 'Its MSP360 company could not be matched to one client.',
+  },
+  client_not_enabled: {
+    key: 'integrations.rmm.msp360.unresolvedReasonClient',
+    defaultValue: 'Its company is not mapped, or asset sync is disabled for it.',
+  },
+};
 
 const ALERT_SIGNALS: Array<{ id: AlertSignal; label: string; help: string }> = [
   { id: 'HOST_OFFLINE', label: 'Host offline', help: 'A verified offline state persists beyond its grace period.' },
@@ -59,20 +81,21 @@ const ALERT_SIGNALS: Array<{ id: AlertSignal; label: string; help: string }> = [
 
 export default function Msp360IntegrationSettings({ onConnectionChange }: { onConnectionChange?: () => void }): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
+  const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const { renderQuickAddClient } = useQuickAddClient();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [connection, setConnection] = useState<Msp360ConnectionDraft>(() => emptyMsp360ConnectionDraft());
-  const [softwarePerRun, setSoftwarePerRun] = useState('50');
+  /** Undefined while the field is empty; saving then keeps the stored value. */
+  const [softwarePerRun, setSoftwarePerRun] = useState<number | undefined>(MSP360_SOFTWARE_PER_RUN_DEFAULT);
   const [includePatchCounts, setIncludePatchCounts] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [mappingFilter, setMappingFilter] = useState('all');
-  const [page, setPage] = useState(1);
   const [createClientFor, setCreateClientFor] = useState<Mapping | null>(null);
   const [move, setMove] = useState<{ mapping: Mapping; clientId: string } | null>(null);
   const [alertDraft, setAlertDraft] = useState<Settings['alerts'] | null>(null);
+  const [unresolved, setUnresolved] = useState<{ total: number; hosts: UnresolvedHost[]; truncated: boolean } | null>(null);
   const { clients: pendingClients } = useClientNames(move ? [move.clientId] : [], searchClientsForPicker);
 
   const load = useCallback(async () => {
@@ -85,7 +108,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
       backupAuthHeader: stored.backupAuthHeader,
       requestsPerMinute: stored.requestsPerMinute,
     }));
-    setSoftwarePerRun(String(result.data.settings.softwarePerRun));
+    setSoftwarePerRun(result.data.settings.softwarePerRun);
     setIncludePatchCounts(result.data.settings.includePatchCounts);
     setAlertDraft(result.data.alerts);
     onConnectionChange?.();
@@ -152,13 +175,28 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     backupPassword: '',
   }));
   const mappings = settings?.mappings ?? [];
-  const filteredMappings = mappings.filter(mapping => {
-    const matchesQuery = `${mapping.external_organization_name} ${mapping.external_organization_id}`
-      .toLowerCase().includes(query.trim().toLowerCase());
-    return matchesQuery && (mappingFilter === 'all' ||
-      (mappingFilter === 'mapped' ? Boolean(mapping.client_id) : !mapping.client_id));
+  const list = useListController({
+    id: 'msp360-company',
+    search: { placeholder: t('integrations.rmm.msp360.searchCompanies', { defaultValue: 'Search companies' }) },
+    filters: [
+      selectFilter({
+        key: 'mapping',
+        name: t('integrations.rmm.msp360.mappingStatus', { defaultValue: 'Mapping status' }),
+        options: [
+          { value: 'all', label: t('integrations.rmm.msp360.allCompanies', { defaultValue: 'All companies' }) },
+          { value: 'mapped', label: t('integrations.rmm.msp360.mapped', { defaultValue: 'Mapped' }) },
+          { value: 'unmapped', label: t('integrations.rmm.msp360.unmapped', { defaultValue: 'Unmapped' }) },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'msp360.' },
+    rows: mappings,
+    match: (mapping, { search, values }) => (values.mapping === 'all' || Boolean(mapping.client_id) === (values.mapping === 'mapped'))
+      && `${mapping.external_organization_name} ${mapping.external_organization_id}`.toLowerCase().includes(search.trim().toLowerCase()),
   });
 
+  const when = (value: string) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short' });
   const columns: ColumnDefinition<Mapping>[] = [
     {
       title: t('integrations.rmm.msp360.companyColumn', { defaultValue: 'MSP360 company' }),
@@ -230,8 +268,56 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
       dataIndex: 'last_synced_at',
       minWidth: '140px',
       render: value => value
-        ? new Date(String(value)).toLocaleString()
+        ? when(String(value))
         : t('integrations.rmm.msp360.never', { defaultValue: 'Never' }),
+    },
+  ];
+
+  const unknown = tCommon('common.unknown', { defaultValue: 'Unknown' });
+  const unresolvedColumns: ColumnDefinition<UnresolvedHost>[] = [
+    {
+      title: t('integrations.rmm.msp360.unresolvedDeviceColumn', { defaultValue: 'Device' }),
+      dataIndex: 'name',
+      minWidth: '190px',
+      sortable: false,
+      render: (_value, host) => <div className="min-w-0">
+        <div className="text-sm font-medium">{host.name ?? host.hid}</div>
+        {host.name && <div className="text-xs text-muted-foreground">{host.hid}</div>}
+      </div>,
+    },
+    {
+      title: t('integrations.rmm.msp360.unresolvedOsColumn', { defaultValue: 'Operating system' }),
+      dataIndex: 'os',
+      minWidth: '150px',
+      sortable: false,
+      render: (_value, host) => host.os ?? unknown,
+    },
+    {
+      title: t('integrations.rmm.msp360.unresolvedAvailableColumn', { defaultValue: 'Remote control available' }),
+      dataIndex: 'available',
+      minWidth: '150px',
+      sortable: false,
+      render: (_value, host) => (host.available === null
+        ? unknown
+        : host.available
+          ? tCommon('common.yes', { defaultValue: 'Yes' })
+          : tCommon('common.no', { defaultValue: 'No' })),
+    },
+    {
+      title: t('integrations.rmm.msp360.unresolvedLastSeenColumn', { defaultValue: 'Last seen' }),
+      dataIndex: 'lastSeenAt',
+      minWidth: '150px',
+      sortable: false,
+      render: (_value, host) => (host.lastSeenAt ? when(host.lastSeenAt) : unknown),
+    },
+    {
+      title: t('integrations.rmm.msp360.unresolvedReasonColumn', { defaultValue: 'Reason' }),
+      dataIndex: 'reason',
+      minWidth: '230px',
+      sortable: false,
+      render: (_value, host) => t(UNRESOLVED_REASONS[host.reason].key, {
+        defaultValue: UNRESOLVED_REASONS[host.reason].defaultValue,
+      }),
     },
   ];
 
@@ -276,8 +362,8 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
           label={t('integrations.rmm.msp360.softwarePerRun', { defaultValue: 'Software inventories per scheduled run' })}
           htmlFor="msp360-software-per-run"
         >
-          <Input id="msp360-software-per-run" type="number" min={0} max={500} step={1}
-            value={softwarePerRun} onChange={event => setSoftwarePerRun(event.target.value)} disabled={busy || !settings} />
+          <NumericInput id="msp360-software-per-run" maxDecimals={0} min={0} max={MSP360_SOFTWARE_PER_RUN_MAX}
+            value={softwarePerRun} onChange={setSoftwarePerRun} disabled={busy || !settings} />
         </SettingsField>
         <SettingsSwitchField
           id="msp360-include-patch-counts"
@@ -293,7 +379,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
           <Button id="msp360-save" disabled={busy || !settings} onClick={() => void perform(
             () => saveMsp360Configuration({
               ...msp360ConnectionInput('rmm', connection),
-              softwarePerRun: Number(softwarePerRun),
+              softwarePerRun: softwarePerRun ?? settings?.settings.softwarePerRun ?? MSP360_SOFTWARE_PER_RUN_DEFAULT,
               includePatchCounts,
             }),
             data => {
@@ -354,46 +440,61 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
           </Button>
           <Button id="msp360-sync-devices" type="button" variant="outline"
             disabled={!canReadApi || !settings?.isActive || !mappings.some(mapping => mapping.client_id && mapping.auto_sync_assets)}
-            onClick={() => void perform(syncMsp360DevicesAction, data => t('integrations.rmm.msp360.synced', {
-              defaultValue: '{{created}} created, {{updated}} updated, {{failed}} failed; {{unmapped}} hosts left unmapped.',
-              created: data.created,
-              updated: data.updated,
-              failed: data.failed + data.softwareFailed,
-              unmapped: data.unmapped,
-            }))}>
+            onClick={() => void perform(syncMsp360DevicesAction, data => {
+              setUnresolved({
+                total: data.unmapped,
+                hosts: data.unmappedHosts,
+                truncated: data.unmappedReportTruncated,
+              });
+              return t('integrations.rmm.msp360.synced', {
+                defaultValue: '{{created}} created, {{updated}} updated, {{failed}} failed; {{unmapped}} hosts left unmapped.',
+                created: data.created,
+                updated: data.updated,
+                failed: data.failed + data.softwareFailed,
+                unmapped: data.unmapped,
+              });
+            })}>
             {t('integrations.rmm.msp360.syncDevices', { defaultValue: 'Sync devices now' })}
           </Button>
         </SettingsRow>
-        <SettingsRow>
-          <Input id="msp360-company-search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }}
-            containerClassName="min-w-0 flex-[1_1_12rem] sm:max-w-sm"
-            aria-label={t('integrations.rmm.msp360.searchCompanies', { defaultValue: 'Search companies' })}
-            placeholder={t('integrations.rmm.msp360.searchCompanies', { defaultValue: 'Search companies' })} />
-          <CustomSelect id="msp360-mapping-filter" value={mappingFilter}
-            placeholder={t('integrations.rmm.msp360.mappingStatus', { defaultValue: 'Mapping status' })}
-            onValueChange={value => { setMappingFilter(value); setPage(1); }}
-            options={[
-              { value: 'all', label: t('integrations.rmm.msp360.allCompanies', { defaultValue: 'All companies' }) },
-              { value: 'mapped', label: t('integrations.rmm.msp360.mapped', { defaultValue: 'Mapped' }) },
-              { value: 'unmapped', label: t('integrations.rmm.msp360.unmapped', { defaultValue: 'Unmapped' }) },
-            ]} />
-          <div className="flex min-h-control items-center text-sm text-muted-foreground">
-            {t('integrations.rmm.msp360.mappingCount', {
+        <ListFilterToolbar
+          controller={list}
+          end={(
+            <span className="text-sm text-muted-foreground">{t('integrations.rmm.msp360.mappingCount', {
               defaultValue: '{{mapped}} of {{total}} companies mapped',
               mapped: mappings.filter(mapping => mapping.client_id).length,
               total: mappings.length,
-            })}
-          </div>
-        </SettingsRow>
+            })}</span>
+          )}
+        />
         {!settings ? <p className="text-sm text-muted-foreground">
           {t('integrations.rmm.msp360.loading', { defaultValue: 'Loading companies…' })}
         </p> : mappings.length === 0 ? <p className="text-sm text-muted-foreground">
           {t('integrations.rmm.msp360.emptyCompanies', { defaultValue: 'No companies found. Test the connection, then discover companies.' })}
-        </p> : filteredMappings.length === 0 ? <p className="text-sm text-muted-foreground">
+        </p> : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">
           {t('integrations.rmm.msp360.noMatches', { defaultValue: 'No companies match your search or filter.' })}
-        </p> : <DataTable id="msp360-company-mappings" data={filteredMappings} columns={columns}
-          pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
+        </p> : <DataTable id="msp360-company-mappings" columns={columns} pagination {...list.table} />}
       </SettingsSection>
+
+      {unresolved && unresolved.total > 0 && <SettingsSection
+        title={t('integrations.rmm.msp360.unresolvedHosts', { defaultValue: 'Unresolved hosts' })}
+        description={t('integrations.rmm.msp360.unresolvedHostsDescription', {
+          defaultValue: 'These MSP360 computers did not join a mapped company, so Alga wrote no asset for them.',
+        })}
+      >
+        {unresolved.hosts.length === 0 ? <p className="text-sm text-muted-foreground">
+          {t('integrations.rmm.msp360.unresolvedHiddenDetails', {
+            defaultValue: 'Host details need account-wide client access.',
+          })}
+        </p> : <>
+          <DataTable id="msp360-unresolved-hosts" data={unresolved.hosts} columns={unresolvedColumns} />
+          {unresolved.truncated && <p className="text-sm text-muted-foreground">
+            {t('integrations.rmm.msp360.unresolvedTruncated', {
+              defaultValue: 'The list is capped and may not show every unresolved host.',
+            })}
+          </p>}
+        </>}
+      </SettingsSection>}
 
       {credentialsSaved && settings?.isActive && <RmmDeviceSyncSettings provider="msp360" onSaved={() => void load()} />}
       {credentialsSaved && settings?.isActive && settings.integrationId
@@ -422,20 +523,17 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
               <Label htmlFor={`msp360-grace-${signal.id}`} className="whitespace-nowrap text-sm text-muted-foreground">
                 {t('integrations.rmm.msp360.graceMinutes', { defaultValue: 'Grace (minutes)' })}
               </Label>
-              <Input
+              <NumericInput
                 id={`msp360-grace-${signal.id}`}
-                type="number"
+                maxDecimals={0}
                 min={0}
-                max={10080}
-                value={String(value.graceMinutes)}
+                max={MSP360_GRACE_MINUTES_MAX}
+                value={value.graceMinutes}
                 disabled={busy || !alertDraft || !value.enabled}
-                onChange={event => {
-                  const minutes = Math.max(0, Math.min(10080, Math.round(Number(event.target.value) || 0)));
-                  setAlertDraft(draft => draft && ({
-                    ...draft,
-                    [signal.id]: { ...value, graceMinutes: minutes },
-                  }));
-                }}
+                onChange={minutes => setAlertDraft(draft => draft && ({
+                  ...draft,
+                  [signal.id]: { ...value, graceMinutes: minutes ?? 0 },
+                }))}
               />
             </div>
           </div>;

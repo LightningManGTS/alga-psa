@@ -4602,7 +4602,19 @@
             "label": "⟦Ƈřīŧīƈȧŀ ŞḾȦŘŦ şŧȧŧḗ⟧",
             "help": "⟦Ȧ ṽḗřīƒīḗḓ ƈřīŧīƈȧŀ ŞḾȦŘŦ şŧȧŧḗ ƥḗřşīşŧş ƀḗẏȯƞḓ īŧş ɠřȧƈḗ ƥḗřīȯḓ.⟧"
           }
-        }
+        },
+        "unresolvedHosts": "⟦Ŭƞřḗşȯŀṽḗḓ ħȯşŧş⟧",
+        "unresolvedHostsDescription": "⟦Ŧħḗşḗ ḾŞƤ360 ƈȯḿƥŭŧḗřş ḓīḓ ƞȯŧ ĵȯīƞ ȧ ḿȧƥƥḗḓ ƈȯḿƥȧƞẏ, şȯ Ȧŀɠȧ ẇřȯŧḗ ƞȯ ȧşşḗŧ ƒȯř ŧħḗḿ.⟧",
+        "unresolvedDeviceColumn": "⟦Ḓḗṽīƈḗ⟧",
+        "unresolvedOsColumn": "⟦Ȯƥḗřȧŧīƞɠ şẏşŧḗḿ⟧",
+        "unresolvedAvailableColumn": "⟦Řḗḿȯŧḗ ƈȯƞŧřȯŀ ȧṽȧīŀȧƀŀḗ⟧",
+        "unresolvedLastSeenColumn": "⟦Ŀȧşŧ şḗḗƞ⟧",
+        "unresolvedReasonColumn": "⟦Řḗȧşȯƞ⟧",
+        "unresolvedReasonNoBackup": "⟦Ƞȯ ƀȧƈķŭƥ řḗƈȯřḓ ƒȯř ŧħīş ƈȯḿƥŭŧḗř.⟧",
+        "unresolvedReasonCompany": "⟦Īŧş ḾŞƤ360 ƈȯḿƥȧƞẏ ƈȯŭŀḓ ƞȯŧ ƀḗ ḿȧŧƈħḗḓ ŧȯ ȯƞḗ ƈŀīḗƞŧ.⟧",
+        "unresolvedReasonClient": "⟦Īŧş ƈȯḿƥȧƞẏ īş ƞȯŧ ḿȧƥƥḗḓ, ȯř ȧşşḗŧ şẏƞƈ īş ḓīşȧƀŀḗḓ ƒȯř īŧ.⟧",
+        "unresolvedTruncated": "⟦Ŧħḗ ŀīşŧ īş ƈȧƥƥḗḓ ȧƞḓ ḿȧẏ ƞȯŧ şħȯẇ ḗṽḗřẏ ŭƞřḗşȯŀṽḗḓ ħȯşŧ.⟧",
+        "unresolvedHiddenDetails": "⟦Ħȯşŧ ḓḗŧȧīŀş ƞḗḗḓ ȧƈƈȯŭƞŧ-ẇīḓḗ ƈŀīḗƞŧ ȧƈƈḗşş.⟧"
       }
     },
     "sso": {

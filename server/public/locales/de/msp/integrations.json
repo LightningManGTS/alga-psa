@@ -4579,7 +4579,19 @@
             "label": "Kritischer SMART-Zustand",
             "help": "Ein verifizierter kritischer SMART-Zustand besteht länger als die Karenzzeit."
           }
-        }
+        },
+        "unresolvedHosts": "Nicht zugeordnete Hosts",
+        "unresolvedHostsDescription": "Diese MSP360-Computer gehören keinem zugeordneten Unternehmen, daher hat Alga kein Asset für sie angelegt.",
+        "unresolvedDeviceColumn": "Gerät",
+        "unresolvedOsColumn": "Betriebssystem",
+        "unresolvedAvailableColumn": "Fernsteuerung verfügbar",
+        "unresolvedLastSeenColumn": "Zuletzt gesehen",
+        "unresolvedReasonColumn": "Grund",
+        "unresolvedReasonNoBackup": "Der Backup-Dienst hat keinen Eintrag zu diesem Computer.",
+        "unresolvedReasonCompany": "Sein MSP360-Unternehmen ließ sich keinem Kunden zuordnen.",
+        "unresolvedReasonClient": "Sein Unternehmen ist nicht zugeordnet, oder die Asset-Synchronisierung ist dafür deaktiviert.",
+        "unresolvedTruncated": "Die Liste ist begrenzt und zeigt möglicherweise nicht jeden nicht zugeordneten Host.",
+        "unresolvedHiddenDetails": "Host-Details erfordern Zugriff auf alle Kunden."
       }
     },
     "sso": {

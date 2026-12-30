@@ -80,6 +80,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
     t: (key: string, options: any) => String(options?.defaultValue ?? key)
       .replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
   }),
+  useOptionalI18n: () => null,
+  useFormatters: () => ({ formatDate: (value: string) => value }),
 }));
 vi.mock('@alga-psa/clients/components', () => ({ QuickAddClient: () => null }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({ searchClientsForPicker: vi.fn() }));
@@ -161,6 +163,19 @@ describe('MSP360 settings', () => {
     expect(h.test).not.toHaveBeenCalled();
   });
 
+  it('saves software inventories per run as a number and keeps the stored value when the field is cleared', async () => {
+    h.get.mockResolvedValue({ success: true, data: { ...data, settings: { ...data.settings, softwarePerRun: 120 } } });
+    render(<Msp360IntegrationSettings />);
+    const field = await screen.findByLabelText('Software inventories per scheduled run');
+    await waitFor(() => expect((field as HTMLInputElement).value).toBe('120'));
+    fireEvent.change(field, { target: { value: '75' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() => expect(h.save).toHaveBeenLastCalledWith(expect.objectContaining({ softwarePerRun: 75 })));
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() => expect(h.save).toHaveBeenLastCalledWith(expect.objectContaining({ softwarePerRun: 120 })));
+  });
+
   it('shows shared sync and automation settings only while connected', async () => {
     render(<Msp360IntegrationSettings />);
     await screen.findByText('Device sync settings');
@@ -200,6 +215,38 @@ describe('MSP360 settings', () => {
         HOST_OFFLINE: { enabled: true, graceMinutes: 60 },
       },
     }));
+  });
+
+  it('lists unresolved hosts after a sync, and only counts them for a client-scoped operator', async () => {
+    const mapping = {
+      mapping_id: 'mapping-1',
+      client_id: 'client-1',
+      external_organization_name: 'Synthetic company',
+      external_organization_id: 'company-1',
+      contact_assignment_mode: 'off',
+      auto_sync_assets: true,
+      last_synced_at: null,
+    };
+    const result = {
+      created: 0, updated: 0, failed: 0, softwareFailed: 0, unmapped: 2, unmappedReportTruncated: true,
+      unmappedHosts: [{
+        hid: 'hid-1', name: 'SYNTH-PC', os: null, available: false, lastSeenAt: null, reason: 'unresolved_company',
+      }],
+    };
+    h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [mapping] } });
+    h.sync.mockResolvedValue({ success: true, data: result });
+    render(<Msp360IntegrationSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync devices now' }));
+    expect(await screen.findByText('SYNTH-PC')).toBeTruthy();
+    expect(screen.getByText('Its MSP360 company could not be matched to one client.')).toBeTruthy();
+    expect(screen.getByText(/list is capped/)).toBeTruthy();
+
+    cleanup();
+    h.sync.mockResolvedValue({ success: true, data: { ...result, unmappedHosts: [], unmappedReportTruncated: false } });
+    render(<Msp360IntegrationSettings key="client-scoped" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sync devices now' }));
+    expect(await screen.findByText('Host details need account-wide client access.')).toBeTruthy();
+    expect(screen.queryByText('SYNTH-PC')).toBeNull();
   });
 
   it('says when disconnecting kept the credentials for another MSP360 integration', async () => {

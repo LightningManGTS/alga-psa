@@ -1,5 +1,4 @@
 import type {
-  NormalizedRmmDeviceExtensionSnapshot,
   NormalizedRmmDeviceType,
   NormalizedRmmExternalDeviceSnapshot,
 } from '@alga-psa/shared/rmm/contracts';
@@ -41,6 +40,28 @@ function hostInfo(report: Msp360StatReport): Record<string, unknown> {
     throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned a host row without HostInfo data.');
   }
   return first;
+}
+
+/**
+ * Identity for the sync's Unmapped report. Unlike `hostInfo`, a partial host row
+ * yields nulls instead of failing the run, and a timestamp is only reported when
+ * it carries an offset so the UI cannot render the vendor's clock as local time.
+ */
+export function msp360HostDisplayIdentity(
+  report: Msp360StatReport | undefined,
+): { name: string | null; os: string | null; seenAt: string | null } {
+  const info = report?.data[0];
+  if (!info) return { name: null, os: null, seenAt: null };
+  return {
+    name: text(info.computerName) ?? null,
+    os: text(info.osType) ?? text(info.osName) ?? null,
+    seenAt: isoTimestamp(info.lastActivity) ?? isoTimestamp(report?.time) ?? null,
+  };
+}
+
+/** Only an offset-bearing timestamp is safe to show as an instant. */
+export function msp360Timestamp(value: unknown): string | null {
+  return isoTimestamp(value) ?? null;
 }
 
 function assetType(info: Record<string, unknown>): NormalizedRmmDeviceType {

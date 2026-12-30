@@ -4611,7 +4611,19 @@
             "label": "Krytyczny stan SMART",
             "help": "Zweryfikowany krytyczny stan SMART utrzymuje się dłużej niż okres karencji."
           }
-        }
+        },
+        "unresolvedHosts": "Hosty niepowiązane",
+        "unresolvedHostsDescription": "Te komputery MSP360 nie należą do powiązanej firmy, więc Alga nie utworzył dla nich zasobu.",
+        "unresolvedDeviceColumn": "Urządzenie",
+        "unresolvedOsColumn": "System operacyjny",
+        "unresolvedAvailableColumn": "Zdalne sterowanie dostępne",
+        "unresolvedLastSeenColumn": "Ostatnio widziany",
+        "unresolvedReasonColumn": "Powód",
+        "unresolvedReasonNoBackup": "Brak rekordu kopii zapasowej dla tego komputera.",
+        "unresolvedReasonCompany": "Nie można powiązać jego firmy MSP360 z jednym klientem.",
+        "unresolvedReasonClient": "Jego firma nie jest powiązana albo synchronizacja zasobów jest dla niej wyłączona.",
+        "unresolvedTruncated": "Lista jest ograniczona i może nie pokazywać wszystkich niepowiązanych hostów.",
+        "unresolvedHiddenDetails": "Szczegóły hostów wymagają dostępu do wszystkich klientów."
       }
     },
     "sso": {

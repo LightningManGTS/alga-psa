@@ -18,7 +18,7 @@ import {
 } from './companyResolution';
 import { buildMsp360BackupClient, buildMsp360RmmClient, clearMsp360ConnectionCache } from './connection';
 import { lockMsp360Connection, readMsp360Connection } from './credentials';
-import { mapMsp360DiskUsage, mapMsp360Host, mapMsp360Software } from './mappers';
+import { mapMsp360DiskUsage, mapMsp360Host, mapMsp360Software, msp360HostDisplayIdentity, msp360Timestamp } from './mappers';
 import type { Msp360RmmApiClient } from './rmmApiClient';
 import type { Msp360StatReport } from './rmmApiClient';
 import type { Msp360VerifiedVocabulary } from './vocabulary';
@@ -39,8 +39,25 @@ export interface Msp360DeviceState {
   syncHash: string | null;
   statTime: string | null;
   softwareSyncedAt: string | null;
+  /** Last confirmed Backup installation evidence; null when the vendor was inconclusive. */
+  isBackupAgent: boolean | null;
   metadata: Record<string, unknown>;
 }
+
+/** Why a host in the RMM fleet did not become an asset in this run. */
+export type Msp360UnmappedReason = 'no_backup_record' | 'unresolved_company' | 'client_not_enabled';
+
+export interface Msp360UnmappedHost {
+  hid: string;
+  name: string | null;
+  os: string | null;
+  available: boolean | null;
+  lastSeenAt: string | null;
+  reason: Msp360UnmappedReason;
+}
+
+/** The report is bounded; `unmapped` stays the authoritative count. */
+export const MSP360_UNMAPPED_REPORT_LIMIT = 50;
 
 export interface Msp360SyncResult {
   organizations: number;
@@ -52,6 +69,8 @@ export interface Msp360SyncResult {
   softwareSynced: number;
   softwareFailed: number;
   unmapped: number;
+  unmappedHosts: Msp360UnmappedHost[];
+  unmappedReportTruncated: boolean;
   errors: string[];
 }
 
@@ -182,6 +201,8 @@ export async function runMsp360DeviceSync(
     since?: Date;
     softwareLimit?: number;
     vocabulary?: Msp360VerifiedVocabulary | null;
+    /** False for operators without account-wide access: they get the count, not host details. */
+    includeUnattributedReport?: boolean;
   } = {},
 ): Promise<Msp360SyncResult> {
   const { knex, integration, settings, rmm, backup } = await buildMsp360Client(tenant);
@@ -196,7 +217,8 @@ export async function runMsp360DeviceSync(
   const enabledMappings = mappings.filter(({ auto_sync_assets }) => auto_sync_assets === true);
   const result: Msp360SyncResult = {
     organizations: mappings.length, devicesProcessed: 0, created: 0, updated: 0, skipped: 0,
-    failed: 0, softwareSynced: 0, softwareFailed: 0, unmapped: 0, errors: [],
+    failed: 0, softwareSynced: 0, softwareFailed: 0, unmapped: 0,
+    unmappedHosts: [], unmappedReportTruncated: false, errors: [],
   };
   if (enabledMappings.length === 0) return result;
 
@@ -209,6 +231,7 @@ export async function runMsp360DeviceSync(
   ]);
   const hostByHid = new Map(hostStats.map((row) => [row.hid, row]));
   const diskByHid = new Map(diskStats.map((row) => [row.hid, row]));
+  const backupByHid = new Map(backupComputers.map((computer) => [computer.hid, computer]));
   const attribution = resolveMsp360CompanyAttribution(companies, backupComputers);
   const mappedByCompany = new Map<string, Msp360BackupComputer[]>();
   for (const computer of backupComputers) {
@@ -219,10 +242,31 @@ export async function runMsp360DeviceSync(
     mappedByCompany.set(resolution.companyId, rows);
   }
   const syncableCompanyIds = new Set(enabledMappings.map(({ external_organization_id }) => external_organization_id));
-  result.unmapped = hostStats.filter((host) => {
+  const unresolvedHosts = hostStats.filter((host) => {
     const resolution = attribution.get(host.hid);
     return !resolution || resolution.status !== 'resolved' || !syncableCompanyIds.has(resolution.companyId);
-  }).length;
+  });
+  result.unmapped = unresolvedHosts.length;
+  if (options.includeUnattributedReport !== false) {
+    result.unmappedHosts = unresolvedHosts.slice(0, MSP360_UNMAPPED_REPORT_LIMIT).map((host): Msp360UnmappedHost => {
+      const resolution = attribution.get(host.hid);
+      const computer = backupByHid.get(host.hid);
+      const identity = msp360HostDisplayIdentity(host);
+      return {
+        hid: host.hid,
+        name: identity.name,
+        os: computer?.os ?? identity.os ?? null,
+        available: computer?.remoteManagementAvailable ?? null,
+        lastSeenAt: identity.seenAt ?? msp360Timestamp(computer?.lastActivity),
+        reason: !resolution
+          ? 'no_backup_record'
+          : resolution.status !== 'resolved'
+            ? 'unresolved_company'
+            : 'client_not_enabled',
+      };
+    });
+    result.unmappedReportTruncated = unresolvedHosts.length > result.unmappedHosts.length;
+  }
 
   const state = await loadMsp360DeviceState(db);
   const assets = await loadMsp360Assets(db);
@@ -243,6 +287,15 @@ export async function runMsp360DeviceSync(
           .where({ integration_id: integration.integration_id, mapping_id: mapping.mapping_id }).forUpdate().first();
         if (!current?.client_id || current.client_id !== mapping.client_id || current.auto_sync_assets !== true) {
           throw new Msp360Error('rmm', 'configuration', 'An MSP360 company mapping changed during sync. Please retry.');
+        }
+        // A company is only written while the integration that queued it is still
+        // the active one on the configuration it was read from.
+        const active = await scoped.table('rmm_integrations')
+          .where({ integration_id: integration.integration_id })
+          .first('integration_id', 'is_active', trx.raw('updated_at::text AS configuration_version'));
+        if (active?.integration_id !== integration.integration_id || active?.is_active !== true ||
+          active?.configuration_version !== integration.configuration_version) {
+          throw new Msp360Error('rmm', 'configuration', 'The MSP360 integration changed during sync. This company was rolled back.');
         }
         const written: Array<{ report: Msp360StatReport; assetId: string }> = [];
         let created = 0;
@@ -275,6 +328,7 @@ export async function runMsp360DeviceSync(
           snapshot.metadata = {
             syncHash,
             statTime: report.time ?? null,
+            isBackupAgent: backupByHid.get(report.hid)?.backupInstalled ?? previous?.isBackupAgent ?? null,
             ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
           };
           const ingested = await ingestNormalizedRmmDeviceSnapshot({
@@ -307,11 +361,14 @@ export async function runMsp360DeviceSync(
     tenant, knex, settings, rmm, state, staged, limit: options.softwareLimit ?? settings.softwarePerRun, result,
   });
   const incomplete = result.failed > 0 || result.softwareFailed > 0;
-  await db.table('rmm_integrations').where({ integration_id: integration.integration_id }).update({
-    last_sync_at: knex.fn.now(),
-    sync_status: incomplete ? 'failed' : 'completed',
-    sync_error: incomplete ? result.errors[0] ?? 'MSP360 software sync was incomplete.' : null,
-  });
+  await db.table('rmm_integrations')
+    .where({ integration_id: integration.integration_id })
+    .whereRaw('updated_at::text = ?', [integration.configuration_version])
+    .update({
+      last_sync_at: knex.fn.now(),
+      sync_status: incomplete ? 'failed' : 'completed',
+      sync_error: incomplete ? result.errors[0] ?? 'MSP360 software sync was incomplete.' : null,
+    });
   return result;
 }
 
@@ -331,18 +388,18 @@ export async function refreshMsp360Host(
   if (!mapping || mapping.client_id !== input.clientId || mapping.auto_sync_assets !== true) {
     throw new Msp360Error('rmm', 'configuration', 'The MSP360 company mapping changed. Reload the asset and retry.');
   }
-  const [hostReport, diskReport, companies, computers] = await Promise.all([
-    rmm.getStatForHid('host', hid),
-    rmm.getStatForHid('hdd', hid),
-    backup.listCompanies(),
-    backup.listComputers(),
+  const [companies, computers] = await Promise.all([backup.listCompanies(), backup.listComputers()]);
+  const computer = computers.find((candidate) => candidate.hid === hid);
+  const resolved = resolveMsp360CompanyAttribution(companies, computers).get(hid);
+  if (!computer || !resolved || resolved.status !== 'resolved' || resolved.companyId !== mapping.external_organization_id) {
+    throw new Msp360Error('backup', 'invalid-response', 'This computer is no longer attributed to the mapped MSP360 company.');
+  }
+  const [hostReport, diskReport] = await Promise.all([
+    rmm.getStatForHid('host', computer.vendorHid),
+    rmm.getStatForHid('hdd', computer.vendorHid),
   ]);
   if (!hostReport) {
     throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned no host details for this asset.');
-  }
-  const resolved = resolveMsp360CompanyAttribution(companies, computers).get(hid);
-  if (!resolved || resolved.status !== 'resolved' || resolved.companyId !== mapping.external_organization_id) {
-    throw new Msp360Error('backup', 'invalid-response', 'This computer is no longer attributed to the mapped MSP360 company.');
   }
   const previous = (await loadMsp360DeviceState(db, hid)).get(hid);
   const existing = (await loadMsp360Assets(db, hid)).get(hid);
@@ -364,6 +421,7 @@ export async function refreshMsp360Host(
   snapshot.metadata = {
     syncHash,
     statTime: hostReport.time ?? null,
+    isBackupAgent: computer.backupInstalled ?? previous?.isBackupAgent ?? null,
     ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
   };
   const outcome = await knex.transaction(async (trx) => {
@@ -374,6 +432,13 @@ export async function refreshMsp360Host(
     if (!current || current.client_id !== input.clientId || current.auto_sync_assets !== true ||
       current.external_organization_id !== mapping.external_organization_id) {
       throw new Msp360Error('rmm', 'configuration', 'The MSP360 company mapping changed during refresh. Please retry.');
+    }
+    const active = await scoped.table('rmm_integrations')
+      .where({ integration_id: integration.integration_id })
+      .first('integration_id', 'is_active', trx.raw('updated_at::text AS configuration_version'));
+    if (active?.integration_id !== integration.integration_id || active?.is_active !== true ||
+      active?.configuration_version !== integration.configuration_version) {
+      throw new Msp360Error('rmm', 'configuration', 'The MSP360 integration changed during refresh. Please retry.');
     }
     const ingested = await ingestNormalizedRmmDeviceSnapshot({
       tenant, knex: trx, resolvedClientId: input.clientId, snapshot,
@@ -387,7 +452,7 @@ export async function refreshMsp360Host(
   let softwareFailed = 0;
   const assetId = outcome.assetId ?? input.assetId;
   try {
-    const softwareReport = await rmm.getStatForHid('software', hid);
+    const softwareReport = await rmm.getStatForHid('software', computer.vendorHid);
     if (softwareReport) {
       const software = mapMsp360Software(softwareReport).map((row) => ({
         name: String(row.name),
@@ -467,6 +532,7 @@ async function loadMsp360DeviceState(
       syncHash: typeof metadata.syncHash === 'string' ? metadata.syncHash : null,
       statTime: typeof metadata.statTime === 'string' ? metadata.statTime : null,
       softwareSyncedAt: typeof metadata.softwareSyncedAt === 'string' ? metadata.softwareSyncedAt : null,
+      isBackupAgent: typeof metadata.isBackupAgent === 'boolean' ? metadata.isBackupAgent : null,
       metadata,
     }];
   }));

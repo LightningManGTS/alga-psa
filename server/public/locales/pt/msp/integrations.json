@@ -4602,7 +4602,19 @@
             "label": "Estado SMART crítico",
             "help": "Um estado SMART crítico verificado persiste além do período de tolerância."
           }
-        }
+        },
+        "unresolvedHosts": "Hosts não mapeados",
+        "unresolvedHostsDescription": "Estes computadores do MSP360 não pertencem a uma empresa mapeada, então o Alga não criou nenhum ativo para eles.",
+        "unresolvedDeviceColumn": "Dispositivo",
+        "unresolvedOsColumn": "Sistema operacional",
+        "unresolvedAvailableColumn": "Controle remoto disponível",
+        "unresolvedLastSeenColumn": "Visto pela última vez",
+        "unresolvedReasonColumn": "Motivo",
+        "unresolvedReasonNoBackup": "Nenhum registro de backup deste computador.",
+        "unresolvedReasonCompany": "A empresa do MSP360 dele não pôde ser associada a um cliente.",
+        "unresolvedReasonClient": "A empresa dele não está mapeada ou a sincronização de ativos está desativada para ela.",
+        "unresolvedTruncated": "A lista tem limite e pode não mostrar todos os hosts não mapeados.",
+        "unresolvedHiddenDetails": "Os detalhes dos hosts exigem acesso a todos os clientes."
       }
     },
     "sso": {

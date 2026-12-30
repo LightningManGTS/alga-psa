@@ -110,8 +110,12 @@ import {
 
 const HID_A = '00000000-0000-4000-800a-000000000001';
 const HID_B = '00000000-0000-4000-800a-000000000002';
+const HID_C = '00000000-0000-4000-800a-000000000003';
+const HID_D = '00000000-0000-4000-800a-000000000004';
+const HID_E = '00000000-0000-4000-800a-000000000005';
 const COMPANY_A = '00000000-0000-4000-8000-000000000001';
 const COMPANY_B = '00000000-0000-4000-8000-000000000002';
+const COMPANY_C = '00000000-0000-4000-8000-000000000003';
 const host = (hid: string, computerName: string) => ({
   id: 1,
   time: '2026-12-01T00:00:00.000Z',
@@ -255,6 +259,78 @@ describe('MSP360 service', () => {
     await expect(runMsp360DeviceSync('tenant-a')).rejects.toBeInstanceOf(Error);
     expect(h.ingest).not.toHaveBeenCalled();
     expect(h.syncSoftware).not.toHaveBeenCalled();
+  });
+
+  it('attributes by company id, falls back to a unique name, and reports the rest with reasons', async () => {
+    h.rmm.listHostStats.mockResolvedValue([
+      host(HID_A, 'H01'), host(HID_B, 'H02'),
+      host(HID_C, 'H03'), host(HID_D, 'H04'), host(HID_E, 'H05'),
+    ]);
+    h.backup.listComputers.mockResolvedValue([
+      { hid: HID_A, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+      // No company id: the unique directory name still attributes the host.
+      { hid: HID_E, companyId: null, companyName: 'Fixture A', backupInstalled: false },
+      { hid: HID_B, companyId: COMPANY_B, companyName: 'Fixture B', backupInstalled: null, remoteManagementAvailable: false },
+      { hid: HID_D, companyId: COMPANY_C, companyName: 'Gone', backupInstalled: true },
+    ]);
+
+    const result = await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    expect(result.created).toBe(2);
+    expect(result.unmapped).toBe(3);
+    expect(result.unmappedReportTruncated).toBe(false);
+    expect(result.unmappedHosts).toEqual([
+      expect.objectContaining({ hid: HID_B, name: 'H02', available: false, reason: 'client_not_enabled' }),
+      expect.objectContaining({ hid: HID_C, name: 'H03', available: null, reason: 'no_backup_record' }),
+      expect.objectContaining({ hid: HID_D, name: 'H04', reason: 'unresolved_company' }),
+    ]);
+
+    const details = await runMsp360DeviceSync('tenant-a', {
+      integrationId: 'integration-1', includeUnattributedReport: false,
+    });
+    expect(details.unmapped).toBe(3);
+    expect(details.unmappedHosts).toEqual([]);
+  });
+
+  it('stores Backup installation only when the Backup signals agree', async () => {
+    h.backup.listComputers.mockResolvedValue([
+      { hid: HID_A, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+      { hid: HID_B, companyId: COMPANY_B, companyName: 'Fixture B', backupInstalled: null },
+    ]);
+    await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    const snapshot = h.ingest.mock.calls[0][0].snapshot;
+    expect(snapshot.metadata.isBackupAgent).toBe(true);
+    expect(snapshot.metadata.softwareSyncedAt ?? null).toBeNull();
+  });
+
+  it('rolls a later company back when the integration stops being active mid-run', async () => {
+    h.mappings[1].auto_sync_assets = true;
+    h.ingest.mockImplementation(async ({ snapshot }: any) => {
+      h.integration.is_active = false;
+      return { action: 'created', assetId: `asset-${snapshot.externalDeviceId}` };
+    });
+
+    const result = await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    expect(result.created).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toContain('The MSP360 integration changed during sync. This company was rolled back.');
+    const syncStamps = h.queries.filter(query =>
+      query.table === 'rmm_organization_mappings' && query.patch?.last_synced_at);
+    expect(syncStamps).toHaveLength(1);
+    const status = h.queries.find(query => query.table === 'rmm_integrations' && query.patch?.sync_status);
+    expect(status?.patch).toMatchObject({ sync_status: 'failed', sync_error: result.errors[0] });
+  });
+
+  it('rolls a later company back when the configuration changes mid-run', async () => {
+    h.mappings[1].auto_sync_assets = true;
+    h.ingest.mockImplementation(async ({ snapshot }: any) => {
+      h.integration.configuration_version = '2026-12-02 10:00:00.000000+00';
+      return { action: 'created', assetId: `asset-${snapshot.externalDeviceId}` };
+    });
+
+    const result = await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    expect(result.created).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toContain('The MSP360 integration changed during sync. This company was rolled back.');
   });
 
 });

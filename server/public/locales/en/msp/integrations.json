@@ -4602,7 +4602,19 @@
             "label": "Critical SMART state",
             "help": "A verified critical SMART state persists beyond its grace period."
           }
-        }
+        },
+        "unresolvedHosts": "Unresolved hosts",
+        "unresolvedHostsDescription": "These MSP360 computers did not join a mapped company, so Alga wrote no asset for them.",
+        "unresolvedDeviceColumn": "Device",
+        "unresolvedOsColumn": "Operating system",
+        "unresolvedAvailableColumn": "Remote control available",
+        "unresolvedLastSeenColumn": "Last seen",
+        "unresolvedReasonColumn": "Reason",
+        "unresolvedReasonNoBackup": "No backup record for this computer.",
+        "unresolvedReasonCompany": "Its MSP360 company could not be matched to one client.",
+        "unresolvedReasonClient": "Its company is not mapped, or asset sync is disabled for it.",
+        "unresolvedTruncated": "The list is capped and may not show every unresolved host.",
+        "unresolvedHiddenDetails": "Host details need account-wide client access."
       }
     },
     "sso": {

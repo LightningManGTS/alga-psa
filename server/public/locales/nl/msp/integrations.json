@@ -4579,7 +4579,19 @@
             "label": "Kritieke SMART-status",
             "help": "Een geverifieerde kritieke SMART-status houdt langer aan dan de respijtperiode."
           }
-        }
+        },
+        "unresolvedHosts": "Niet-toegewezen hosts",
+        "unresolvedHostsDescription": "Deze MSP360-computers behoren niet tot een toegewezen bedrijf, dus Alga heeft er geen asset van gemaakt.",
+        "unresolvedDeviceColumn": "Apparaat",
+        "unresolvedOsColumn": "Besturingssysteem",
+        "unresolvedAvailableColumn": "Bediening op afstand beschikbaar",
+        "unresolvedLastSeenColumn": "Laatst gezien",
+        "unresolvedReasonColumn": "Reden",
+        "unresolvedReasonNoBackup": "De backup-service heeft geen record van deze computer.",
+        "unresolvedReasonCompany": "Zijn MSP360-bedrijf kon niet aan één klant worden toegewezen.",
+        "unresolvedReasonClient": "Zijn bedrijf is niet toegewezen, of assetsynchronisatie is ervoor uitgeschakeld.",
+        "unresolvedTruncated": "De lijst is beperkt en toont mogelijk niet elke niet-toegewezen host.",
+        "unresolvedHiddenDetails": "Hostgegevens vereisen toegang tot alle klanten."
       }
     },
     "sso": {

@@ -4602,7 +4602,19 @@
             "label": "Kritiskt SMART-tillstånd",
             "help": "Ett verifierat kritiskt SMART-tillstånd kvarstår längre än respitperioden."
           }
-        }
+        },
+        "unresolvedHosts": "Värdar utan mappning",
+        "unresolvedHostsDescription": "Dessa MSP360-datorer tillhör inget mappat företag, därför skapade Alga ingen tillgång för dem.",
+        "unresolvedDeviceColumn": "Enhet",
+        "unresolvedOsColumn": "Operativsystem",
+        "unresolvedAvailableColumn": "Fjärrstyrning tillgänglig",
+        "unresolvedLastSeenColumn": "Senast sedd",
+        "unresolvedReasonColumn": "Orsak",
+        "unresolvedReasonNoBackup": "Backup-tjänsten har ingen post om den här datorn.",
+        "unresolvedReasonCompany": "Dess MSP360-företag kunde inte kopplas till en kund.",
+        "unresolvedReasonClient": "Dess företag är inte mappat, eller så är tillgångssynkroniseringen inaktiverad för det.",
+        "unresolvedTruncated": "Listan är begränsad och kanske inte visar varje värd utan mappning.",
+        "unresolvedHiddenDetails": "Värduppgifter kräver åtkomst till alla kunder."
       }
     },
     "sso": {

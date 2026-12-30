@@ -4579,7 +4579,19 @@
             "label": "Estado SMART crítico",
             "help": "Un estado SMART crítico verificado persiste más allá de su periodo de gracia."
           }
-        }
+        },
+        "unresolvedHosts": "Hosts sin asignar",
+        "unresolvedHostsDescription": "Estos equipos de MSP360 no pertenecen a ninguna empresa asignada, así que Alga no creó ningún activo para ellos.",
+        "unresolvedDeviceColumn": "Dispositivo",
+        "unresolvedOsColumn": "Sistema operativo",
+        "unresolvedAvailableColumn": "Control remoto disponible",
+        "unresolvedLastSeenColumn": "Visto por última vez",
+        "unresolvedReasonColumn": "Motivo",
+        "unresolvedReasonNoBackup": "El servicio de backup no tiene registros de este equipo.",
+        "unresolvedReasonCompany": "Su empresa de MSP360 no se pudo asociar a un cliente.",
+        "unresolvedReasonClient": "Su empresa no está asignada o la sincronización de activos está desactivada para ella.",
+        "unresolvedTruncated": "La lista tiene un límite y puede no mostrar todos los hosts sin asignar.",
+        "unresolvedHiddenDetails": "Los detalles de los hosts requieren acceso a todos los clientes."
       }
     },
     "sso": {
