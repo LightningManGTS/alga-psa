@@ -63,7 +63,7 @@
   },
   {
     "id": "F007",
-    "description": "Company discovery from the Managed Backup API into rmm_organization_mappings keyed on the MSP360 company id, with rediscovery preserving mappings and never creating clients or enabling sync implicitly",
+    "description": "Discover Managed Backup companies by MSP360 company id without creating clients. Default to manual mapping. Optional automatic mapping fills editable rows only for a unique active client name on discovery or scheduled sync, preserving manual choices, clears and pauses.",
         "implemented": true,
     "slice": "S1",
     "prdRefs": [

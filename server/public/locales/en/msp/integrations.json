@@ -4559,6 +4559,8 @@
         "disconnect": "Disconnect",
         "organizations": "Company mapping",
         "mappingDescription": "Select a client for each MSP360 company. Sync skips unmapped or paused companies.",
+        "autoMapCompanies": "Automatically map companies",
+        "autoMapHelp": "Discovery and scheduled sync match a single active client by exact name, ignoring case. Other companies stay unmapped. No clients are created.",
         "discovered": "{{count}} companies discovered.",
         "discovered_one": "{{count}} company discovered.",
         "discovered_other": "{{count}} companies discovered.",

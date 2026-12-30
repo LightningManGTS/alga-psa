@@ -4536,6 +4536,8 @@
         "disconnect": "Verbinding verbreken",
         "organizations": "Bedrijfstoewijzing",
         "mappingDescription": "Selecteer een klant voor elk MSP360-bedrijf. De synchronisatie slaat niet-gekoppelde of gepauzeerde bedrijven over.",
+        "autoMapCompanies": "Bedrijven automatisch koppelen",
+        "autoMapHelp": "Detectie en geplande synchronisatie koppelen alleen één actieve klant met exact dezelfde naam, ongeacht hoofdletters. Andere bedrijven blijven ongekoppeld. Er worden geen klanten gemaakt.",
         "discovered": "{{count}} bedrijven gedetecteerd.",
         "discovered_one": "{{count}} bedrijf gedetecteerd.",
         "discovered_other": "{{count}} bedrijven gedetecteerd.",

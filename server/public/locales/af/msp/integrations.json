@@ -4559,6 +4559,8 @@
         "disconnect": "Ontkoppel",
         "organizations": "Maatskappykartering",
         "mappingDescription": "Kies ’n kliënt vir elke MSP360-maatskappy. Sinkronisasie slaan ongekarteerde of onderbreekte maatskappye oor.",
+        "autoMapCompanies": "Karteer maatskappye outomaties",
+        "autoMapHelp": "Ontdekking en geskeduleerde sinkronisasie koppel slegs een aktiewe kliënt met presies dieselfde naam, ongeag hoofletters. Ander maatskappye bly ongekarteer. Geen kliënte word geskep nie.",
         "discovered": "{{count}} maatskappye ontdek.",
         "discovered_one": "{{count}} maatskappy ontdek.",
         "discovered_other": "{{count}} maatskappye ontdek.",

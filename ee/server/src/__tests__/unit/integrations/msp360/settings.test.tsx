@@ -113,7 +113,7 @@ const data = {
   hasBackupUsername: true,
   hasBackupPassword: true,
   backupAuthHeader: 'Token' as const,
-  settings: { requestsPerMinute: 30, softwarePerRun: 50, includePatchCounts: true },
+  settings: { requestsPerMinute: 30, softwarePerRun: 50, includePatchCounts: true, autoMapCompanies: false },
   alerts,
   mappings: [] as any[],
 };
@@ -167,10 +167,25 @@ describe('MSP360 settings', () => {
       backupAuthHeader: 'Token',
       requestsPerMinute: 30,
       softwarePerRun: 50,
+      autoMapCompanies: false,
       includePatchCounts: true,
     }));
     await waitFor(() => expect((screen.getByLabelText('RMM API token') as HTMLInputElement).value).toBe(''));
     expect(h.test).not.toHaveBeenCalled();
+  });
+
+  it.each(['light', 'dark'])('saves automatic mapping separately from scheduled sync (%s)', async theme => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    render(<Msp360IntegrationSettings />);
+    await screen.findByText('Device sync settings');
+    const toggle = screen.getByRole('switch', { name: 'Automatically map companies' }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({ autoMapCompanies: true })));
+    expect(h.sync).not.toHaveBeenCalled();
+    expect(h.discover).not.toHaveBeenCalled();
+    document.documentElement.classList.remove('dark');
   });
 
   it('saves software inventories per run as a number and keeps the stored value when the field is cleared', async () => {

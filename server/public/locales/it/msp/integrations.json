@@ -4536,6 +4536,8 @@
         "disconnect": "Disconnetti",
         "organizations": "Associazione delle aziende",
         "mappingDescription": "Seleziona un cliente per ogni azienda MSP360. La sincronizzazione ignora le aziende non associate o in pausa.",
+        "autoMapCompanies": "Associa automaticamente le aziende",
+        "autoMapHelp": "Il rilevamento e la sincronizzazione pianificata cercano un solo cliente attivo con lo stesso nome, senza distinguere maiuscole e minuscole. Le altre aziende restano non associate. Non vengono creati clienti.",
         "discovered": "Aziende rilevate: {{count}}.",
         "discovered_one": "{{count}} azienda rilevata.",
         "discovered_other": "{{count}} aziende rilevate.",

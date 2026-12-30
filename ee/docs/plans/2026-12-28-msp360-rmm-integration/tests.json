@@ -21,7 +21,7 @@
   },
   {
     "id": "T003",
-    "description": "Company discovery and mapping: discovery lists companies with their MSP360 ids and creates no clients and enables no sync; rediscovery after a vendor rename updates names and preserves mappings; removing a company leaves its assets alone; re-mapping a company to another client routes through the existing move-assets confirmation",
+    "description": "Company discovery and mapping: default to unmapped, never create clients. With automatic mapping enabled, verify first scheduled discovery and exact case-insensitive active matches, reject ambiguous names and preserve manual overrides, pauses and clears. Rediscovery updates names, removing a company leaves assets alone and remapping retains move-assets confirmation.",
     "implemented": false,
     "slice": "S1",
     "featureIds": [

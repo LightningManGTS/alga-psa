@@ -4559,6 +4559,8 @@
         "disconnect": "Koppla från",
         "organizations": "Företagsmappning",
         "mappingDescription": "Välj en kund för varje MSP360-företag. Synkroniseringen hoppar över okopplade eller pausade företag.",
+        "autoMapCompanies": "Koppla företag automatiskt",
+        "autoMapHelp": "Identifiering och schemalagd synkronisering matchar en enda aktiv kund med exakt samma namn, oavsett skiftläge. Övriga företag förblir okopplade. Inga kunder skapas.",
         "discovered": "{{count}} företag upptäcktes.",
         "discovered_one": "{{count}} företag upptäcktes.",
         "discovered_other": "{{count}} företag upptäcktes.",

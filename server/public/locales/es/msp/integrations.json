@@ -4536,6 +4536,8 @@
         "disconnect": "Desconectar",
         "organizations": "Asignación de empresas",
         "mappingDescription": "Seleccione un cliente para cada empresa de MSP360. La sincronización omite las empresas sin asignar o en pausa.",
+        "autoMapCompanies": "Asignar empresas automáticamente",
+        "autoMapHelp": "La detección y la sincronización programada buscan un único cliente activo con el mismo nombre, sin distinguir mayúsculas. Las demás empresas quedan sin asignar. No se crean clientes.",
         "discovered": "{{count}} empresas detectadas.",
         "discovered_one": "{{count}} empresa detectada.",
         "discovered_other": "{{count}} empresas detectadas.",

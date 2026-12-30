@@ -4536,6 +4536,8 @@
         "disconnect": "Trennen",
         "organizations": "Unternehmenszuordnung",
         "mappingDescription": "Wählen Sie für jedes MSP360-Unternehmen einen Kunden aus. Nicht zugeordnete oder pausierte Unternehmen werden bei der Synchronisierung übersprungen.",
+        "autoMapCompanies": "Unternehmen automatisch zuordnen",
+        "autoMapHelp": "Suche und geplante Synchronisierung ordnen nur einen eindeutigen aktiven Kunden mit exakt gleichem Namen zu, unabhängig von der Großschreibung. Andere Unternehmen bleiben ohne Zuordnung. Es werden keine Kunden erstellt.",
         "discovered": "{{count}} Unternehmen ermittelt.",
         "discovered_one": "{{count}} Unternehmen ermittelt.",
         "discovered_other": "{{count}} Unternehmen ermittelt.",

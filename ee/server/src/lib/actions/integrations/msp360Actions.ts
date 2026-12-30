@@ -96,13 +96,22 @@ export const getMsp360Settings = action('read', async (_user, tenant) => {
   };
 });
 
+async function canMapAllCompanies(user: IUserWithRoles, tenant: string): Promise<boolean> {
+  if (!await hasPermission(user, 'asset', 'read') || !await hasPermission(user, 'asset', 'update') ||
+    !await hasPermission(user, 'asset', 'create')) return false;
+  const { knex } = await createTenantKnex();
+  const scope = await createClientScopeContext(knex, tenant, user);
+  return !(await scope.narrowing('client')).narrowed;
+}
+
 /**
  * Save the shared MSP360 connection and the RMM-only sync settings. Blank
  * credentials keep their stored values. Saving never turns RMM on or off; a
  * credential change makes an active RMM integration fail fast until it is
  * tested again.
  */
-export const saveMsp360Configuration = action('update', async (_user, tenant, input: Msp360ConnectionInput & {
+export const saveMsp360Configuration = action('update', async (user, tenant, input: Msp360ConnectionInput & {
+  autoMapCompanies: boolean;
   softwarePerRun: number;
   includePatchCounts: boolean;
 }) => {
@@ -113,9 +122,13 @@ export const saveMsp360Configuration = action('update', async (_user, tenant, in
     backupAuthHeader: z.enum(['Token', 'Bearer']).optional(),
     requestsPerMinute: z.number().int().min(MSP360_REQUESTS_PER_MINUTE_MIN).max(MSP360_REQUESTS_PER_MINUTE_MAX).optional(),
     softwarePerRun: z.number().int().min(0).max(MSP360_SOFTWARE_PER_RUN_MAX),
+    autoMapCompanies: z.boolean(),
     includePatchCounts: z.boolean(),
   }).safeParse(input);
   if (!parsed.success) throw new Msp360Error('rmm', 'configuration', 'Enter valid MSP360 credentials and sync settings.');
+  if (parsed.data.autoMapCompanies && !await canMapAllCompanies(user, tenant)) {
+    throw new Msp360Error('rmm', 'configuration', 'Automatic mapping requires account-wide client access and asset permissions.');
+  }
   const { credentialsChanged } = await saveMsp360Connection(tenant, 'rmm', {
     rmmToken: parsed.data.rmmToken,
     backupUsername: parsed.data.backupUsername,
@@ -133,6 +146,7 @@ export const saveMsp360Configuration = action('update', async (_user, tenant, in
       ...stored,
       msp360: {
         ...own,
+        autoMapCompanies: parsed.data.autoMapCompanies,
         softwarePerRun: parsed.data.softwarePerRun,
         includePatchCounts: parsed.data.includePatchCounts,
       },
@@ -169,8 +183,8 @@ export const testMsp360ConnectionAction = action('update', async (_user, tenant)
   return result;
 });
 
-export const discoverMsp360OrganizationsAction = action('update', async (_user, tenant) => ({
-  organizations: await discoverMsp360Organizations(tenant),
+export const discoverMsp360OrganizationsAction = action('update', async (user, tenant) => ({
+  organizations: await discoverMsp360Organizations(tenant, await canMapAllCompanies(user, tenant)),
 }));
 
 export const updateMsp360Mapping = action('update', async (user, tenant, input: {
@@ -230,6 +244,9 @@ export const updateMsp360Mapping = action('update', async (user, tenant, input: 
       client_id: parsed.data.clientId,
       contact_assignment_mode: parsed.data.assignByUser ? 'auto' : 'off',
       auto_sync_assets: Boolean(parsed.data.clientId) && parsed.data.autoSyncAssets,
+      ...(clientChanged && !parsed.data.clientId ? {
+        metadata: JSON.stringify({ ...mapping.metadata, manuallyUnmapped: true }),
+      } : {}),
       ...(clientChanged ? { default_contact_id: null, billing_profile_id: null } : {}),
       updated_at: trx.fn.now(),
     });

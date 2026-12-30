@@ -4536,6 +4536,8 @@
         "disconnect": "Déconnecter",
         "organizations": "Association des entreprises",
         "mappingDescription": "Sélectionnez un client pour chaque entreprise MSP360. La synchronisation ignore les entreprises non associées ou en pause.",
+        "autoMapCompanies": "Associer automatiquement les entreprises",
+        "autoMapHelp": "La détection et la synchronisation planifiée exigent un seul client actif de même nom, sans distinction de casse. Les autres entreprises restent sans association. Aucun client n’est créé.",
         "discovered": "{{count}} entreprises détectées.",
         "discovered_one": "{{count}} entreprise détectée.",
         "discovered_other": "{{count}} entreprises détectées.",

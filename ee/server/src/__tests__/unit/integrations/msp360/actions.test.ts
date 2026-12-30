@@ -63,6 +63,15 @@ beforeEach(() => {
 });
 
 describe('updateMsp360Mapping authorization', () => {
+  it('marks a cleared row as manual so discovery cannot undo the choice', async () => {
+    h.mapping.metadata = { retained: true };
+    await (updateMsp360Mapping as any)({ user_id: 'actor' }, { tenant: 'tenant-a' }, {
+      mappingId: MAPPING_ID, clientId: null, assignByUser: false, autoSyncAssets: false,
+    });
+    expect(JSON.parse(h.writes[0].patch.metadata)).toEqual({ retained: true, manuallyUnmapped: true });
+    expect(h.writes[0].patch.client_id).toBeNull();
+  });
+
   it('moves the company and its assets when both clients and every asset are in scope', async () => {
     await expect(remap()).resolves.toEqual({ success: true, data: { saved: true } });
     expect(h.writes).toHaveLength(1);

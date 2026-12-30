@@ -86,6 +86,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
   const { renderQuickAddClient } = useQuickAddClient();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [connection, setConnection] = useState<Msp360ConnectionDraft>(() => emptyMsp360ConnectionDraft());
+  const [autoMapCompanies, setAutoMapCompanies] = useState(false);
   /** Undefined while the field is empty; saving then keeps the stored value. */
   const [softwarePerRun, setSoftwarePerRun] = useState<number | undefined>(MSP360_SOFTWARE_PER_RUN_DEFAULT);
   const [includePatchCounts, setIncludePatchCounts] = useState(true);
@@ -109,6 +110,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
       requestsPerMinute: stored.requestsPerMinute,
     }));
     setSoftwarePerRun(result.data.settings.softwarePerRun);
+    setAutoMapCompanies(result.data.settings.autoMapCompanies);
     setIncludePatchCounts(result.data.settings.includePatchCounts);
     setAlertDraft(result.data.alerts);
     onConnectionChange?.();
@@ -376,10 +378,21 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
             defaultValue: 'Collects the available-update count from host statistics.',
           })}
         />
+        <SettingsSwitchField
+          id="msp360-auto-map-companies"
+          checked={autoMapCompanies}
+          onCheckedChange={setAutoMapCompanies}
+          disabled={busy || !settings}
+          label={t('integrations.rmm.msp360.autoMapCompanies', { defaultValue: 'Automatically map companies' })}
+          help={t('integrations.rmm.msp360.autoMapHelp', {
+            defaultValue: 'Discovery and scheduled sync match a single active client by exact name, ignoring case. Other companies stay unmapped. No clients are created.',
+          })}
+        />
         <SettingsRow>
           <Button id="msp360-save" disabled={busy || !settings} onClick={() => void perform(
             () => saveMsp360Configuration({
               ...msp360ConnectionInput('rmm', connection),
+              autoMapCompanies,
               softwarePerRun: softwarePerRun ?? settings?.settings.softwarePerRun ?? MSP360_SOFTWARE_PER_RUN_DEFAULT,
               includePatchCounts,
             }),

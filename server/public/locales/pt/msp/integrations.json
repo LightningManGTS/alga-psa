@@ -4559,6 +4559,8 @@
         "disconnect": "Desconectar",
         "organizations": "Mapeamento de empresas",
         "mappingDescription": "Selecione um cliente para cada empresa do MSP360. A sincronização ignora empresas não mapeadas ou pausadas.",
+        "autoMapCompanies": "Mapear empresas automaticamente",
+        "autoMapHelp": "A descoberta e a sincronização agendada procuram um único cliente ativo com o mesmo nome, sem diferenciar maiúsculas de minúsculas. As demais empresas ficam sem mapeamento. Nenhum cliente é criado.",
         "discovered": "{{count}} empresas descobertas.",
         "discovered_one": "{{count}} empresa descoberta.",
         "discovered_other": "{{count}} empresas descobertas.",

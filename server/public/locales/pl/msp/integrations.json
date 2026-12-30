@@ -4564,6 +4564,8 @@
         "disconnect": "Rozłącz",
         "organizations": "Powiązanie firm",
         "mappingDescription": "Wybierz klienta dla każdej firmy MSP360. Synchronizacja pomija firmy nieprzypisane lub wstrzymane.",
+        "autoMapCompanies": "Automatycznie przypisuj firmy",
+        "autoMapHelp": "Wykrywanie i zaplanowana synchronizacja dopasowują tylko jednego aktywnego klienta o identycznej nazwie bez rozróżniania wielkości liter. Pozostałe firmy pozostają nieprzypisane. Klienci nie są tworzeni.",
         "discovered": "Liczba wykrytych firm: {{count}}.",
         "discovered_one": "Wykryto {{count}} firmę.",
         "discovered_few": "Wykryto {{count}} firmy.",

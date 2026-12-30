@@ -14,7 +14,7 @@ import {
 import type { Msp360BackupApiClient, Msp360BackupComputer } from './backupApiClient';
 import {
   listMsp360MappedCompanies, resolveMsp360CompanyAttribution,
-  type Msp360CompanyMapping,
+  type Msp360Company, type Msp360CompanyMapping,
 } from './companyResolution';
 import { buildMsp360BackupClient, buildMsp360RmmClient, clearMsp360ConnectionCache } from './connection';
 import { lockMsp360Connection, readMsp360Connection } from './credentials';
@@ -166,12 +166,20 @@ export async function testMsp360Connection(tenant: string): Promise<{ reachable:
 }
 
 /** The company directory comes from the Backup API, so discovery needs only the Backup credentials. */
-export async function discoverMsp360Organizations(tenant: string): Promise<number> {
+export async function discoverMsp360Organizations(tenant: string, allowAutoMapping = false): Promise<number> {
   const { knex, integration } = await loadMsp360Integration(tenant);
   const connection = await readMsp360Connection(tenant);
   assertTestedConnection(integration, connection.version);
   const { backup } = await buildMsp360BackupClient(tenant, connection);
   const companies = await backup.listCompanies();
+  await storeMsp360Companies(knex, tenant, integration, companies, allowAutoMapping);
+  return companies.length;
+}
+
+async function storeMsp360Companies(
+  knex: Msp360TenantKnex, tenant: string, integration: Msp360IntegrationRow,
+  companies: Msp360Company[], allowAutoMapping: boolean,
+): Promise<void> {
   await knex.transaction(async (trx) => {
     await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:msp360:configuration`]);
     const db = tenantDb(trx, tenant);
@@ -181,9 +189,18 @@ export async function discoverMsp360Organizations(tenant: string): Promise<numbe
       current?.configuration_version !== integration.configuration_version) {
       throw new Msp360Error('backup', 'configuration', 'The MSP360 configuration changed during company discovery. Please retry.');
     }
+    const uniqueClients = new Map<string, string | null>();
+    if (allowAutoMapping && integration.is_active && parseMsp360Settings(integration.settings).autoMapCompanies) {
+      const clients: Array<{ client_id: string; client_name: string }> = await db.table('clients')
+        .where({ is_inactive: false }).select('client_id', 'client_name');
+      for (const client of clients) {
+        const key = client.client_name.toLowerCase();
+        uniqueClients.set(key, uniqueClients.has(key) ? null : client.client_id);
+      }
+    }
     const now = trx.fn.now();
     for (const company of companies) {
-      await db.table('rmm_organization_mappings').insert({
+      const [mapping] = await db.table('rmm_organization_mappings').insert({
         tenant,
         integration_id: integration.integration_id,
         external_organization_id: company.id,
@@ -192,10 +209,17 @@ export async function discoverMsp360Organizations(tenant: string): Promise<numbe
         auto_create_tickets: false,
         contact_assignment_mode: 'off',
       }).onConflict(['tenant', 'integration_id', 'external_organization_id'])
-        .merge({ external_organization_name: company.name, updated_at: now });
+        .merge({ external_organization_name: company.name, updated_at: now })
+        .returning(['mapping_id', 'client_id', 'metadata']);
+      // The upsert holds the row lock until commit. Never override a technician's choice.
+      const clientId = uniqueClients.get(company.name.toLowerCase());
+      if (clientId && !mapping.client_id && !mapping.metadata?.manuallyUnmapped) {
+        await db.table('rmm_organization_mappings')
+          .where({ integration_id: integration.integration_id, mapping_id: mapping.mapping_id })
+          .update({ client_id: clientId, auto_sync_assets: true, updated_at: now });
+      }
     }
   });
-  return companies.length;
 }
 
 export async function runMsp360DeviceSync(
@@ -217,6 +241,9 @@ export async function runMsp360DeviceSync(
     throw new Msp360Error('rmm', 'configuration', 'The MSP360 integration changed. Please retry the sync.');
   }
   const db = tenantDb(knex, tenant);
+  // Scheduled runs must discover new companies even before the first client is mapped.
+  const directory = options.since && settings.autoMapCompanies ? await backup.listCompanies() : undefined;
+  if (directory) await storeMsp360Companies(knex, tenant, integration, directory, true);
   const mappings = await listMsp360MappedCompanies(db, integration.integration_id);
   const enabledMappings = mappings.filter(({ auto_sync_assets }) => auto_sync_assets === true);
   const result: Msp360SyncResult = {
@@ -231,7 +258,7 @@ export async function runMsp360DeviceSync(
   const [hostStats, diskStats, companies, backupComputers] = await Promise.all([
     rmm ? rmm.listHostStats() : noReports,
     rmm ? rmm.listDiskStats() : noReports,
-    backup.listCompanies(),
+    directory ?? backup.listCompanies(),
     backup.listComputers(),
   ]);
   const hostByHid = new Map(hostStats.map((row) => [row.hid, row]));

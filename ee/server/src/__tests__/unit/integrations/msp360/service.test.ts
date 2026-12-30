@@ -4,6 +4,7 @@ const h = vi.hoisted(() => ({
   queries: [] as Array<{ tenant: string; table: string; filters: Record<string, unknown>[]; patch?: any }>,
   integration: {} as any,
   mappings: [] as any[],
+  clients: [] as Array<{ client_id: string; client_name: string; is_inactive: boolean }>,
   identities: [] as any[],
   assets: [] as any[],
   secrets: new Map<string, string>(),
@@ -19,6 +20,7 @@ vi.mock('@alga-psa/db', () => {
   const rowsFor = (table: string): any[] => ({
     rmm_integrations: [h.integration],
     rmm_organization_mappings: h.mappings,
+    clients: h.clients,
     tenant_external_entity_mappings: h.identities,
     assets: h.assets,
   }[table] ?? []);
@@ -50,7 +52,19 @@ vi.mock('@alga-psa/db', () => {
         },
         insert: (patch: unknown) => { record.patch = patch; return query; },
         onConflict: () => query,
-        merge: async (patch: unknown) => { record.patch = { insert: record.patch, merge: patch }; },
+        merge: (patch: unknown) => {
+          record.patch = { insert: record.patch, merge: patch };
+          return query;
+        },
+        returning: async () => {
+          const { insert, merge } = record.patch;
+          const prior = h.mappings.find(row => row.integration_id === insert.integration_id &&
+            row.external_organization_id === insert.external_organization_id);
+          if (prior) return [Object.assign(prior, merge)];
+          const added = { ...insert, client_id: null, mapping_id: `new-${h.mappings.length}` };
+          h.mappings.push(added);
+          return [added];
+        },
       };
       return query;
     },
@@ -128,6 +142,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   clearMsp360ClientCache();
   h.queries = [];
+  h.clients = [];
   h.integration = {
     integration_id: 'integration-1',
     provider: 'msp360',
@@ -221,8 +236,9 @@ describe('MSP360 service', () => {
   });
 
   it('discovers companies without enabling sync or replacing existing mapping state', async () => {
-    const count = await discoverMsp360Organizations('tenant-a');
+    const count = await discoverMsp360Organizations('tenant-a', true);
     expect(count).toBe(2);
+    expect(h.queries.some(query => query.table === 'clients')).toBe(false);
     const mappingWrites = h.queries.filter((query) => query.table === 'rmm_organization_mappings' && query.patch);
     expect(mappingWrites).toHaveLength(2);
     for (const query of mappingWrites) {
@@ -232,6 +248,48 @@ describe('MSP360 service', () => {
       expect(query.patch.merge).not.toHaveProperty('client_id');
       expect(query.patch.merge).not.toHaveProperty('auto_sync_assets');
     }
+  });
+
+  it('discovers and syncs new exact active matches in the same scheduled run without creating clients', async () => {
+    h.integration.settings = { msp360: { connectionVersion: 'version-1', autoMapCompanies: true } };
+    h.mappings = [];
+    h.clients = [
+      { client_id: 'match', client_name: 'FIXTURE a', is_inactive: false },
+      { client_id: 'retired', client_name: 'Fixture A', is_inactive: true },
+      { client_id: 'wrong', client_name: 'Fixture  B', is_inactive: false },
+    ];
+    const result = await runMsp360DeviceSync('tenant-a', { since: new Date() });
+    expect(result.devicesProcessed).toBe(1);
+    expect(h.backup.listCompanies).toHaveBeenCalledTimes(1);
+    expect(h.mappings[0]).toMatchObject({ client_id: 'match', auto_sync_assets: true });
+    expect(h.mappings[1]).toMatchObject({ client_id: null, auto_sync_assets: false });
+    expect(h.ingest.mock.calls[0][0].resolvedClientId).toBe('match');
+    expect(h.queries.some(query => query.table === 'clients' && query.patch)).toBe(false);
+  });
+
+  it('keeps ambiguous, inactive and manually cleared rows blank and never changes a paused mapping', async () => {
+    h.integration.settings = { msp360: { connectionVersion: 'version-1', autoMapCompanies: true } };
+    h.mappings[0].client_id = null;
+    h.clients = [
+      { client_id: 'a1', client_name: 'Fixture A', is_inactive: false },
+      { client_id: 'a2', client_name: 'fixture A', is_inactive: false },
+      { client_id: 'b', client_name: 'Fixture B', is_inactive: false },
+    ];
+    await discoverMsp360Organizations('tenant-a', true);
+    expect(h.mappings[0].client_id).toBeNull();
+    expect(h.mappings[1]).toMatchObject({ client_id: 'client-b', auto_sync_assets: false });
+    h.clients[0].is_inactive = h.clients[1].is_inactive = true;
+    await discoverMsp360Organizations('tenant-a', true);
+    expect(h.mappings[0].client_id).toBeNull();
+    h.clients[0].is_inactive = false;
+    h.mappings[0].metadata = { manuallyUnmapped: true };
+    await discoverMsp360Organizations('tenant-a', true);
+    expect(h.mappings[0].client_id).toBeNull();
+    h.mappings[0].metadata = {};
+    await discoverMsp360Organizations('tenant-a', false);
+    expect(h.mappings[0].client_id).toBeNull();
+    await discoverMsp360Organizations('tenant-a', true);
+    expect(h.mappings[0].client_id).toBe('a1');
   });
 
   it('does not read the fleet when every company is unmapped or paused, even on a schedule', async () => {
