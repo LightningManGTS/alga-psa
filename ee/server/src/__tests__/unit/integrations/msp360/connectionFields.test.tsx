@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ variant: _variant, children, ...props }: any) => <button {...props}>{children}</button>,
@@ -21,6 +21,7 @@ vi.mock('@alga-psa/ui/components/SettingsSection', () => ({
   SettingsField: ({ children, label, htmlFor }: any) => <div><label htmlFor={htmlFor}>{label}</label>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options: any) => String(options?.defaultValue ?? key)
       .replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
@@ -52,5 +53,17 @@ describe('shared MSP360 connection fields', () => {
       backupAuthHeader: 'Bearer',
       requestsPerMinute: 30,
     });
+  });
+
+  it('edits requests per minute as a number and keeps the stored budget when the field is cleared', () => {
+    const onChange = vi.fn();
+    const draft = emptyMsp360ConnectionDraft({ requestsPerMinute: 60 });
+    render(<Msp360ConnectionFields consumer="rmm" draft={draft} stored={null} disabled={false} onChange={onChange} />);
+    const field = screen.getByLabelText('Requests per minute');
+    fireEvent.change(field, { target: { value: '45' } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...draft, requestsPerMinute: 45 });
+    fireEvent.change(field, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...draft, requestsPerMinute: undefined });
+    expect(msp360ConnectionInput('rmm', { ...draft, requestsPerMinute: undefined }).requestsPerMinute).toBeUndefined();
   });
 });

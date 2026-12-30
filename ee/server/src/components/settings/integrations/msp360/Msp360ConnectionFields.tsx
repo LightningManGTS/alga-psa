@@ -5,11 +5,15 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   MSP360_CONNECTION_CONSUMERS, msp360ConsumerUses, type Msp360ConnectionConsumer,
 } from '../../../../lib/integrations/msp360/connectionConsumers';
+import {
+  MSP360_REQUESTS_PER_MINUTE_DEFAULT, MSP360_REQUESTS_PER_MINUTE_MAX, MSP360_REQUESTS_PER_MINUTE_MIN,
+} from '../../../../lib/integrations/msp360/contracts';
 import type { Msp360ConnectionInput } from '../../../../lib/integrations/msp360/credentials';
 
 export interface Msp360ConnectionDraft {
@@ -17,7 +21,8 @@ export interface Msp360ConnectionDraft {
   backupUsername: string;
   backupPassword: string;
   backupAuthHeader: 'Token' | 'Bearer';
-  requestsPerMinute: string;
+  /** Undefined while the field is empty; saving then keeps the stored value. */
+  requestsPerMinute: number | undefined;
 }
 
 export interface Msp360ConnectionStored {
@@ -36,7 +41,7 @@ export function emptyMsp360ConnectionDraft(
     backupUsername: '',
     backupPassword: '',
     backupAuthHeader: stored?.backupAuthHeader === 'Token' ? 'Token' : 'Bearer',
-    requestsPerMinute: String(stored?.requestsPerMinute ?? 30),
+    requestsPerMinute: stored?.requestsPerMinute ?? MSP360_REQUESTS_PER_MINUTE_DEFAULT,
   };
 }
 
@@ -57,7 +62,7 @@ export function msp360ConnectionInput(
       backupPassword: draft.backupPassword || undefined,
       backupAuthHeader: draft.backupAuthHeader,
     } : {}),
-    requestsPerMinute: Number(draft.requestsPerMinute),
+    requestsPerMinute: draft.requestsPerMinute,
   };
 }
 
@@ -202,14 +207,13 @@ export function Msp360ConnectionFields({
         defaultValue: 'One budget shared by every MSP360 integration for this tenant.',
       })}
     >
-      <Input
+      <NumericInput
         id="msp360-requests-per-minute"
-        type="number"
-        min={5}
-        max={120}
-        step={1}
+        maxDecimals={0}
+        min={MSP360_REQUESTS_PER_MINUTE_MIN}
+        max={MSP360_REQUESTS_PER_MINUTE_MAX}
         value={draft.requestsPerMinute}
-        onChange={event => update({ requestsPerMinute: event.target.value })}
+        onChange={value => update({ requestsPerMinute: value })}
         disabled={disabled}
       />
     </SettingsField>
