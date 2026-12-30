@@ -227,10 +227,21 @@ describe('MSP360 service', () => {
     expect(mappingWrites).toHaveLength(2);
     for (const query of mappingWrites) {
       expect(query.patch.insert).toMatchObject({ auto_sync_assets: false, auto_create_tickets: false });
+      expect(query.patch.insert).not.toHaveProperty('client_id');
       expect(query.patch.merge).toHaveProperty('external_organization_name');
       expect(query.patch.merge).not.toHaveProperty('client_id');
       expect(query.patch.merge).not.toHaveProperty('auto_sync_assets');
     }
+  });
+
+  it('does not read the fleet when every company is unmapped or paused, even on a schedule', async () => {
+    h.mappings[0].client_id = null;
+    const result = await runMsp360DeviceSync('tenant-a', { since: new Date() });
+    expect(result.devicesProcessed).toBe(0);
+    expect(h.backup.listCompanies).not.toHaveBeenCalled();
+    expect(h.backup.listComputers).not.toHaveBeenCalled();
+    expect(h.rmm.listHostStats).not.toHaveBeenCalled();
+    expect(h.ingest).not.toHaveBeenCalled();
   });
 
   it('syncs only enabled, attributed companies and rotates software after a complete host walk', async () => {

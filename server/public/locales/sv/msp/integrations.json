@@ -4558,7 +4558,7 @@
         "disconnectedShared": "RMM har stängts av. MSP360-uppgifterna behölls eftersom en annan MSP360-integration fortfarande använder dem.",
         "disconnect": "Koppla från",
         "organizations": "Företagsmappning",
-        "mappingDescription": "Upptäck MSP360-företag och mappa vart och ett till en Alga-kund. Tillgångssynkroniseringen är avstängd tills den aktiveras för ett mappat företag.",
+        "mappingDescription": "Välj en kund för varje MSP360-företag. Synkroniseringen hoppar över okopplade eller pausade företag.",
         "discovered": "{{count}} företag upptäcktes.",
         "discovered_one": "{{count}} företag upptäcktes.",
         "discovered_other": "{{count}} företag upptäcktes.",

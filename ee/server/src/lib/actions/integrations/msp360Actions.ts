@@ -229,7 +229,7 @@ export const updateMsp360Mapping = action('update', async (user, tenant, input: 
     await db.table('rmm_organization_mappings').where({ mapping_id: mapping.mapping_id }).update({
       client_id: parsed.data.clientId,
       contact_assignment_mode: parsed.data.assignByUser ? 'auto' : 'off',
-      auto_sync_assets: parsed.data.autoSyncAssets,
+      auto_sync_assets: Boolean(parsed.data.clientId) && parsed.data.autoSyncAssets,
       ...(clientChanged ? { default_contact_id: null, billing_profile_id: null } : {}),
       updated_at: trx.fn.now(),
     });
@@ -255,7 +255,7 @@ export const syncMsp360DevicesAction = action('update', async (user, tenant) => 
   const integration = await db.table('rmm_integrations').where({ provider: MSP360_PROVIDER }).first('integration_id');
   if (!integration) throw new Msp360Error('rmm', 'configuration', 'MSP360 is not configured.');
   const mappings: Array<{ client_id: string | null }> = await db.table('rmm_organization_mappings')
-    .where({ integration_id: integration.integration_id }).whereNotNull('client_id').select('client_id');
+    .where({ integration_id: integration.integration_id, auto_sync_assets: true }).whereNotNull('client_id').select('client_id');
   const context = await createAssetReadContext(knex, tenant, user);
   for (const mapping of mappings) {
     if (mapping.client_id && !await isAssetClientActionAllowed(knex, tenant, context, mapping.client_id, 'update')) {
