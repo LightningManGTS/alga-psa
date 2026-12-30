@@ -81,6 +81,8 @@ export const backupComputerPageSchema = z.object({
     // an unresolved host rather than a page that failed to parse.
     CompanyId: z.union([z.uuid(), z.string().trim()]).nullable().optional(),
     CompanyName: z.string().trim().min(1).nullable().optional(),
+    ComputerName: z.string().nullable().optional(),
+    ComputerDisplayName: z.string().nullable().optional(),
     OSTypeString: z.string().trim().min(1).nullable().optional(),
     LastActivity: z.string().trim().min(1).nullable().optional(),
     RemoteManagementAvailable: z.boolean().nullable().optional(),
