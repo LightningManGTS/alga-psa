@@ -379,6 +379,15 @@ input, invalid or foreign cursor, repeated cursor, restart and changed snapshot
 between reads. Confirm exact coverage and no skipped or duplicated facts.
 Exercise `maxPages=1` as a separate truncation case.
 
+**Chosen restart (S4 adapter).** Core has no checkpoint reset, so a cursor
+whose stream digest no longer matches (or that is malformed or past the end)
+restarts the stream at record 0 in the same run: `completeness: 'unknown'`,
+`coverage.authoritative: false`, a logged warning and the first page's row
+rejections again. Unchanged data re-read after the five-minute snapshot
+cache keeps the same digest (fingerprints exclude `observedAt`) and resumes.
+Proven offline in `marketplaceAdapter.test.ts`; the Postgres pause/resume
+runs above still need a migrated database.
+
 Pause just after page one commits. Fail page two; inspect run history,
 staged vs committed pages, last complete coverage and lease release. Resume
 with unchanged data, then repeat with changed data and require controlled

@@ -237,9 +237,10 @@ responsibilities, not one mandatory file per row.
 | `ee/server/src/lib/integrations/msp360/companyResolution.ts` | Current company directory and scoped mapping lookup | Extend for user/company keys, not a new matching database |
 | `ee/server/src/lib/integrations/msp360/connectionConsumers.ts`, `credentials.ts` | Shared MSP360 connection; Marketplace is already an entry using only the Backup credentials | Use `saveMsp360Connection(tenant, 'marketplace', …)` and the shared actions and form; no second copy of the credentials |
 | `ee/server/src/lib/integrations/msp360/marketplace/adapter.ts` | Pure factory, credential slots, streams, measures, reader map | No import-time registration, vendor calls, flags or secret reads |
+| `.../marketplace/identity.ts`, `bootstrap.ts` | Provider key, `mbs-v2` namespace, login-derived account scope and the two secret refs; idempotent registration into a registry | Bootstrap installs once per registry, survives a hot reload and surfaces a different `msp360` registration instead of replacing it |
 | `.../marketplace/connection.ts` | Explicit setup, source configuration and authorization using the shared MSP360 connection | No tenant state captured in a process-wide provider object |
 | `.../marketplace/records.ts` | Typed decoding, identities, exact values, time and row rejections | Pure, deterministic, no Knex or billing imports |
-| `.../marketplace/procurement.ts`, `consumption.ts` | Stream dispatch and bounded normalized pages | Both use the same reporting and licensing translations |
+| `.../marketplace/consumption.ts` | Stream dispatch, one cached snapshot per sync and bounded normalized pages | The only reader. Procurement is not declared until its evidence exists (see the capability matrix) |
 | `.../marketplace/coverage.ts` | Read, validate and save the `msp360Coverage` connection config; resolve master defaults for new companies and types | Only through core `updateMarketplaceConnectionConfig`; no table, no direct config SQL |
 | `.../marketplace/partitionResolver.ts` | MSP360 `MarketplaceIdentityPartitionResolver`: per company and type allocations gated by coverage, storage rounded up to whole GB | Implements the core seam; writes through `recordPoolAllocationOutcomes`, never contract tables |
 | `ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx` | Coverage toggles, masters and Columns picker inside the MSP360 card | Reuses DataTable, `useUserPreference` and the Bucket hours picker pattern |
@@ -282,6 +283,9 @@ are four different things. Registration is metadata, not tenant activation.
    checkpoint. The Backup auth header and request budget come from the shared
    connection. The runner preflights references; the reader receives refs,
    not plaintext. Construct the shared client only inside authorized work.
+   The reader never resolves the refs itself: it reads only the shared MSP360
+   connection, so an edited ref cannot widen access. Sync now fails closed
+   when an existing connection's refs differ from these two names.
 5. Use `marketplace-reader-ingest` with tenant, connection and source ids.
    `server/src/lib/jobs/handlers/marketplaceReaderIngestHandler.ts` is an EE
    entry point, **not** an automatic schedule. Temporal forwards this job in
@@ -382,6 +386,13 @@ hold any that lack the evidence in the last column.
 `unsupported`, `stale` and `removed` are statuses, not streams. Distinguish a
 source-supplied zero from unavailable data. No null-to-zero coercion.
 
+**Shipped declaration.** The provider declares the consumption reader only,
+with the `balances`, `assignments`, `usage` (per company and storage type)
+and `storage_pools` streams, all `explicit_only`. The procurement rows and the
+company-wide `storage_current`, `storage_average` and `restore_volume` rows
+lack the evidence above and are not declared. Adding them later adds streams
+without changing any existing identity.
+
 ### Identity, amounts and dates
 
 - Keep tenant + connection + account scope + provider namespace + family
@@ -445,9 +456,20 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
    with window, source digest and position. No tokens, customer names or
    raw records in it. Validate shape, bounds and progress on every resume.
 3. A worker restart must reconstruct the same snapshot and verify its digest
-   or stop non-authoritatively and require a supported reset/replay from
-   the beginning. Never apply an old index to a changed list. Demonstrate
-   the reset path with the current runner before enabling long walks.
+   or stop non-authoritatively. Never apply an old index to a changed list.
+   Core has no checkpoint reset or replay (only the CAS in
+   `evidenceRepository`), so the reader restarts the walk itself: a cursor
+   that is malformed, past the end or names a different stream digest
+   restarts the stream at record 0 in the same run, returns `completeness:
+   'unknown'` with `coverage.authoritative: false` and logs a warning. A
+   non-authoritative page only stops `last_complete_*` from advancing. The
+   cursor is `msp360.v1:<16-hex stream digest>:<offset>`; the digest covers
+   scope, namespace, stream, finalize months, each record's external id,
+   measure and content fingerprint, and each rejection's reference, field and
+   reason. One snapshot is cached for five minutes per tenant, connection,
+   scope, connection version, finalize months and coverage, so the four
+   streams of one sync share one set of Backup reads; a failed read is never
+   cached.
 4. Return exact `accountScope`, `providerNamespace`, `streamKey` and window,
    `coverage.authoritative`, `completeness`, `rowRejections`, `records` and
    `nextCheckpoint` (null at end). Use `explicit_only` by default. Only
@@ -466,7 +488,8 @@ source-supplied zero from unavailable data. No null-to-zero coercion.
 | 429, timeout, transient 5xx | `retryable`, propagate bounded retry delay. Share one retry budget with transport; no multiplied backoff loops |
 | Unknown license type, malformed value or ambiguous user | Structured `row_rejection` with field and safe evidence reference; preserve valid siblings, hold affected totals and removal |
 | Unsupported stream measure | `unsupported_measure`; no conversion to a different billable unit |
-| Scope mismatch, repeated cursor, invalid envelope | Fail the page; never relabel another company's report or return empty success. Record a sanitized cause and explicit operator recovery |
+| Scope mismatch, invalid envelope | Fail the page; never relabel another company's report or return empty success. Record a sanitized cause and explicit operator recovery |
+| Cursor that no longer matches the snapshot | Restart the stream at record 0, non-authoritative, with a logged warning (item 3). The runner already stops on a repeated cursor |
 
 ## 3. Catalogue and mapping
 
@@ -597,6 +620,12 @@ period into two segments; count the change once.
      also reads the month before, so a missed or late run still finalizes it.
      Outside that window a sync makes no Billing/Details calls; the month in
      progress is never read.
+   - **Monthly pool totals are covered-only.** Billing/Details is read only
+     for users of companies with a storage toggle on, so the `storage_monthly`
+     pool total sums those companies, not the whole account. Turning a toggle
+     on during the finalize window reads that month again; the new pool
+     observation supersedes the earlier one because the latest observation
+     in the same effective window wins.
    - A user with no detail rows for the month contributes nothing. MSP360's
      own billing report has no row for that user either. A row whose
      `SizeBackup` is missing or not a number holds that company's type.
@@ -831,6 +860,7 @@ infer that historical vendor facts can always be reconstructed.
 | Decision / risk | Required evidence or fallback |
 |---|---|
 | Provider account, not distributor, is the initial scope | The Backup API exposes no provider-account id, so the scope is `login-` plus the first 16 hex digits of the SHA-256 of the lowercased Backup API username. Sync refuses when the current login's scope differs from the sources', so a reconnect to another account never reuses identities; Disconnect in core and Sync now again to start over. Never use an arbitrary storage destination as the provider |
+| Provider namespace | `mbs-v2`, the MSP360 Managed Backup Service API version every read uses. A later API version gets a new namespace instead of relabelling existing evidence |
 | A list of available licenses may be incomplete | Verify against purchased and assigned totals; otherwise visibility only, no capacity or absence inference |
 | Customer charge vs supplier cost | Compare against the actual supplier invoice. Unknown basis or currency blocks derived pricing |
 | Concurrent filtered reports | Validate returned scope, interleave A/B and two months. If requests affect each other, block filtered ingestion until safe isolation is proven |

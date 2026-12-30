@@ -45,6 +45,9 @@ const billingDetailsSchema = z.object({
   })),
 });
 
+/** The one Backup client method these reads need. */
+export type Msp360BackupReader = Pick<Msp360BackupApiClient, 'read'>;
+
 export type Msp360MarketplaceUser = {
   id: string;
   /** The company name as `GET /api/Companies` serves it; empty when MSP360 has none. */
@@ -83,7 +86,7 @@ function assertUnique(ids: string[], what: string): void {
   }
 }
 
-export async function listMarketplaceUsers(backup: Msp360BackupApiClient): Promise<Msp360MarketplaceUser[]> {
+export async function listMarketplaceUsers(backup: Msp360BackupReader): Promise<Msp360MarketplaceUser[]> {
   const users = decodeList(await backup.read('/api/Users'), userSchema, 'user list').map((user) => ({
     id: user.ID,
     companyName: user.Company,
@@ -96,7 +99,7 @@ export async function listMarketplaceUsers(backup: Msp360BackupApiClient): Promi
   return users;
 }
 
-export async function listStorageAccounts(backup: Msp360BackupApiClient): Promise<Msp360StorageAccount[]> {
+export async function listStorageAccounts(backup: Msp360BackupReader): Promise<Msp360StorageAccount[]> {
   const accounts = decodeList(await backup.read('/api/Accounts'), accountSchema, 'storage account list')
     .map(({ AccountID, StorageType }) => ({ accountId: AccountID, storageType: StorageType }));
   assertUnique(accounts.map(({ accountId }) => accountId), 'storage account');
@@ -104,7 +107,7 @@ export async function listStorageAccounts(backup: Msp360BackupApiClient): Promis
 }
 
 /** Every license row, taken or not. The documented default of `isAvailable` is `false`, so it is sent explicitly. */
-export async function listLicenses(backup: Msp360BackupApiClient): Promise<Msp360License[]> {
+export async function listLicenses(backup: Msp360BackupReader): Promise<Msp360License[]> {
   const licenses = decodeList(await backup.read('/api/Licenses?isAvailable=false'), licenseSchema, 'license list')
     .map((license) => ({
       id: license.ID,
@@ -119,7 +122,7 @@ export async function listLicenses(backup: Msp360BackupApiClient): Promise<Msp36
 
 /** One user's storage for one `YYYY-MM`. The report is a filtered read sent as PUT; it changes nothing. */
 export async function readBillingDetails(
-  backup: Msp360BackupApiClient,
+  backup: Msp360BackupReader,
   userId: string,
   month: string,
 ): Promise<Msp360BillingDetails> {

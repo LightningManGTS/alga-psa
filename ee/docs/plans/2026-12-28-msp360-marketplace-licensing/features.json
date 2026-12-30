@@ -9,7 +9,7 @@
   {
     "id": "F002",
     "slice": "S1",
-    "description": "Expose contract 1.0 procurement and consumption descriptors through an explicit, idempotent EE bootstrap for settings and workers. Keep imports and discovery free of I/O and tenant state.",
+    "description": "Expose the contract 1.0 consumption descriptor through an explicit, idempotent EE bootstrap for settings and workers; procurement stays undeclared until its evidence exists. Keep imports and discovery free of I/O and tenant state.",
     "implemented": false,
     "prdRefs": ["Registration, connection and job lifecycle", "Capability matrix and normalized records"]
   },
