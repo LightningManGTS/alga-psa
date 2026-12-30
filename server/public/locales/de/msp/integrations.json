@@ -6214,7 +6214,80 @@
         "test": "Verbindung testen",
         "tested": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden.",
         "tested_one": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden.",
-        "tested_other": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden."
+        "tested_other": "Die Backup-API ist erreichbar. {{count}} Unternehmen gefunden.",
+        "coverage": {
+          "title": "Abdeckung",
+          "description": "Legen Sie fest, welche MSP360-Lizenztypen und welcher Speicher in die Vertragspositionen jedes Unternehmens abgerechnet werden. Ein ausgeschalteter Schalter rechnet nichts ab.",
+          "loading": "Abdeckung wird geladen…",
+          "loadError": "Die MSP360-Abdeckung konnte nicht geladen werden.",
+          "syncCredentials": "Speichern Sie oben die Anmeldedaten der Backup-API, bevor Sie synchronisieren.",
+          "notSetUp": "Es wurde noch nichts synchronisiert. Wählen Sie „Jetzt synchronisieren“, um MSP360-Unternehmen, Lizenztypen und Speicher zu finden. Alle Schalter sind zunächst aus.",
+          "noRmm": "MSP360 RMM ist nicht eingerichtet, daher ist kein MSP360-Unternehmen mit einem Kunden verknüpft. Nichts wird abgerechnet, bis jedes Unternehmen in der MSP360-RMM-Integration zugeordnet ist.",
+          "readOnly": "Sie können die Abdeckung ansehen, aber nicht ändern.",
+          "noCompanies": "Bei der letzten Synchronisierung wurden keine MSP360-Unternehmen gefunden.",
+          "asOf": "Unternehmen und Typen laut der letzten Synchronisierung, {{time}}.",
+          "mastersHelp": "Der Schalter in einer Spaltenüberschrift ist der Startwert für Unternehmen, die eine spätere Synchronisierung findet. Bereits aufgeführte Unternehmen ändert er nicht.",
+          "companyColumn": "MSP360-Unternehmen",
+          "mappedTo": "Kunde: {{client}}",
+          "unmapped": "Nicht zugeordnet",
+          "unmappedHelp": "Ordnen Sie dieses Unternehmen in MSP360 RMM einem Kunden zu, um es abzurechnen.",
+          "kind": {
+            "license": "Lizenz",
+            "storage": "Speicher"
+          },
+          "masterLabel": "{{type}} für später gefundene Unternehmen einschalten",
+          "cellLabel": "{{type}} für {{company}} abrechnen",
+          "columns": {
+            "trigger": "Spalten",
+            "title": "Spalten",
+            "reset": "Standardspalten wiederherstellen",
+            "unused": "nicht in Verwendung"
+          },
+          "syncNow": "Jetzt synchronisieren",
+          "save": "Abdeckung speichern",
+          "saved": "Abdeckung gespeichert.",
+          "discard": "Änderungen verwerfen",
+          "unsaved": "Speichern oder verwerfen Sie die Änderungen an der Abdeckung, bevor Sie synchronisieren.",
+          "streams": {
+            "balances": "Lizenzbestände",
+            "assignments": "Lizenzzuweisungen",
+            "usage": "Speichernutzung",
+            "storage_pools": "Speicherkonten"
+          },
+          "measures": {
+            "storage_current": "aktueller Speicher",
+            "storage_monthly": "monatlicher Speicher"
+          },
+          "summary": {
+            "title": "Ergebnis der letzten Synchronisierung",
+            "complete": "Synchronisierung abgeschlossen.",
+            "incomplete": "Die Synchronisierung wurde nicht abgeschlossen, daher wurde nichts auf Vertragspositionen angewendet.",
+            "companies": "Unternehmen",
+            "newCompanies": "Neue Unternehmen",
+            "allocated": "Angewendete Pools",
+            "held": "Pools mit beibehaltenem Wert",
+            "failed": "Fehlgeschlagene Pools",
+            "unmappedPools": "Pools ohne Marketplace-Produkt",
+            "quantities": "Aktualisierte Vertragspositionen",
+            "warnings": "Warnungen",
+            "runFailed": "{{stream}}: {{message}}"
+          },
+          "warnings": {
+            "no_rmm_integration": "MSP360 RMM ist nicht eingerichtet, daher konnte keine Nutzung einem Kunden zugeordnet werden.",
+            "run_truncated": "{{streamKey}} hat am Seitenlimit angehalten, daher wurden einige Datensätze nicht gelesen.",
+            "snapshot_changed_between_streams": "Die MSP360-Daten haben sich während des Lesens geändert ({{snapshots}} Versionen). Wählen Sie erneut „Jetzt synchronisieren“.",
+            "unknown_pool_mapping": "Eine Marketplace-Produktzuordnung verweist auf einen Pool, den MSP360 nicht mehr meldet: {{externalId}}.",
+            "license_pool_held": "{{licenseType}} behält die bisherigen Platzzahlen, weil MSP360 den Typ nicht vollständig gemeldet hat.",
+            "license_types_incomplete": "{{licenseType}} behält die bisherigen Platzzahlen, weil MSP360 nicht alle Lizenztypen aufgeführt hat.",
+            "license_seats_unattributed": "{{licenseType}}-Plätze ohne Unternehmen: {{seats}}. Sie wurden nicht abgerechnet.",
+            "storage_company_held": "{{storageType}} ({{measure}}) für {{companyId}} behält den bisherigen Wert, weil MSP360 ihn nicht vollständig gemeldet hat.",
+            "storage_unclassified": "Ein Teil von „{{measure}}“ konnte keinem Speichertyp zugeordnet werden und wurde nicht abgerechnet.",
+            "storage_unattributed": "Ein Teil von {{storageType}} ({{measure}}) ist keinem Unternehmen zugeordnet und wurde nicht abgerechnet.",
+            "monthly_storage_recorded": "{{storageType}} für {{companyId}} im Zeitraum {{period}} wurde bereits mit {{recorded}} GB erfasst, daher wurde der neue Wert von {{observed}} GB nicht verwendet.",
+            "pool_allocation_failed": "Pool {{externalId}} konnte nicht angewendet werden. Andere Pools sind nicht betroffen.",
+            "quantity_application_failed": "Eine Menge einer Vertragsposition konnte nicht aktualisiert werden ({{subjectMappingId}})."
+          }
+        }
       }
     }
   },

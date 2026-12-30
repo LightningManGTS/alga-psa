@@ -16,6 +16,11 @@ vi.mock('../../../../lib/actions/integrations/msp360ConnectionActions', () => ({
 vi.mock('../../../../lib/actions/integrations/msp360MarketplaceActions', () => ({
   testMsp360MarketplaceConnectionAction: h.test,
 }));
+vi.mock('../../../../components/settings/integrations/Msp360CoverageTable', () => ({
+  default: ({ credentialsReady }: { credentialsReady: boolean }) => (
+    <div data-testid="coverage-table" data-credentials-ready={String(credentialsReady)} />
+  ),
+}));
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div role="alert">{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
@@ -114,11 +119,15 @@ describe('MSP360 Marketplace card', () => {
     render(<Msp360MarketplaceSettings />);
     const test = await screen.findByRole('button', { name: 'Test connection' }) as HTMLButtonElement;
     await waitFor(() => expect(test.disabled).toBe(false));
+    const coverage = screen.getByTestId('coverage-table');
+    expect(coverage.dataset.credentialsReady).toBe('true');
 
     fireEvent.change(screen.getByLabelText('Backup API password'), { target: { value: 'unsaved' } });
     expect(test.disabled).toBe(true);
+    expect(coverage.dataset.credentialsReady).toBe('false');
     fireEvent.change(screen.getByLabelText('Backup API password'), { target: { value: '' } });
     expect(test.disabled).toBe(false);
+    expect(coverage.dataset.credentialsReady).toBe('true');
 
     fireEvent.click(test);
     expect(await screen.findByText('The backup API is reachable. 3 companies found.')).toBeTruthy();
@@ -131,6 +140,7 @@ describe('MSP360 Marketplace card', () => {
     const test = await screen.findByRole('button', { name: 'Test connection' }) as HTMLButtonElement;
     await waitFor(() => expect(h.get).toHaveBeenCalled());
     expect(test.disabled).toBe(true);
+    expect(screen.getByTestId('coverage-table').dataset.credentialsReady).toBe('false');
   });
 
   it('shows the action error instead of a success message', async () => {

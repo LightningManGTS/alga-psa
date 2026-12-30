@@ -11,6 +11,7 @@ import {
 } from '../../../lib/actions/integrations/msp360ConnectionActions';
 import { testMsp360MarketplaceConnectionAction } from '../../../lib/actions/integrations/msp360MarketplaceActions';
 import type { Msp360ConnectionStatus } from '../../../lib/integrations/msp360/credentials';
+import Msp360CoverageTable from './Msp360CoverageTable';
 import {
   Msp360ConnectionFields, emptyMsp360ConnectionDraft, hasUnsavedMsp360Credentials, msp360ConnectionInput,
   type Msp360ConnectionDraft,
@@ -20,11 +21,12 @@ type Result<R> = { success: true; data: R } | { success: false; error: string };
 
 /**
  * The MSP360 card for the Marketplace integrations list, laid out like the RMM
- * card: a Connection section, then whatever the list adds below it.
+ * card: a Connection section, the per-company Coverage section with Sync now,
+ * then whatever the list adds below it.
  *
  * The Marketplace core owns the list, the connection records and Disconnect.
- * It slots in by rendering this card with its own sources panel as `children`;
- * this card does not create or remove a Marketplace connection.
+ * It slots in by rendering this card with its own sources panel as `children`.
+ * Only Sync now creates the Marketplace connection, through the core.
  */
 export default function Msp360MarketplaceSettings({
   onConnectionChange,
@@ -80,8 +82,9 @@ export default function Msp360MarketplaceSettings({
     }
   }
 
-  const canTest = Boolean(stored?.hasBackupUsername && stored.hasBackupPassword && !busy &&
+  const credentialsSaved = Boolean(stored?.hasBackupUsername && stored.hasBackupPassword &&
     !hasUnsavedMsp360Credentials(connection));
+  const canTest = credentialsSaved && !busy;
 
   return <SettingsSections>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -126,6 +129,7 @@ export default function Msp360MarketplaceSettings({
         </Button>
       </SettingsRow>
     </SettingsSection>
+    <Msp360CoverageTable credentialsReady={credentialsSaved} />
     {children}
   </SettingsSections>;
 }

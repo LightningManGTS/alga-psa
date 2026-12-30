@@ -6214,7 +6214,80 @@
         "test": "Verbinding testen",
         "tested": "De backup-API is bereikbaar. {{count}} bedrijven gevonden.",
         "tested_one": "De backup-API is bereikbaar. {{count}} bedrijf gevonden.",
-        "tested_other": "De backup-API is bereikbaar. {{count}} bedrijven gevonden."
+        "tested_other": "De backup-API is bereikbaar. {{count}} bedrijven gevonden.",
+        "coverage": {
+          "title": "Dekking",
+          "description": "Kies welke MSP360-licentietypen en welke opslag in de contractregels van elk bedrijf worden gefactureerd. Een uitgeschakelde schakelaar factureert niets.",
+          "loading": "Dekking laden…",
+          "loadError": "Kan de MSP360-dekking niet laden.",
+          "syncCredentials": "Sla hierboven de inloggegevens van de backup-API op voordat u synchroniseert.",
+          "notSetUp": "Er is nog niets gesynchroniseerd. Selecteer Nu synchroniseren om MSP360-bedrijven, licentietypen en opslag te vinden. Alle schakelaars staan eerst uit.",
+          "noRmm": "MSP360 RMM is niet ingesteld, dus geen enkel MSP360-bedrijf is aan een klant gekoppeld. Er wordt niets gefactureerd totdat elk bedrijf is gekoppeld in de MSP360 RMM-integratie.",
+          "readOnly": "U kunt de dekking bekijken, maar niet wijzigen.",
+          "noCompanies": "De laatste synchronisatie heeft geen MSP360-bedrijven gevonden.",
+          "asOf": "Bedrijven en typen volgens de laatste synchronisatie, {{time}}.",
+          "mastersHelp": "De schakelaar in een kolomkop is de beginwaarde voor bedrijven die een latere synchronisatie vindt. Bedrijven die al in de lijst staan, veranderen niet.",
+          "companyColumn": "MSP360-bedrijf",
+          "mappedTo": "Klant: {{client}}",
+          "unmapped": "Niet gekoppeld",
+          "unmappedHelp": "Koppel dit bedrijf in MSP360 RMM aan een klant om het te factureren.",
+          "kind": {
+            "license": "Licentie",
+            "storage": "Opslag"
+          },
+          "masterLabel": "{{type}} inschakelen voor later gevonden bedrijven",
+          "cellLabel": "{{type}} factureren voor {{company}}",
+          "columns": {
+            "trigger": "Kolommen",
+            "title": "Kolommen",
+            "reset": "Standaardkolommen herstellen",
+            "unused": "niet in gebruik"
+          },
+          "syncNow": "Nu synchroniseren",
+          "save": "Dekking opslaan",
+          "saved": "Dekking opgeslagen.",
+          "discard": "Wijzigingen verwerpen",
+          "unsaved": "Sla de wijzigingen in de dekking op of verwerp ze voordat u synchroniseert.",
+          "streams": {
+            "balances": "Licentiesaldi",
+            "assignments": "Licentietoewijzingen",
+            "usage": "Opslaggebruik",
+            "storage_pools": "Opslagaccounts"
+          },
+          "measures": {
+            "storage_current": "huidige opslag",
+            "storage_monthly": "maandelijkse opslag"
+          },
+          "summary": {
+            "title": "Resultaat van de laatste synchronisatie",
+            "complete": "Synchronisatie voltooid.",
+            "incomplete": "De synchronisatie is niet voltooid, dus er is niets op contractregels toegepast.",
+            "companies": "Bedrijven",
+            "newCompanies": "Nieuwe bedrijven",
+            "allocated": "Toegepaste pools",
+            "held": "Pools die hun laatste waarde behouden",
+            "failed": "Mislukte pools",
+            "unmappedPools": "Pools zonder Marketplace-product",
+            "quantities": "Bijgewerkte contractregels",
+            "warnings": "Waarschuwingen",
+            "runFailed": "{{stream}}: {{message}}"
+          },
+          "warnings": {
+            "no_rmm_integration": "MSP360 RMM is niet ingesteld, dus er kon geen gebruik aan een klant worden toegewezen.",
+            "run_truncated": "{{streamKey}} is gestopt bij de paginalimiet, dus sommige records zijn niet gelezen.",
+            "snapshot_changed_between_streams": "MSP360-gegevens zijn tijdens het lezen gewijzigd ({{snapshots}} versies). Selecteer opnieuw Nu synchroniseren.",
+            "unknown_pool_mapping": "Een Marketplace-productkoppeling verwijst naar een pool die MSP360 niet meer meldt: {{externalId}}.",
+            "license_pool_held": "{{licenseType}} behoudt de vorige aantallen plaatsen omdat MSP360 dit type niet volledig heeft gemeld.",
+            "license_types_incomplete": "{{licenseType}} behoudt de vorige aantallen plaatsen omdat MSP360 niet alle licentietypen heeft vermeld.",
+            "license_seats_unattributed": "{{licenseType}}-plaatsen zonder bedrijf: {{seats}}. Ze zijn niet gefactureerd.",
+            "storage_company_held": "{{storageType}} ({{measure}}) voor {{companyId}} behoudt de vorige waarde omdat MSP360 deze niet volledig heeft gemeld.",
+            "storage_unclassified": "Een deel van de {{measure}} kon niet aan een opslagtype worden gekoppeld en is niet gefactureerd.",
+            "storage_unattributed": "Een deel van {{storageType}} ({{measure}}) is aan geen enkel bedrijf toegewezen en is niet gefactureerd.",
+            "monthly_storage_recorded": "{{storageType}} voor {{companyId}} in {{period}} was al vastgelegd als {{recorded}} GB, dus de nieuwe meting van {{observed}} GB is niet gebruikt.",
+            "pool_allocation_failed": "Pool {{externalId}} kon niet worden toegepast. Andere pools zijn niet getroffen.",
+            "quantity_application_failed": "De hoeveelheid van een contractregel kon niet worden bijgewerkt ({{subjectMappingId}})."
+          }
+        }
       }
     }
   },

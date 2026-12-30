@@ -6214,7 +6214,80 @@
         "test": "Verifica connessione",
         "tested": "L’API di backup è raggiungibile. Aziende trovate: {{count}}.",
         "tested_one": "L’API di backup è raggiungibile. {{count}} azienda trovata.",
-        "tested_other": "L’API di backup è raggiungibile. {{count}} aziende trovate."
+        "tested_other": "L’API di backup è raggiungibile. {{count}} aziende trovate.",
+        "coverage": {
+          "title": "Copertura",
+          "description": "Scegli quali tipi di licenza e quale archiviazione di MSP360 vengono fatturati nelle righe di contratto di ogni azienda. Un interruttore disattivato non fattura nulla.",
+          "loading": "Caricamento della copertura…",
+          "loadError": "Impossibile caricare la copertura di MSP360.",
+          "syncCredentials": "Salva le credenziali dell’API di backup qui sopra prima di sincronizzare.",
+          "notSetUp": "Non è ancora stato sincronizzato nulla. Seleziona Sincronizza ora per trovare aziende, tipi di licenza e archiviazione di MSP360. Tutti gli interruttori partono disattivati.",
+          "noRmm": "MSP360 RMM non è configurato, quindi nessuna azienda MSP360 è collegata a un cliente. Non viene fatturato nulla finché ogni azienda non è mappata nell’integrazione MSP360 RMM.",
+          "readOnly": "Puoi visualizzare la copertura, ma non modificarla.",
+          "noCompanies": "L’ultima sincronizzazione non ha trovato aziende MSP360.",
+          "asOf": "Aziende e tipi secondo l’ultima sincronizzazione, {{time}}.",
+          "mastersHelp": "L’interruttore nell’intestazione di una colonna è il valore iniziale per le aziende trovate da una sincronizzazione successiva. Non modifica le aziende già elencate.",
+          "companyColumn": "Azienda MSP360",
+          "mappedTo": "Cliente: {{client}}",
+          "unmapped": "Non mappato",
+          "unmappedHelp": "Mappa questa azienda a un cliente in MSP360 RMM per fatturarla.",
+          "kind": {
+            "license": "Licenza",
+            "storage": "Archiviazione"
+          },
+          "masterLabel": "Attiva {{type}} per le aziende trovate in seguito",
+          "cellLabel": "Fattura {{type}} per {{company}}",
+          "columns": {
+            "trigger": "Colonne",
+            "title": "Colonne",
+            "reset": "Ripristina colonne predefinite",
+            "unused": "non in uso"
+          },
+          "syncNow": "Sincronizza ora",
+          "save": "Salva copertura",
+          "saved": "Copertura salvata.",
+          "discard": "Annulla modifiche",
+          "unsaved": "Salva o annulla le modifiche alla copertura prima di sincronizzare.",
+          "streams": {
+            "balances": "Saldi licenze",
+            "assignments": "Assegnazioni licenze",
+            "usage": "Utilizzo archiviazione",
+            "storage_pools": "Account di archiviazione"
+          },
+          "measures": {
+            "storage_current": "archiviazione attuale",
+            "storage_monthly": "archiviazione mensile"
+          },
+          "summary": {
+            "title": "Risultato dell’ultima sincronizzazione",
+            "complete": "Sincronizzazione completata.",
+            "incomplete": "La sincronizzazione non è stata completata, quindi non è stato applicato nulla alle righe di contratto.",
+            "companies": "Aziende",
+            "newCompanies": "Nuove aziende",
+            "allocated": "Pool applicati",
+            "held": "Pool fermi all’ultimo valore",
+            "failed": "Pool non riusciti",
+            "unmappedPools": "Pool senza prodotto Marketplace",
+            "quantities": "Righe di contratto aggiornate",
+            "warnings": "Avvisi",
+            "runFailed": "{{stream}}: {{message}}"
+          },
+          "warnings": {
+            "no_rmm_integration": "MSP360 RMM non è configurato, quindi nessun utilizzo è stato assegnato a un cliente.",
+            "run_truncated": "{{streamKey}} si è fermato al limite di pagine, quindi alcuni record non sono stati letti.",
+            "snapshot_changed_between_streams": "I dati di MSP360 sono cambiati durante la lettura ({{snapshots}} versioni). Seleziona di nuovo Sincronizza ora.",
+            "unknown_pool_mapping": "Una mappatura di prodotto Marketplace punta a un pool che MSP360 non segnala più: {{externalId}}.",
+            "license_pool_held": "{{licenseType}} mantiene i conteggi di postazioni precedenti perché MSP360 non lo ha segnalato per intero.",
+            "license_types_incomplete": "{{licenseType}} mantiene i conteggi di postazioni precedenti perché MSP360 non ha elencato tutti i tipi di licenza.",
+            "license_seats_unattributed": "Postazioni {{licenseType}} non assegnate a nessuna azienda: {{seats}}. Non sono state fatturate.",
+            "storage_company_held": "{{storageType}} ({{measure}}) per {{companyId}} mantiene il valore precedente perché MSP360 non lo ha segnalato per intero.",
+            "storage_unclassified": "Parte di {{measure}} non è stata associata a un tipo di archiviazione e non è stata fatturata.",
+            "storage_unattributed": "Parte di {{storageType}} ({{measure}}) non è assegnata a nessuna azienda e non è stata fatturata.",
+            "monthly_storage_recorded": "{{storageType}} per {{companyId}} nel periodo {{period}} era già registrato come {{recorded}} GB, quindi la nuova lettura di {{observed}} GB non è stata usata.",
+            "pool_allocation_failed": "Impossibile applicare il pool {{externalId}}. Gli altri pool non sono stati interessati.",
+            "quantity_application_failed": "Impossibile aggiornare la quantità di una riga di contratto ({{subjectMappingId}})."
+          }
+        }
       }
     }
   },
