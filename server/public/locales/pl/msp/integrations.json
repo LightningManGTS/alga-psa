@@ -4563,7 +4563,7 @@
         "disconnectedShared": "RMM wyłączono. Poświadczenia MSP360 zachowano, ponieważ korzysta z nich jeszcze inna integracja MSP360.",
         "disconnect": "Rozłącz",
         "organizations": "Powiązanie firm",
-        "mappingDescription": "Wykryj firmy MSP360 i powiąż każdą z klientem w Alga. Synchronizacja zasobów pozostaje wyłączona, dopóki nie zostanie włączona dla powiązanej firmy.",
+        "mappingDescription": "Wybierz klienta dla każdej firmy MSP360. Synchronizacja pomija firmy nieprzypisane lub wstrzymane.",
         "discovered": "Liczba wykrytych firm: {{count}}.",
         "discovered_one": "Wykryto {{count}} firmę.",
         "discovered_few": "Wykryto {{count}} firmy.",

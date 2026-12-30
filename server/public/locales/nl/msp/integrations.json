@@ -4535,7 +4535,7 @@
         "disconnectedShared": "RMM uitgeschakeld. De MSP360-inloggegevens zijn bewaard omdat een andere MSP360-integratie ze nog gebruikt.",
         "disconnect": "Verbinding verbreken",
         "organizations": "Bedrijfstoewijzing",
-        "mappingDescription": "Detecteer MSP360-bedrijven en wijs elk bedrijf toe aan een Alga-klant. Assetsynchronisatie blijft uit totdat die voor een toegewezen bedrijf is ingeschakeld.",
+        "mappingDescription": "Selecteer een klant voor elk MSP360-bedrijf. De synchronisatie slaat niet-gekoppelde of gepauzeerde bedrijven over.",
         "discovered": "{{count}} bedrijven gedetecteerd.",
         "discovered_one": "{{count}} bedrijf gedetecteerd.",
         "discovered_other": "{{count}} bedrijven gedetecteerd.",

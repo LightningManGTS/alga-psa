@@ -34,7 +34,10 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ variant: _variant, children, ...props }: any) => <button {...props}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ onAddNew }: any) => onAddNew ? <button onClick={onAddNew}>Add new client</button> : null,
+  ClientPicker: ({ selectedClientId, onSelect, onAddNew }: any) => <>
+    <button onClick={() => onSelect(selectedClientId ? null : 'client-1')}>{selectedClientId ?? 'Select client'}</button>
+    {onAddNew && <button onClick={onAddNew}>Add new client</button>}
+  </>,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ options, value, onValueChange, placeholder, disabled, id }: any) => (
@@ -193,7 +196,8 @@ describe('MSP360 settings', () => {
     await waitFor(() => expect(screen.queryByText('Device sync settings')).toBeNull());
   });
 
-  it('only enables device sync after a company is mapped and opted in', async () => {
+  it.each(['light', 'dark'])('makes a manual selection eligible without starting a sync (%s)', async theme => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     const mapping = {
       mapping_id: 'mapping-1',
       client_id: null,
@@ -207,6 +211,22 @@ describe('MSP360 settings', () => {
     render(<Msp360IntegrationSettings />);
     const sync = await screen.findByRole('button', { name: 'Sync devices now' });
     expect((sync as HTMLButtonElement).disabled).toBe(true);
+    const select = await screen.findByRole('button', { name: 'Select client' });
+    expect(h.update).not.toHaveBeenCalled();
+    h.get.mockResolvedValue({ success: true, data: { ...data, mappings: [
+      { ...mapping, client_id: 'client-1', auto_sync_assets: true },
+    ] } });
+    fireEvent.click(select);
+    expect(h.update).toHaveBeenCalledWith(expect.objectContaining({
+      mappingId: 'mapping-1', clientId: 'client-1', expectedClientId: null, autoSyncAssets: true,
+    }));
+    await waitFor(() => expect((sync as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(await screen.findByRole('button', { name: 'client-1' }));
+    expect(h.update).toHaveBeenLastCalledWith(expect.objectContaining({
+      clientId: null, expectedClientId: 'client-1', autoSyncAssets: false,
+    }));
+    expect(h.sync).not.toHaveBeenCalled();
+    document.documentElement.classList.remove('dark');
   });
 
   it('offers condition signals defaulted off and saves the configured grace period', async () => {

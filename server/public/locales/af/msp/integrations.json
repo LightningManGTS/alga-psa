@@ -4558,7 +4558,7 @@
         "disconnectedShared": "RMM is afgeskakel. Die MSP360-aanmeldbewyse is behou omdat ’n ander MSP360-integrasie dit steeds gebruik.",
         "disconnect": "Ontkoppel",
         "organizations": "Maatskappykartering",
-        "mappingDescription": "Ontdek MSP360-maatskappye en karteer elkeen na ’n Alga-kliënt. Bate-sinchronisasie bly af totdat dit vir ’n gekarteerde maatskappy geaktiveer word.",
+        "mappingDescription": "Kies ’n kliënt vir elke MSP360-maatskappy. Sinkronisasie slaan ongekarteerde of onderbreekte maatskappye oor.",
         "discovered": "{{count}} maatskappye ontdek.",
         "discovered_one": "{{count}} maatskappy ontdek.",
         "discovered_other": "{{count}} maatskappye ontdek.",

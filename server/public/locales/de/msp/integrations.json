@@ -4535,7 +4535,7 @@
         "disconnectedShared": "RMM ausgeschaltet. Die MSP360-Anmeldedaten wurden beibehalten, weil eine andere MSP360-Integration sie weiterhin verwendet.",
         "disconnect": "Trennen",
         "organizations": "Unternehmenszuordnung",
-        "mappingDescription": "Ermitteln Sie MSP360-Unternehmen und ordnen Sie jedes einem Alga-Kunden zu. Die Asset-Synchronisierung bleibt ausgeschaltet, bis sie für ein zugeordnetes Unternehmen aktiviert wird.",
+        "mappingDescription": "Wählen Sie für jedes MSP360-Unternehmen einen Kunden aus. Nicht zugeordnete oder pausierte Unternehmen werden bei der Synchronisierung übersprungen.",
         "discovered": "{{count}} Unternehmen ermittelt.",
         "discovered_one": "{{count}} Unternehmen ermittelt.",
         "discovered_other": "{{count}} Unternehmen ermittelt.",

@@ -4558,7 +4558,7 @@
         "disconnectedShared": "RMM turned off. The MSP360 credentials were kept because another MSP360 integration still uses them.",
         "disconnect": "Disconnect",
         "organizations": "Company mapping",
-        "mappingDescription": "Discover MSP360 companies and map each one to an Alga client. Asset sync is off until enabled for a mapped company.",
+        "mappingDescription": "Select a client for each MSP360 company. Sync skips unmapped or paused companies.",
         "discovered": "{{count}} companies discovered.",
         "discovered_one": "{{count}} company discovered.",
         "discovered_other": "{{count}} companies discovered.",

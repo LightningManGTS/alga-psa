@@ -4535,7 +4535,7 @@
         "disconnectedShared": "RMM desactivado. Se conservaron las credenciales de MSP360 porque otra integración de MSP360 aún las usa.",
         "disconnect": "Desconectar",
         "organizations": "Asignación de empresas",
-        "mappingDescription": "Detecte las empresas de MSP360 y asigne cada una a un cliente de Alga. La sincronización de activos permanece desactivada hasta que se habilite para una empresa asignada.",
+        "mappingDescription": "Seleccione un cliente para cada empresa de MSP360. La sincronización omite las empresas sin asignar o en pausa.",
         "discovered": "{{count}} empresas detectadas.",
         "discovered_one": "{{count}} empresa detectada.",
         "discovered_other": "{{count}} empresas detectadas.",

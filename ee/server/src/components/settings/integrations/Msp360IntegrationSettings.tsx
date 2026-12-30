@@ -150,14 +150,14 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     mapping: Mapping,
     clientId: string | null,
     assignByUser = mapping.contact_assignment_mode === 'auto',
-    autoSyncAssets = mapping.auto_sync_assets,
+    autoSyncAssets = mapping.client_id ? mapping.auto_sync_assets : true,
   ): Promise<boolean> {
     return perform(
       () => updateMsp360Mapping({
         mappingId: mapping.mapping_id,
         clientId,
         assignByUser,
-        autoSyncAssets,
+        autoSyncAssets: Boolean(clientId) && autoSyncAssets,
         expectedClientId: mapping.client_id,
       }),
       () => t('integrations.rmm.msp360.mappingSaved', { defaultValue: 'Company mapping saved.' }),
@@ -426,7 +426,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
       <SettingsSection
         title={t('integrations.rmm.msp360.organizations', { defaultValue: 'Company mapping' })}
         description={t('integrations.rmm.msp360.mappingDescription', {
-          defaultValue: 'Discover MSP360 companies and map each one to an Alga client. Asset sync is off until enabled for a mapped company.',
+          defaultValue: 'Select a client for each MSP360 company. Sync skips unmapped or paused companies.',
         })}
       >
         <SettingsRow>
