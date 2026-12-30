@@ -15,6 +15,13 @@ export interface IngestNormalizedRmmDeviceSnapshotInput {
   snapshot: NormalizedRmmExternalDeviceSnapshot;
   resolvedClientId?: string | null;
   knex?: Knex;
+  /**
+   * False when no RMM agent reported the device, e.g. a computer known only to a
+   * backup agent: the asset is matched, written and mapped as usual, but
+   * `rmm_provider`, `rmm_device_id` and `rmm_organization_id` are left for the
+   * caller, so the asset does not read as RMM managed. Defaults to true.
+   */
+  writeRmmLink?: boolean;
 }
 
 type ExternalMappingRow = {
@@ -271,6 +278,13 @@ export async function ingestNormalizedRmmDeviceSnapshot(
   const { tenant, snapshot } = input;
   const knex = input.knex ?? (await createTenantKnex()).knex;
   const assetType = normalizeAssetType(snapshot.assetType);
+  const rmmLink = input.writeRmmLink === false
+    ? {}
+    : {
+        rmm_provider: snapshot.provider,
+        rmm_device_id: snapshot.externalDeviceId,
+        rmm_organization_id: snapshot.externalScopeId,
+      };
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
@@ -379,9 +393,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         name: snapshot.displayName,
         serial_number: snapshot.serialNumber ?? '',
         location: snapshot.location ?? '',
-        rmm_provider: snapshot.provider,
-        rmm_device_id: snapshot.externalDeviceId,
-        rmm_organization_id: snapshot.externalScopeId,
+        ...rmmLink,
         agent_status: agentStatus,
         last_seen_at: lastSeenAt,
         last_rmm_sync_at: trx.fn.now(),
@@ -474,9 +486,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
         name: snapshot.displayName,
         status: assetStatus,
         location: snapshot.location ?? '',
-        rmm_provider: snapshot.provider,
-        rmm_device_id: snapshot.externalDeviceId,
-        rmm_organization_id: snapshot.externalScopeId,
+        ...rmmLink,
         agent_status: agentStatus,
         last_seen_at: lastSeenAt,
         last_rmm_sync_at: now,

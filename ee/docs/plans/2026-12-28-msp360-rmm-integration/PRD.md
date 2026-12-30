@@ -423,6 +423,47 @@ Phase 2 requires a verified template per link. Keep unverified entries hidden
 in production; placeholder links are for tests only. Re-check current asset
 scope and permissions at launch even if the dropdown was already open.
 
+#### Backup agent link (branch `feature/msp360-backup-asset-link`)
+
+Without this branch, a Backup-only computer is an `rmm_provider = msp360`
+asset. That works without core changes but marks a computer no RMM agent
+manages as RMM-managed, and the computer becomes a second asset when another
+RMM already manages it. The branch sits on top of the RMM branch so the RMM
+branch still ships alone if this change is declined.
+
+- **Columns.** `assets.backup_provider`, `backup_device_id` and
+  `backup_organization_id`, with a partial index on
+  `(tenant, backup_provider, backup_device_id)`.
+- **Sync.** The shared pipeline still maps the snapshot, matches the asset
+  and records the device mapping. Its `writeRmmLink` input (default true)
+  lets a caller skip only the three `rmm_*` writes. MSP360 passes it only for
+  computers the RMM API reported, then writes `backup_*` itself when the
+  Backup listing shows Backup installed. When an agent is removed, its link
+  is cleared, but only where that link is MSP360's. On an RMM+Backup
+  computer both links hold the same HID and company.
+- **Remote access.** `assetBackupRemoteAccessActions.ts` takes the place of
+  the two remote-control callbacks in the MSP composition provider. An asset
+  with an RMM link goes to the existing RMM actions unchanged. An asset
+  whose only link is `backup_*` is served by its backup provider's adapter
+  behind the same gates:
+  - asset read and update;
+  - the `remote_access` seat closure;
+  - the record-level read and update decision, with refusal reported as not
+    found;
+  - `rmm:execute_command`;
+  - type parsing and `isSafeRemoteSessionUrl`.
+
+  The Remote Access button also shows when only the backup link is set.
+- **Unchanged.** Matching never crosses providers, so a Backup computer
+  another RMM manages is still its own asset. The following stay RMM-only:
+  - refresh, reboot and scripts;
+  - the RMM vitals panel;
+  - the "managed by RMM" list filter;
+  - the REST remote-control route;
+  - operator template placeholders.
+
+  A Backup-only asset refreshes on the scheduled sync.
+
 ### Alert tickets
 
 An `msp360AlertFetcher` registered with the shared reconciliation job. It pages

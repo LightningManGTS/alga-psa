@@ -262,5 +262,12 @@
     "description": "Backup-only mode: the RMM token is optional. Without it, computers with MSP360 Backup installed sync from the Backup listing (name and OS only), refresh works from the Backup listing, and no Agent API, software inventory or condition-alert request is made. With it, Backup-only computers sync alongside RMM hosts and each records which agents were detected.",
     "implemented": true,
     "prdRefs": ["Connection and credentials", "Design / Remote access"]
+  },
+  {
+    "id": "F030",
+    "slice": "S1",
+    "description": "Backup agent link (branch feature/msp360-backup-asset-link, on top of the RMM branch): assets gain backup_provider, backup_device_id and backup_organization_id. The shared pipeline still maps, matches and records the device mapping, but writes the rmm_* link only for computers the RMM API reported; the MSP360 Backup leg writes or clears backup_* itself. Remote access offers the backup console on an asset whose only link is backup_*, behind the same gates as RMM remote access; assets with an RMM link keep the RMM path unchanged.",
+    "implemented": true,
+    "prdRefs": ["Design / Remote access", "Device sync"]
   }
 ]

@@ -451,6 +451,22 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
   pass its ids to the move (tsc forces this), and keep the strategy's narrower
   input type (it never provisions clients, so it needs no actor). The locale
   files only collide textually.
+- **Backup agent link vs #5142 (branch `feature/msp360-backup-asset-link`).**
+  #5142 rewrites `resolveDevice` into `loadRmmDeviceAsset` +
+  `resolveDevice(user, tenant, assetId, requireExecution)`, changes
+  `isRmmAssetAccessible` / `loadAuthorizedManagedAsset` to take `knex` first, and
+  rewrites the remote-control bodies in `assetRmmActions.ts`. The backup path
+  therefore lives in a new file (`assetBackupRemoteAccessActions.ts`) that
+  delegates RMM-linked assets to those actions, so it inherits #5142's gates. It
+  uses only primitives #5142 leaves alone (`createAssetReadContext`,
+  `isAssetActionAllowed`, `getApiKeyUserOverride`, `requireAssetPermission`,
+  `isOperationClosed`, `resolveRmmAssetDeviceActions`). It mirrors #5142's
+  semantics: one transaction for the record and `rmm:execute_command` checks,
+  and update narrowing answered as not found. #5142's asset page closes only
+  `rmm_command` / `rmm_refresh` per asset, never `remote_access`. The other
+  touched files are not in #5142: `RemoteAccessButton.tsx`,
+  `MspAssetCrossFeatureProvider.tsx`, `asset.interfaces.ts` and
+  `shared/rmm/sharedAssetIngestionService.ts`.
 - **Recheck at `47d9d106b8`:** #5164 merged. Marketplace transfer is selective
   (`packages/jobs/src/lib/migrations/marketplaceRecords.ts`). Absence from an
   exclusions list does not establish portability. Verify integration and
@@ -478,6 +494,7 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 | D12 | A credential change keeps every integration's on/off state and makes RMM fail fast until re-tested; Disconnect removes the shared credentials only when every other MSP360 integration is off | Rotating from one page must not silently re-enable or break another; removing credentials in use elsewhere would stop that integration without its admin knowing |
 | D13 | The shared form and actions take the integration as input and do not fix a page layout | Upstream documents no Marketplace provider setup layout. The pieces are ready for whichever page is chosen, and the same applies to a later Backup page |
 | D14 | The RMM branch ships F004–F016, F018–F029. Open: F001–F003 (live tenant; the 2026-12-29 read-only checks answered only part of F001 and F002, and the 2026-12-30 console checks answered F003's URL formats but not the state vocabulary), F017 (operator template links: `{asset.rmm_device_id}` is the normalized HID, while the console needs the HID as published, so HIDs published with braces do not open from a template) | Status is measured against the code and the passing unit and emulator tests, not the plan. Each open item is blocked on live-tenant evidence or a template placeholder for the published HID |
+| D15 | The Backup agent link (F030) lives on its own branch on top of the RMM branch: `backup_*` columns, written by the Backup leg after the shared pipeline matches, and a Remote Access wrapper for backup-only assets | It needs the only core changes in the MSP360 work (a migration, an opt-out of the `rmm_*` writes, the Remote Access gate and wrapper). If it is declined, the RMM branch still links Backup-only computers as `rmm_provider = msp360` assets |
 
 ## Phase 0 checklist (needs a demo or live MSP360 tenant)
 

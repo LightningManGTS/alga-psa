@@ -7,13 +7,24 @@ import { assertTenantTierAccess } from 'server/src/lib/tier-gating/assertTierAcc
 import { MSP360_PROVIDER, Msp360Error, normalizeMsp360Hid } from './contracts';
 import { buildMsp360Client, refreshMsp360Host } from './service';
 
+/**
+ * The asset as an MSP360 computer: linked through `rmm_*` when the RMM API reported it, or
+ * through `backup_*` when only MSP360 Backup is installed on it.
+ */
+async function findMsp360Asset(db: ReturnType<typeof tenantDb>, ref: RmmAssetDeviceRef): Promise<{ client_id: string } | undefined> {
+  return (await db.table('assets')
+    .where({ asset_id: ref.assetId, rmm_provider: MSP360_PROVIDER, rmm_device_id: ref.deviceId })
+    .first('client_id')) ??
+    db.table('assets')
+      .where({ asset_id: ref.assetId, backup_provider: MSP360_PROVIDER, backup_device_id: ref.deviceId })
+      .first('client_id');
+}
+
 async function refresh(ref: RmmAssetDeviceRef): Promise<void> {
   await assertTenantTierAccess(ref.tenant, TIER_FEATURES.ADVANCED_ASSETS);
   const { knex, integration } = await buildMsp360Client(ref.tenant);
   const db = tenantDb(knex, ref.tenant);
-  const asset = await db.table('assets')
-    .where({ asset_id: ref.assetId, rmm_provider: MSP360_PROVIDER, rmm_device_id: ref.deviceId })
-    .first('client_id');
+  const asset = await findMsp360Asset(db, ref);
   const identity = await db.table('tenant_external_entity_mappings').where({
     integration_type: MSP360_PROVIDER,
     alga_entity_type: 'asset',
@@ -61,9 +72,7 @@ async function resolveMsp360Device(ref: RmmAssetDeviceRef): Promise<Msp360Device
   const integration = await db.table('rmm_integrations')
     .where({ provider: MSP360_PROVIDER }).first('integration_id', 'is_active');
   if (integration?.is_active !== true) return null;
-  const asset = await db.table('assets')
-    .where({ asset_id: ref.assetId, rmm_provider: MSP360_PROVIDER, rmm_device_id: ref.deviceId })
-    .first('client_id');
+  const asset = await findMsp360Asset(db, ref);
   const identity = await db.table('tenant_external_entity_mappings').where({
     integration_type: MSP360_PROVIDER,
     alga_entity_type: 'asset',

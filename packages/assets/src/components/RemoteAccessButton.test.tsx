@@ -194,6 +194,26 @@ describe('RemoteAccessButton availability', () => {
     expect(item.querySelector('svg.lucide-terminal')).toBeNull();
   });
 
+  it('offers a backup agent console on an asset no RMM manages and opens it', async () => {
+    mockRmm.getAssetRemoteControlTypes.mockResolvedValue(['backup_console']);
+    mockRmm.getAssetRemoteControlUrl.mockResolvedValue('https://backup.example/computers/HID');
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(<RemoteAccessButton asset={asset({ backup_provider: 'msp360', backup_device_id: 'hid-1' })} />);
+    fireEvent.click(screen.getByTestId('open-menu'));
+
+    const item = await screen.findByText('remoteAccess.connectionTypes.backupConsole');
+    expect(mockRmm.getAssetRemoteControlTypes).toHaveBeenCalledWith('asset-1');
+    item.closest('button')?.click();
+    await vi.waitFor(() => expect(mockRmm.getAssetRemoteControlUrl).toHaveBeenCalledWith('asset-1', 'backup_console'));
+    expect(open).toHaveBeenCalledWith('https://backup.example/computers/HID', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
+  });
+
+  it('renders nothing for a half-recorded backup link without template links', () => {
+    const { container } = render(<RemoteAccessButton asset={asset({ backup_provider: 'msp360', backup_device_id: null })} />);
+    expect(container.firstChild).toBeNull();
+  });
+
   it('offers every type the adapter reports, ordering by provider hint without gating on it', async () => {
     mockRmm.getAssetRemoteControlTypes.mockResolvedValue(['vnc', 'shell', 'splashtop']);
     render(<RemoteAccessButton asset={asset({ rmm_provider: 'tacticalrmm', rmm_device_id: 'agent-1' })} />);

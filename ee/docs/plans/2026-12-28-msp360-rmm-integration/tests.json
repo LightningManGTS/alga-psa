@@ -249,5 +249,12 @@
     "description": "Backup-only mode and console links: sync without an RMM token imports Backup computers with no Agent API call; a Backup-only computer imports alongside RMM hosts with agent flags; refresh works for a Backup-only computer and refuses one neither API describes; alerts return no events without an RMM client; the settings test is enabled without a token. Each console link appears only for the agent sync detected and uses the HID as MSP360 published it.",
     "implemented": true,
     "featureIds": ["F029", "F015", "F016"]
+  },
+  {
+    "id": "T029",
+    "slice": "S1",
+    "description": "Backup agent link: shared ingestion with writeRmmLink false creates, matches and maps the device without rmm_*; sync and refresh pass writeRmmLink only for RMM-reported computers and write backup_* for Backup installs; a removed agent clears only its own MSP360 link and unchanged links are not rewritten. Remote access hands every asset with an RMM link (or no backup link) to the RMM actions, opens the backup console of a backup-only asset through its provider adapter, and offers nothing without asset update, under a remote_access closure, a hidden or update-narrowed record, without rmm:execute_command or without an adapter; malformed types and unsafe URLs are refused. The Remote Access button appears for a backup-only asset.",
+    "implemented": true,
+    "featureIds": ["F030"]
   }
 ]

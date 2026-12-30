@@ -350,6 +350,56 @@ describe('MSP360 service', () => {
     expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-' + HID_A, expect.any(Array));
   });
 
+  it('leaves the RMM link to RMM-reported computers and links MSP360 Backup through backup_*', async () => {
+    h.rmm.listHostStats.mockResolvedValue([host(HID_A, 'H01')]);
+    h.backup.listComputers.mockResolvedValue([
+      { hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+      { hid: HID_C, vendorHid: HID_C, name: 'H03', companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+    ]);
+
+    await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    const writeRmmLink = Object.fromEntries(h.ingest.mock.calls.map(([input]: any) =>
+      [input.snapshot.externalDeviceId, input.writeRmmLink]));
+    expect(writeRmmLink).toEqual({ [HID_A]: true, [HID_C]: false });
+    const backupLinks = h.queries.filter((query) => query.table === 'assets' && query.patch?.backup_provider);
+    expect(backupLinks.map(({ filters, patch }) => ({ filters, patch }))).toEqual([
+      { filters: [{ asset_id: `asset-${HID_A}` }], patch: { backup_provider: 'msp360', backup_device_id: HID_A, backup_organization_id: COMPANY_A } },
+      { filters: [{ asset_id: `asset-${HID_C}` }], patch: { backup_provider: 'msp360', backup_device_id: HID_C, backup_organization_id: COMPANY_A } },
+    ]);
+  });
+
+  it('clears only MSP360 links whose agent is gone, and rewrites nothing that is unchanged', async () => {
+    const linked = (assetId: string, hid: string, rmm: boolean) => ({
+      asset_id: assetId, asset_type: 'workstation', serial_number: null, location: '',
+      rmm_provider: rmm ? 'msp360' : null, rmm_device_id: rmm ? hid : null, rmm_organization_id: rmm ? COMPANY_A : null,
+      backup_provider: 'msp360', backup_device_id: hid, backup_organization_id: COMPANY_A,
+    });
+    h.assets = [linked('asset-rmm-gone', HID_C, true), linked('asset-backup-gone', HID_A, false), linked('asset-same', HID_E, false)];
+    h.ingest.mockImplementation(async ({ snapshot }: any) => ({
+      action: 'updated',
+      assetId: h.assets.find((row) => row.backup_device_id === snapshot.externalDeviceId)?.asset_id,
+    }));
+    h.rmm.listHostStats.mockResolvedValue([host(HID_A, 'H01')]);
+    h.backup.listComputers.mockResolvedValue([
+      // The RMM agent was installed and Backup removed.
+      { hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: false },
+      // The RMM agent was removed; Backup stays.
+      { hid: HID_C, vendorHid: HID_C, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+      { hid: HID_E, vendorHid: HID_E, companyId: COMPANY_A, companyName: 'Fixture A', backupInstalled: true },
+    ]);
+
+    await runMsp360DeviceSync('tenant-a', { integrationId: 'integration-1' });
+    const byId = Object.fromEntries(h.assets.map((row) => [row.asset_id, row]));
+    expect(byId['asset-rmm-gone']).toMatchObject({
+      rmm_provider: null, rmm_device_id: null, rmm_organization_id: null, backup_provider: 'msp360', backup_device_id: HID_C,
+    });
+    expect(byId['asset-backup-gone']).toMatchObject({ backup_provider: null, backup_device_id: null, backup_organization_id: null });
+    const assetWrites = h.queries.filter((query) => query.table === 'assets' && query.patch);
+    expect(assetWrites.every(({ filters }) => filters.some((filter) =>
+      filter.rmm_provider === 'msp360' || filter.backup_provider === 'msp360'))).toBe(true);
+    expect(assetWrites.some(({ filters }) => filters.some((filter) => filter.asset_id === 'asset-same'))).toBe(false);
+  });
+
   it('refreshes a Backup-only computer, and refuses a computer neither API can describe', async () => {
     h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
     const computer = {
@@ -361,6 +411,11 @@ describe('MSP360 service', () => {
 
     await expect(refreshMsp360Host('tenant-a', input)).resolves.toEqual({ refreshed: true, softwareFailed: 0 });
     expect(h.rmmConstructor).not.toHaveBeenCalled();
+    expect(h.ingest.mock.calls[0][0]).toMatchObject({ writeRmmLink: false });
+    expect(h.queries.find((query) => query.table === 'assets' && query.patch?.backup_provider)).toMatchObject({
+      filters: [{ asset_id: 'asset-' + HID_A }],
+      patch: { backup_provider: 'msp360', backup_device_id: HID_A, backup_organization_id: COMPANY_A },
+    });
     expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({
       displayName: 'H01', extension: { osType: 'linux' }, metadata: { isRmmAgent: false, isBackupAgent: true },
     });

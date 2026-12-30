@@ -13,7 +13,8 @@ import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTi
 import { createTicketFromAsset } from '@alga-psa/tickets/actions/ticketActions';
 import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
-import { getAssetRmmData, refreshAssetRmmData, triggerRmmReboot, getAssetRemoteControlTypes, getAssetRemoteControlUrl } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
+import { getAssetRmmData, refreshAssetRmmData, triggerRmmReboot } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
+import { getAssetRemoteAccessTypes, getAssetRemoteAccessUrl } from '@alga-psa/integrations/actions/integrations/assetBackupRemoteAccessActions';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { useDrawer } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
@@ -96,7 +97,14 @@ export function MspAssetCrossFeatureProvider({ children }: { children: ReactNode
       createTicketFromAsset,
       getAllBoards,
       listInternalUsers: () => getAllUsersBasic(false, 'internal'),
-      rmm: { getAssetRmmData, refreshAssetRmmData, triggerRmmReboot, getAssetRemoteControlTypes, getAssetRemoteControlUrl },
+      // Remote access also covers a backup agent's console on an asset no RMM manages.
+      rmm: {
+        getAssetRmmData,
+        refreshAssetRmmData,
+        triggerRmmReboot,
+        getAssetRemoteControlTypes: getAssetRemoteAccessTypes,
+        getAssetRemoteControlUrl: getAssetRemoteAccessUrl,
+      },
     }),
     [renderQuickAddTicket, openTicketDetailsDrawer]
   );

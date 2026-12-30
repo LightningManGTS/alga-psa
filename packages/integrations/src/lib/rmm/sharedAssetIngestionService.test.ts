@@ -341,6 +341,39 @@ describe('sharedAssetIngestionService', () => {
     expect(state.tenant_external_entity_mappings[0].sync_status).toBe('synced');
   });
 
+  it('matches, writes and maps a device without its RMM link when no RMM agent reported it', async () => {
+    const state: DbState = {
+      assets: [],
+      workstation_assets: [],
+      server_assets: [],
+      tenant_external_entity_mappings: [],
+      rmm_organization_mappings: [
+        { tenant: 'tenant_1', integration_id: 'integration_1', external_organization_id: 'scope_1', client_id: 'client_1' },
+      ],
+    };
+    const knex = createFakeKnex(state);
+
+    const created = await ingestNormalizedRmmDeviceSnapshot({
+      tenant: 'tenant_1', snapshot: buildSnapshot(), knex, writeRmmLink: false,
+    });
+    expect(created.action).toBe('created');
+    expect(state.assets).toHaveLength(1);
+    expect(state.assets[0].rmm_provider ?? null).toBeNull();
+    expect(state.assets[0].rmm_device_id ?? null).toBeNull();
+    expect(state.assets[0].rmm_organization_id ?? null).toBeNull();
+    expect(state.tenant_external_entity_mappings).toEqual([expect.objectContaining({
+      integration_type: 'tanium', alga_entity_id: created.assetId, external_entity_id: 'device_1',
+    })]);
+
+    const updated = await ingestNormalizedRmmDeviceSnapshot({
+      tenant: 'tenant_1', snapshot: buildSnapshot({ displayName: 'Renamed' }), knex, writeRmmLink: false,
+    });
+    expect(updated).toMatchObject({ action: 'updated', assetId: created.assetId });
+    expect(state.assets).toHaveLength(1);
+    expect(state.assets[0]).toMatchObject({ name: 'Renamed' });
+    expect(state.assets[0].rmm_provider ?? null).toBeNull();
+  });
+
   // FR-G5 (alga-2026-0002672): sync used to re-stamp `client_id` on update,
   // which reverted a manual client move on every run and fought the RMM
   // organization move. The update path now leaves ownership alone; re-pointing

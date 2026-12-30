@@ -78,7 +78,11 @@ export interface Msp360SyncResult {
 
 interface Msp360AssetRow {
   asset_id: string;
-  rmm_device_id: string;
+  rmm_provider: string | null;
+  rmm_device_id: string | null;
+  backup_provider: string | null;
+  backup_device_id: string | null;
+  backup_organization_id: string | null;
   asset_type: NormalizedRmmDeviceType;
   serial_number: string | null;
   location: string | null;
@@ -335,6 +339,12 @@ export async function runMsp360DeviceSync(
           if (shouldSkipMsp360Host({ sourceTime, snapshot, previous, syncHash, since: options.since })) {
             skipped += 1;
             const assetId = previous?.assetId ?? assets.get(computer.hid)?.asset_id;
+            if (assetId) {
+              await linkMsp360Backup(scoped, {
+                assetId, hid: computer.hid, companyId: mapping.external_organization_id,
+                backupInstalled: computer.backupInstalled, rmmReported: Boolean(report), current: assets.get(computer.hid),
+              });
+            }
             if (assetId && report) written.push({ report, assetId });
             continue;
           }
@@ -353,7 +363,7 @@ export async function runMsp360DeviceSync(
             ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
           };
           const ingested = await ingestNormalizedRmmDeviceSnapshot({
-            tenant, knex: trx, resolvedClientId: mapping.client_id, snapshot,
+            tenant, knex: trx, resolvedClientId: mapping.client_id, snapshot, writeRmmLink: Boolean(report),
           });
           if (ingested.action === 'failed') {
             throw new Msp360Error('rmm', 'request', 'An MSP360 computer could not be imported. This company was rolled back.');
@@ -361,6 +371,12 @@ export async function runMsp360DeviceSync(
           if (ingested.action === 'created') created += 1;
           if (ingested.action === 'updated') updated += 1;
           const assetId = ingested.assetId ?? existing?.asset_id;
+          if (assetId) {
+            await linkMsp360Backup(scoped, {
+              assetId, hid: computer.hid, companyId: mapping.external_organization_id,
+              backupInstalled: computer.backupInstalled, rmmReported: Boolean(report), current: existing,
+            });
+          }
           if (assetId && report) written.push({ report, assetId });
         }
         await scoped.table('rmm_organization_mappings').where({ mapping_id: mapping.mapping_id })
@@ -475,11 +491,15 @@ export async function refreshMsp360Host(
       throw new Msp360Error('rmm', 'configuration', 'The MSP360 integration changed during refresh. Please retry.');
     }
     const ingested = await ingestNormalizedRmmDeviceSnapshot({
-      tenant, knex: trx, resolvedClientId: input.clientId, snapshot,
+      tenant, knex: trx, resolvedClientId: input.clientId, snapshot, writeRmmLink: Boolean(hostReport),
     });
     if (ingested.action === 'failed') {
       throw new Msp360Error('rmm', 'request', 'MSP360 could not refresh this asset. Please try again.');
     }
+    await linkMsp360Backup(scoped, {
+      assetId: ingested.assetId ?? input.assetId, hid, companyId: mapping.external_organization_id,
+      backupInstalled: computer.backupInstalled, rmmReported: Boolean(hostReport), current: existing,
+    });
     return ingested;
   });
 
@@ -577,10 +597,60 @@ async function loadMsp360Assets(
   db: ReturnType<typeof tenantDb>,
   deviceId?: string,
 ): Promise<Map<string, Msp360AssetRow>> {
-  const rows: Msp360AssetRow[] = await db.table('assets')
+  const columns = [
+    'asset_id', 'rmm_provider', 'rmm_device_id', 'backup_provider', 'backup_device_id', 'backup_organization_id',
+    'asset_type', 'serial_number', 'location',
+  ];
+  const byRmm: Msp360AssetRow[] = await db.table('assets')
     .where({ rmm_provider: MSP360_PROVIDER, ...(deviceId ? { rmm_device_id: deviceId } : {}) })
-    .select('asset_id', 'rmm_device_id', 'asset_type', 'serial_number', 'location');
-  return new Map(rows.map((row) => [row.rmm_device_id, row]));
+    .select(columns);
+  const byBackup: Msp360AssetRow[] = await db.table('assets')
+    .where({ backup_provider: MSP360_PROVIDER, ...(deviceId ? { backup_device_id: deviceId } : {}) })
+    .select(columns);
+  // Keyed by HID; when both links name a computer, the RMM link wins.
+  return new Map([
+    ...byBackup.map((row) => [String(row.backup_device_id), row] as const),
+    ...byRmm.map((row) => [String(row.rmm_device_id), row] as const),
+  ]);
+}
+
+/**
+ * The Backup leg, run after the shared pipeline has matched and written the asset. The pipeline
+ * links the RMM agent through `rmm_*` only when the RMM API reported the computer; MSP360 Backup
+ * is linked here through `backup_*`. Only a change is written, inconclusive Backup evidence keeps
+ * the current link, and only MSP360's own values are ever cleared. An `rmm_*` link left by an
+ * earlier sync of a computer the RMM API no longer reports is cleared as well.
+ */
+async function linkMsp360Backup(
+  db: ReturnType<typeof tenantDb>,
+  input: {
+    assetId: string;
+    hid: string;
+    companyId: string;
+    backupInstalled: boolean | null | undefined;
+    rmmReported: boolean;
+    current: Msp360AssetRow | undefined;
+  },
+): Promise<void> {
+  const { assetId } = input;
+  const current = input.current?.asset_id === assetId ? input.current : undefined;
+  if (input.backupInstalled === true) {
+    if (current?.backup_provider !== MSP360_PROVIDER || current.backup_device_id !== input.hid ||
+      current.backup_organization_id !== input.companyId) {
+      await db.table('assets').where({ asset_id: assetId }).update({
+        backup_provider: MSP360_PROVIDER,
+        backup_device_id: input.hid,
+        backup_organization_id: input.companyId,
+      });
+    }
+  } else if (input.backupInstalled === false && current?.backup_provider === MSP360_PROVIDER) {
+    await db.table('assets').where({ asset_id: assetId, backup_provider: MSP360_PROVIDER })
+      .update({ backup_provider: null, backup_device_id: null, backup_organization_id: null });
+  }
+  if (!input.rmmReported && current?.rmm_provider === MSP360_PROVIDER) {
+    await db.table('assets').where({ asset_id: assetId, rmm_provider: MSP360_PROVIDER })
+      .update({ rmm_provider: null, rmm_device_id: null, rmm_organization_id: null });
+  }
 }
 
 async function syncMsp360SoftwareRotation(input: {

@@ -45,7 +45,11 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState(false);
   const [assetLinks, setAssetLinks] = useState<RenderedRemoteAccessLink[]>([]);
-  const hasRmmCandidates = Boolean(asset.rmm_provider && asset.rmm_device_id);
+  // A backup agent's console is offered on an asset no RMM manages, through the same remote-access callbacks.
+  const hasRmmCandidates = Boolean(
+    (asset.rmm_provider && asset.rmm_device_id) || (asset.backup_provider && asset.backup_device_id)
+  );
+  const providerHint = asset.rmm_provider ?? asset.backup_provider ?? undefined;
 
   const loadOptions = useCallback(async () => {
     if (hasLoadedOptions || isLoadingOptions) return;
@@ -53,7 +57,7 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
     setLoadFailed(false);
     const typeRequest = hasRmmCandidates
       ? rmm.getAssetRemoteControlTypes(asset.asset_id)
-          .then((types) => setAvailableTypes(orderRmmConnectionTypes(asset.rmm_provider, types)))
+          .then((types) => setAvailableTypes(orderRmmConnectionTypes(providerHint, types)))
           .catch(() => { setAvailableTypes([]); setLoadFailed(true); })
       : Promise.resolve().then(() => setAvailableTypes([]));
     const linkRequest = getRemoteAccessLinksForAsset(asset.asset_id)
@@ -65,7 +69,7 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
     await Promise.all([typeRequest, linkRequest]);
     setHasLoadedOptions(true);
     setIsLoadingOptions(false);
-  }, [asset.asset_id, asset.rmm_provider, hasRmmCandidates, hasLoadedOptions, isLoadingOptions, rmm]);
+  }, [asset.asset_id, providerHint, hasRmmCandidates, hasLoadedOptions, isLoadingOptions, rmm]);
 
   const availableRmmTypes = availableTypes ?? [];
 
