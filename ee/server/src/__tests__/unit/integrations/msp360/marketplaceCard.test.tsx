@@ -41,6 +41,7 @@ vi.mock('@alga-psa/ui/components/SettingsSection', () => ({
   SettingsRow: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options: any) => String(options?.defaultValue ?? key)
       .replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
