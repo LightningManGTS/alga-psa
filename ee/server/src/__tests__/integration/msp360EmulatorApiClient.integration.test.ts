@@ -124,6 +124,7 @@ describe('MSP360 Enterprise API probes against the emulator', () => {
     expect(computers[0]).toMatchObject({
       hid: '00000000-0000-4000-800a-000000000001',
       vendorHid: '{00000000-0000-4000-800A-000000000001}',
+      name: 'H01',
       companyId: '00000000-0000-4000-8000-000000000001',
       companyName: 'Fixture A',
       os: 'windows',

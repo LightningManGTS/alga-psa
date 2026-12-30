@@ -13,6 +13,8 @@ export type Msp360BackupComputer = {
   hid: string;
   /** The HID exactly as MSP360 published it; the RMM per-computer routes only match this form. */
   vendorHid: string;
+  /** Host name, or the console display name when MSP360 reports no host name. */
+  name: string | null;
   companyId: string | null;
   companyName: string | null;
   os: string | null;
@@ -105,6 +107,7 @@ export class Msp360BackupApiClient {
         return {
           hid,
           vendorHid: computer.ComputerHID.trim(),
+          name: computer.ComputerName?.trim() || computer.ComputerDisplayName?.trim() || null,
           companyId: normalizeMsp360CompanyId(computer.CompanyId),
           companyName: computer.CompanyName?.trim() || null,
           os: computer.OSTypeString?.trim().toLowerCase() || null,

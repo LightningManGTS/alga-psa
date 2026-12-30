@@ -449,7 +449,9 @@ MSP360 account. No data from that account is stored in the emulator or tests.
   - The computer listing answers `{ Computers, Count }`, with `Count` the
     full listing size. It lists every computer, whatever its platform or
     agents. An unassigned computer has a `null` `CompanyId` and `CompanyName`.
-  - Rows carry `OSTypeString` (`windows`, `linux` or `apple`), `HasBackupApp`
+  - Rows carry `ComputerName` and `ComputerDisplayName` (the console can
+    rename the display name; the emulator serves the host name in both),
+    `OSTypeString` (`windows`, `linux` or `apple`), `HasBackupApp`
     and `Apps` entries of `{ ApplicationId, Version, Online }`, where
     `ApplicationId` is `rmm`, `backup` or `ra`. `HasBackupApp` agrees with
     whether `Apps` lists `backup`.

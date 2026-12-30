@@ -85,6 +85,8 @@ describe('MSP360 emulator on a shared origin', () => {
     type Report = { header: { hid: string }; data: { osName: string }[] };
     type Computer = {
       ComputerHID: string;
+      ComputerName: string;
+      ComputerDisplayName: string;
       CompanyId: string | null;
       CompanyName: string | null;
       OSTypeString: string;
@@ -124,6 +126,7 @@ describe('MSP360 emulator on a shared origin', () => {
     expect(fleet.filter(({ data }) => data[0].osName === 'Linux')).toHaveLength(2);
     expect(fleet.filter(({ header }) => header.hid.startsWith('{'))).toHaveLength(windows.length);
     expect(computers.map(({ ComputerHID }) => ComputerHID)).toEqual(fleet.map(({ header }) => header.hid));
+    expect(computers[0]).toMatchObject({ ComputerName: 'H01', ComputerDisplayName: 'H01' });
     expect(companies.map(({ Id }) => computers.filter(({ CompanyId }) => CompanyId === Id).length))
       .toEqual([10, 8, 3, 2]);
     expect(computers.filter(({ CompanyId }) => CompanyId !== null).every(({ CompanyId, CompanyName }) =>

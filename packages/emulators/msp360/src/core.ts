@@ -476,6 +476,8 @@ export class Msp360EmulatorCore implements EmulatorCore {
         const online = computer.info.computerState !== MSP360_SEED_STATES.hostOffline;
         return {
           ComputerHID: publishedHid(computer),
+          ComputerName: computer.info.computerName,
+          ComputerDisplayName: computer.info.computerName,
           CompanyId: company?.Id ?? null,
           CompanyName: company?.Name ?? null,
           OSTypeString: osTypeString(String(computer.info.osName)),
