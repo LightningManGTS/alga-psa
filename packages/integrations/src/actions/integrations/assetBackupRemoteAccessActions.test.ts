@@ -95,6 +95,21 @@ describe('asset remote access with a backup agent link', () => {
     expect(h.resolveActions).not.toHaveBeenCalled();
   });
 
+  it('keeps the primary RMM actions alongside Backup and routes each to its own device', async () => {
+    h.assets.push(asset('mixed', {
+      rmm_provider: 'ninjaone', rmm_device_id: '42', backup_provider: 'msp360', backup_device_id: 'hid-3',
+    }));
+    h.adapter.remoteControlTypes.mockResolvedValue(['console', 'backup_console']);
+    h.adapter.remoteControlUrl.mockResolvedValue('https://backup.example/computers/hid-3');
+    expect(await getAssetRemoteAccessTypes('mixed')).toEqual(['rmm-types', 'backup_console']);
+    expect(await getAssetRemoteAccessUrl('mixed', 'console')).toBe('https://rmm.example/session');
+    expect(await getAssetRemoteAccessUrl('mixed', 'backup_console')).toBe('https://backup.example/computers/hid-3');
+    expect(h.adapter.remoteControlUrl).toHaveBeenCalledWith(expect.objectContaining({ deviceId: 'hid-3' }), 'backup_console');
+    expect(h.rmmUrl).toHaveBeenCalledTimes(1);
+    h.recordAllowed.update = false;
+    await expect(getAssetRemoteAccessUrl('mixed', 'backup_console')).rejects.toThrow('Asset not found');
+  });
+
   it('lists and opens the backup console of a backup-only asset through its provider adapter', async () => {
     expect(await getAssetRemoteAccessTypes('backup-only')).toEqual(['backup_console']);
     expect(await getAssetRemoteAccessUrl('backup-only', 'backup_console')).toBe('https://backup.example/computers/hid-1');

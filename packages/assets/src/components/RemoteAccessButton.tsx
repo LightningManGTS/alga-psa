@@ -45,7 +45,7 @@ function RemoteAccessButtonControl({ asset, variant = 'default', size = 'sm', cl
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState(false);
   const [assetLinks, setAssetLinks] = useState<RenderedRemoteAccessLink[]>([]);
-  // A backup agent's console is offered on an asset no RMM manages, through the same remote-access callbacks.
+  // Backup consoles can be offered alone or alongside another RMM's connections.
   const hasRmmCandidates = Boolean(
     (asset.rmm_provider && asset.rmm_device_id) || (asset.backup_provider && asset.backup_device_id)
   );

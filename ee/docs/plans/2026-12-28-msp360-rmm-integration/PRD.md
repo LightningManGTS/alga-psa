@@ -436,15 +436,16 @@ branch still ships alone if this change is declined.
   `(tenant, backup_provider, backup_device_id)`.
 - **Sync.** The shared pipeline still maps the snapshot, matches the asset
   and records the device mapping. Its `writeRmmLink` input (default true)
-  lets a caller skip only the three `rmm_*` writes. MSP360 passes it only for
+  switches the fallback lookup to the Backup provider and device ID when
+  false, preserving any other RMM's inventory. MSP360 sets it true only for
   computers the RMM API reported, then writes `backup_*` itself when the
   Backup listing shows Backup installed. When an agent is removed, its link
   is cleared, but only where that link is MSP360's. On an RMM+Backup
   computer both links hold the same HID and company.
 - **Remote access.** `assetBackupRemoteAccessActions.ts` takes the place of
-  the two remote-control callbacks in the MSP composition provider. An asset
-  with an RMM link goes to the existing RMM actions unchanged. An asset
-  whose only link is `backup_*` is served by its backup provider's adapter
+  the two remote-control callbacks in the MSP composition provider. The RMM
+  actions continue to serve the primary device. An independent `backup_*`
+  link adds only Backup Console through its own adapter, with or without an RMM,
   behind the same gates:
   - asset read and update;
   - the `remote_access` seat closure;
@@ -454,8 +455,8 @@ branch still ships alone if this change is declined.
   - type parsing and `isSafeRemoteSessionUrl`.
 
   The Remote Access button also shows when only the backup link is set.
-- **Unchanged.** Matching never crosses providers, so a Backup computer
-  another RMM manages is still its own asset. The following stay RMM-only:
+- **Unchanged.** Without a device mapping or Backup ID we cannot infer
+  identity from another provider's ID. The following stay RMM-only:
   - refresh, reboot and scripts;
   - the RMM vitals panel;
   - the "managed by RMM" list filter;

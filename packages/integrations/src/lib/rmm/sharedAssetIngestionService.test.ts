@@ -374,6 +374,32 @@ describe('sharedAssetIngestionService', () => {
     expect(state.assets[0].rmm_provider ?? null).toBeNull();
   });
 
+  it('recovers a Backup mapping by backup ID without replacing another RMM or its inventory', async () => {
+    const asset = {
+      tenant: 'tenant_1', asset_id: 'existing', client_id: 'client_1', asset_type: 'workstation',
+      backup_provider: 'msp360', backup_device_id: 'device_1',
+      rmm_provider: 'ninjaone', rmm_device_id: '42', rmm_organization_id: 'other',
+      name: 'Managed PC', agent_status: 'online',
+    };
+    const state: DbState = {
+      assets: [{ ...asset }], workstation_assets: [{ tenant: 'tenant_1', asset_id: 'existing', os_type: 'Windows' }],
+      server_assets: [], tenant_external_entity_mappings: [], rmm_organization_mappings: [],
+    };
+    const knex = createFakeKnex(state);
+    for (let i = 0; i < 2; i++) {
+      const result = await ingestNormalizedRmmDeviceSnapshot({
+        tenant: 'tenant_1', resolvedClientId: 'client_1', snapshot: buildSnapshot({ provider: 'msp360' }),
+        knex, writeRmmLink: false,
+      });
+      expect(result).toMatchObject({ action: 'updated', assetId: 'existing' });
+    }
+    expect(state.assets).toEqual([asset]);
+    expect(state.workstation_assets[0].os_type).toBe('Windows');
+    expect(state.tenant_external_entity_mappings).toEqual([expect.objectContaining({
+      integration_type: 'msp360', alga_entity_id: 'existing', external_entity_id: 'device_1',
+    })]);
+  });
+
   // FR-G5 (alga-2026-0002672): sync used to re-stamp `client_id` on update,
   // which reverted a manual client move on every run and fought the RMM
   // organization move. The update path now leaves ownership alone; re-pointing

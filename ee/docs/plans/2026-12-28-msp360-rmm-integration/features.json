@@ -266,7 +266,7 @@
   {
     "id": "F030",
     "slice": "S1",
-    "description": "Backup agent link (branch feature/msp360-backup-asset-link, on top of the RMM branch): assets gain backup_provider, backup_device_id and backup_organization_id. The shared pipeline still maps, matches and records the device mapping, but writes the rmm_* link only for computers the RMM API reported; the MSP360 Backup leg writes or clears backup_* itself. Remote access offers the backup console on an asset whose only link is backup_*, behind the same gates as RMM remote access; assets with an RMM link keep the RMM path unchanged.",
+    "description": "Backup agent link (branch feature/msp360-backup-asset-link): use the shared pipeline with backup_provider and backup_device_id as the fallback identity for Backup-only computers. Write the backup link and organization without replacing another RMM's inventory. Offer Backup Console alone or alongside the primary RMM actions under the same permissions.",
     "implemented": true,
     "prdRefs": ["Design / Remote access", "Device sync"]
   }

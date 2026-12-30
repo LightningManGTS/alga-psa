@@ -17,9 +17,8 @@ export interface IngestNormalizedRmmDeviceSnapshotInput {
   knex?: Knex;
   /**
    * False when no RMM agent reported the device, e.g. a computer known only to a
-   * backup agent: the asset is matched, written and mapped as usual, but
-   * `rmm_provider`, `rmm_device_id` and `rmm_organization_id` are left for the
-   * caller, so the asset does not read as RMM managed. Defaults to true.
+   * backup agent: match by the backup link instead of the RMM link, and
+   * leave another RMM's inventory alone. Defaults to true.
    */
   writeRmmLink?: boolean;
 }
@@ -34,6 +33,7 @@ type ExistingAssetRow = {
   asset_id: string;
   asset_type: SupportedAssetType;
   client_id?: string | null;
+  rmm_provider?: string | null;
 };
 
 function parseIsoDate(value?: string | null): Date | null {
@@ -336,17 +336,16 @@ export async function ingestNormalizedRmmDeviceSnapshot(
     if (existingMapping?.alga_entity_id) {
       existingAsset = await db.table('assets')
         .where({ asset_id: existingMapping.alga_entity_id })
-        .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id');
+        .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'rmm_provider');
       mappingId = existingMapping.id;
     }
 
     if (!existingAsset) {
       existingAsset = await db.table('assets')
-        .where({
-          rmm_provider: snapshot.provider,
-          rmm_device_id: snapshot.externalDeviceId,
-        })
-        .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id');
+        .where(input.writeRmmLink === false
+          ? { backup_provider: snapshot.provider, backup_device_id: snapshot.externalDeviceId }
+          : { rmm_provider: snapshot.provider, rmm_device_id: snapshot.externalDeviceId })
+        .first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'rmm_provider');
     }
 
     if (!mappingId && existingAsset?.asset_id) {
@@ -383,7 +382,9 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       ?? (scopeMapping?.client_id ? String(scopeMapping.client_id) : null);
     const assignmentMode = scopeMapping?.contact_assignment_mode ?? 'suggest';
 
-    if (existingAsset?.asset_id) {
+    const backupOnManagedAsset = input.writeRmmLink === false && existingAsset?.rmm_provider &&
+      existingAsset.rmm_provider !== snapshot.provider;
+    if (existingAsset?.asset_id && !backupOnManagedAsset) {
       const assetId = String(existingAsset.asset_id);
       // FR-B6: `status` is the human lifecycle state and is set only on
       // create. Sync owns `agent_status` (connectivity), not `status`, so an
@@ -432,7 +433,10 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           currentUser: snapshot.extension?.currentUser ?? null,
         });
       }
+    }
 
+    if (existingAsset?.asset_id) {
+      const assetId = String(existingAsset.asset_id);
       if (mappingId) {
         await db.table('tenant_external_entity_mappings')
           .where({ id: mappingId })

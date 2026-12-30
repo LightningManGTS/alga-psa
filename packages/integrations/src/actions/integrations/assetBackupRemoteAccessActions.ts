@@ -1,9 +1,8 @@
 'use server';
 
 /**
- * Remote access for the asset page, extended to the console of a backup agent on an asset no RMM manages.
- * An asset with an RMM link is answered by the RMM actions unchanged, so their checks stay the only ones on
- * that path. A backup-only asset is answered here behind the same gates: coarse asset permissions, the seat
+ * An independent backup link adds only the backup console alongside the primary RMM actions.
+ * Both paths enforce the same gates: coarse asset permissions, the seat
  * authority's `remote_access` closure, the record-level read and update decision, and `rmm:execute_command`,
  * since a backup console can run restores on the device.
  */
@@ -17,7 +16,6 @@ import {
 } from '@alga-psa/authorization/assetReadAuthorization';
 import {
   resolveRmmAssetDeviceActions,
-  type RmmAssetDeviceActions,
   type RmmAssetDeviceRef,
   type RmmRemoteConnectionType,
 } from '../../lib/rmm/assetDeviceActions';
@@ -34,21 +32,20 @@ type RemoteAccessAssetRow = {
   backup_device_id: string | null;
 };
 
-type BackupDevice = { provider: string; ref: RmmAssetDeviceRef; actions: RmmAssetDeviceActions };
+type BackupDevice = { provider: string; ref: RmmAssetDeviceRef; hasRmm: boolean };
 
 /**
- * The backup agent's device when the asset has a backup link and no RMM link; null hands the asset to the RMM
- * actions (an RMM link, no backup link, or no such asset). The links are read before the record decision only to
- * choose the path: both paths answer an asset the user may not read or update as missing.
+ * A single adapter already serves both consoles when both links identify the same device.
  */
-async function resolveBackupOnlyDevice(user: AssetAuthUser, tenant: string, assetId: string): Promise<BackupDevice | null> {
+async function resolveBackupDevice(user: AssetAuthUser, tenant: string, assetId: string): Promise<BackupDevice | null> {
   const { knex } = await createTenantKnex();
   const asset = await withTransaction(knex, async (trx) => {
     const row = await tenantDb(trx, tenant)
       .table('assets')
       .where({ asset_id: assetId })
       .first(['client_id', 'name', 'rmm_provider', 'rmm_device_id', 'backup_provider', 'backup_device_id']) as RemoteAccessAssetRow | undefined;
-    if (!row || (row.rmm_provider && row.rmm_device_id) || !row.backup_provider || !row.backup_device_id) return null;
+    if (!row?.backup_provider || !row.backup_device_id) return null;
+    if (row.rmm_provider === row.backup_provider && row.rmm_device_id === row.backup_device_id) return null;
     // Bundles assigned to an API key take part in the decision: the request-scoped identity carries the key id.
     const apiKeyId = (getApiKeyUserOverride() as AssetAuthUser | undefined)?.apiKeyId ?? user.apiKeyId;
     const context = await createAssetReadContext(trx, tenant, { ...user, apiKeyId });
@@ -64,11 +61,9 @@ async function resolveBackupOnlyDevice(user: AssetAuthUser, tenant: string, asse
   });
   if (!asset?.backup_provider || !asset.backup_device_id) return null;
 
-  const actions = await resolveRmmAssetDeviceActions(asset.backup_provider);
-  if (!actions) throw new Error('Device actions are not available for this backup provider');
   return {
     provider: asset.backup_provider,
-    actions,
+    hasRmm: Boolean(asset.rmm_provider && asset.rmm_device_id),
     ref: { tenant, assetId, deviceId: asset.backup_device_id, assetName: asset.name },
   };
 }
@@ -83,18 +78,21 @@ export const getAssetRemoteAccessTypes = withAuth(async (
   if (!await hasPermission(user as any, 'asset', 'update')) return [];
   let device: BackupDevice | null;
   try {
-    device = await resolveBackupOnlyDevice(user as AssetAuthUser, tenant, assetId);
+    device = await resolveBackupDevice(user as AssetAuthUser, tenant, assetId);
   } catch (error) {
     console.warn('Remote control types not available:', error);
     return [];
   }
   if (!device) return getAssetRemoteControlTypes(assetId);
-  if (!device.actions.remoteControlTypes) return [];
+  const primary = device.hasRmm ? await getAssetRemoteControlTypes(assetId) : [];
   try {
-    return await device.actions.remoteControlTypes(device.ref);
+    const actions = await resolveRmmAssetDeviceActions(device.provider);
+    const types = await actions?.remoteControlTypes?.(device.ref);
+    if (types?.includes('backup_console') && !primary.includes('backup_console')) return [...primary, 'backup_console'];
+    return primary;
   } catch (error) {
-    console.warn('Remote control types not available:', error);
-    return [];
+    console.warn('Backup console not available:', error);
+    return primary;
   }
 });
 
@@ -110,12 +108,15 @@ export const getAssetRemoteAccessUrl = withAuth(async (
   // Server actions are a client boundary too: accept any provider id, but only a well-formed one.
   const type = parseRmmConnectionType(connectionType);
   if (!type) throw new Error('Invalid remote control type');
-  const device = await resolveBackupOnlyDevice(user as AssetAuthUser, tenant, assetId);
+  if (type !== 'backup_console') return getAssetRemoteControlUrl(assetId, type);
+  const device = await resolveBackupDevice(user as AssetAuthUser, tenant, assetId);
   if (!device) return getAssetRemoteControlUrl(assetId, type);
-  if (!device.actions.remoteControlUrl) return null;
+  const actions = await resolveRmmAssetDeviceActions(device.provider);
+  if (!actions) throw new Error('Device actions are not available for this backup provider');
+  if (!actions.remoteControlUrl) return null;
   let url: string | null;
   try {
-    url = await device.actions.remoteControlUrl({ ...device.ref, actorUserId: user.user_id }, type);
+    url = await actions.remoteControlUrl({ ...device.ref, actorUserId: user.user_id }, type);
   } catch (error) {
     console.warn('Remote control link not available:', error);
     return null;

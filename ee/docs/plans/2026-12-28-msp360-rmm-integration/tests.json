@@ -253,7 +253,7 @@
   {
     "id": "T029",
     "slice": "S1",
-    "description": "Backup agent link: shared ingestion with writeRmmLink false creates, matches and maps the device without rmm_*; sync and refresh pass writeRmmLink only for RMM-reported computers and write backup_* for Backup installs; a removed agent clears only its own MSP360 link and unchanged links are not rewritten. Remote access hands every asset with an RMM link (or no backup link) to the RMM actions, opens the backup console of a backup-only asset through its provider adapter, and offers nothing without asset update, under a remote_access closure, a hidden or update-narrowed record, without rmm:execute_command or without an adapter; malformed types and unsafe URLs are refused. The Remote Access button appears for a backup-only asset.",
+    "description": "Backup agent link: shared ingestion with writeRmmLink false creates and maps a device without rmm_* or recovers it by Backup ID without duplicating it or changing another RMM's inventory. Sync and refresh maintain only MSP360 links. Verify Backup Console alone and alongside another RMM, routing each action by its own device ID. Check asset permissions, remote_access closure, record scope, rmm:execute_command, missing adapters, malformed types and unsafe URLs.",
     "implemented": true,
     "featureIds": ["F030"]
   }

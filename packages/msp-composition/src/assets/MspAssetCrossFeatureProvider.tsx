@@ -97,7 +97,7 @@ export function MspAssetCrossFeatureProvider({ children }: { children: ReactNode
       createTicketFromAsset,
       getAllBoards,
       listInternalUsers: () => getAllUsersBasic(false, 'internal'),
-      // Remote access also covers a backup agent's console on an asset no RMM manages.
+      // Remote access also covers an independent backup agent's console.
       rmm: {
         getAssetRmmData,
         refreshAssetRmmData,
