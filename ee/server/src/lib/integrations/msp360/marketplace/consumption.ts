@@ -89,11 +89,14 @@ export async function assertMsp360MarketplaceAccess(tenant: string): Promise<voi
   await assertTenantTierAccess(tenant, msp360ConnectionConsumer('marketplace')!.tier);
 }
 
+export function previousMsp360Month(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+}
+
 /** The completed month a sync on this day finalizes, if any. */
 export function msp360MonthsToFinalize(now: Date): string[] {
   if (now.getUTCDate() > MSP360_MONTHLY_FINALIZE_LAST_DAY) return [];
-  const previous = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  return [previous.toISOString().slice(0, 7)];
+  return [previousMsp360Month(now)];
 }
 
 /** Turns an MSP360 transport failure into the reader error the core runner classifies; anything else propagates. */

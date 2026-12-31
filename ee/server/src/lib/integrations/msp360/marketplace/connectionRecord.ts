@@ -56,16 +56,22 @@ async function advisoryLock(trx: Knex.Transaction, key: string): Promise<void> {
   await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [key]);
 }
 
+export async function lockMsp360Coverage(trx: Knex.Transaction, tenant: string): Promise<void> {
+  await advisoryLock(trx, `${tenant}:msp360:marketplace-coverage`);
+}
+
 /** The enabled MSP360 connection, or null. A disabled one is history and is never reused. */
 export async function findMsp360MarketplaceConnection(
   conn: Knex | Knex.Transaction,
   tenant: string,
 ): Promise<MarketplaceConnectionRow | null> {
-  const rows: MarketplaceConnectionRow[] = await marketplaceTables(conn, tenant)
+  const query = marketplaceTables(conn, tenant)
     .connections()
     .where({ provider_key: MSP360_MARKETPLACE_PROVIDER_KEY })
     .whereNot('status', 'disabled')
     .orderBy('created_at', 'asc');
+  if (conn.isTransaction) query.forUpdate();
+  const rows: MarketplaceConnectionRow[] = await query;
   if (rows.length > 1) {
     throw new Msp360MarketplaceError(
       'duplicate_connections',
@@ -100,6 +106,32 @@ function indexSources(rows: readonly MarketplaceSourceRow[]): Partial<Record<Msp
     }
   }
   return byKey;
+}
+
+export function validateMsp360Sources(rows: readonly MarketplaceSourceRow[], accountScope: string) {
+  for (const row of rows) {
+    if (row.account_scope !== accountScope) throw new Msp360MarketplaceError('scope_changed', MSP360_SCOPE_CHANGED_MESSAGE);
+    if (row.provider_namespace !== MSP360_MARKETPLACE_NAMESPACE) {
+      throw new Msp360MarketplaceError(
+        'namespace_changed',
+        `The MSP360 Marketplace source ${row.stream_key} reads namespace ${row.provider_namespace}, not ${MSP360_MARKETPLACE_NAMESPACE}. `
+        + 'Disconnect MSP360 in Marketplace settings, then select Sync now.',
+      );
+    }
+    if (row.status !== 'active') {
+      throw new Msp360MarketplaceError(
+        'source_inactive',
+        `The MSP360 ${row.stream_key} source is ${row.status}. Enable it in Marketplace settings, then select Sync now.`,
+      );
+    }
+  }
+  const sources = indexSources(rows);
+  if (Object.keys(sources).length !== rows.length || rows.some(row =>
+    row.reader_kind !== 'consumption' || row.feed_mode !== 'snapshot' || row.removal_semantics !== 'explicit_only'
+  )) {
+    throw new Msp360MarketplaceError('source_inactive', 'Unexpected MSP360 Marketplace sources. Review the connection in Marketplace settings.');
+  }
+  return sources;
 }
 
 /**
@@ -154,23 +186,7 @@ export async function ensureMsp360MarketplaceConnection(
     const rows: MarketplaceSourceRow[] = await marketplaceTables(trx, tenant)
       .sources()
       .where({ connection_id: existing.connection_id });
-    for (const row of rows) {
-      if (row.account_scope !== accountScope) throw new Msp360MarketplaceError('scope_changed', MSP360_SCOPE_CHANGED_MESSAGE);
-      if (row.provider_namespace !== MSP360_MARKETPLACE_NAMESPACE) {
-        throw new Msp360MarketplaceError(
-          'namespace_changed',
-          `The MSP360 Marketplace source ${row.stream_key} reads namespace ${row.provider_namespace}, not ${MSP360_MARKETPLACE_NAMESPACE}. `
-          + 'Disconnect MSP360 in Marketplace settings, then select Sync now.',
-        );
-      }
-    }
-
-    const sources = indexSources(rows);
-    if (Object.keys(sources).length !== rows.length || rows.some(row =>
-      row.reader_kind !== 'consumption' || row.feed_mode !== 'snapshot' || row.removal_semantics !== 'explicit_only'
-    )) {
-      throw new Msp360MarketplaceError('source_inactive', 'Unexpected MSP360 Marketplace sources. Review the connection in Marketplace settings.');
-    }
+    const sources = validateMsp360Sources(rows, accountScope);
     for (const streamKey of MSP360_MARKETPLACE_STREAM_KEYS) {
       if (!sources[streamKey]) {
         if (input.requireExisting) throw new Msp360MarketplaceError('not_set_up', `Missing MSP360 ${streamKey} source. Select Sync now first.`);
@@ -178,13 +194,6 @@ export async function ensureMsp360MarketplaceConnection(
           connectionId: existing.connection_id,
           ...sourceDraft(accountScope, streamKey),
         }, { registry });
-      }
-      const source = sources[streamKey]!;
-      if (source.status !== 'active') {
-        throw new Msp360MarketplaceError(
-          'source_inactive',
-          `The MSP360 ${streamKey} source is ${source.status}. Enable it in Marketplace settings, then select Sync now.`,
-        );
       }
     }
     return { connection: existing, sources: sources as Record<Msp360MarketplaceStreamKey, MarketplaceSourceRow>, created: false };
@@ -204,12 +213,12 @@ export async function updateMsp360MarketplaceConfig(
   input: {
     connectionId?: string;
     expectedUpdatedAt?: string;
-    update: (config: Readonly<Record<string, unknown>>, connectionId: string, trx: Knex.Transaction) =>
+    update: (config: Readonly<Record<string, unknown>>, connection: MarketplaceConnectionRow, trx: Knex.Transaction) =>
       Record<string, unknown> | Promise<Record<string, unknown>>;
   },
 ): Promise<MarketplaceConnectionRow> {
   return knex.transaction(async (trx) => {
-    await advisoryLock(trx, `${tenant}:msp360:marketplace-coverage`);
+    await lockMsp360Coverage(trx, tenant);
     const connection = await findMsp360MarketplaceConnection(trx, tenant);
     if (!connection || (input.connectionId && connection.connection_id !== input.connectionId)) {
       throw new Msp360MarketplaceError('not_set_up', 'MSP360 Marketplace is not set up yet. Select Sync now first.');
@@ -225,7 +234,7 @@ export async function updateMsp360MarketplaceConfig(
       );
     }
     return updateMarketplaceConnectionConfig(trx, tenant, connection.connection_id, {
-      config: await input.update(connection.config ?? {}, connection.connection_id, trx),
+      config: await input.update(connection.config ?? {}, connection, trx),
     });
   });
 }

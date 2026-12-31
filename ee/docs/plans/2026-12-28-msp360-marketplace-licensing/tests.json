@@ -241,7 +241,7 @@
     "id": "T035",
     "slice": "S10",
     "description": "MF16 auto-bind branch: switch off binds nothing; on binds A's single BackblazeB2 line once with storage_monthly and boundBy msp360-auto-bind, binds B's single AmazonS3 line with storage_current and measureReason monthly_unavailable, lists B (two BackblazeB2 lines) and E (none), leaves a manual binding alone, does not re-bind after a manual end, keeps bindings when switched off, and refuses enabling without billing:update.",
-    "implemented": false,
+    "implemented": true,
     "featureIds": ["F032"]
   },
   {

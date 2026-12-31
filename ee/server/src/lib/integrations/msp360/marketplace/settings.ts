@@ -12,6 +12,7 @@ import {
   type Msp360Discovery,
 } from './coverage';
 import { listMsp360CompanyClients } from './sync';
+import { setMsp360BindingApproval } from './autoBind';
 
 /**
  * What the MSP360 card's coverage table reads and writes. Coverage lives in
@@ -66,6 +67,7 @@ export async function saveMsp360MarketplaceCoverage(
   knex: Knex,
   tenant: string,
   input: { coverage: unknown; expectedUpdatedAt: string; expectedVersion: string },
+  actorUserId?: string,
 ): Promise<{ updatedAt: string; coverage: Msp360Coverage }> {
   const parsed = msp360CoverageSchema.safeParse(input.coverage);
   if (!parsed.success || !input.expectedUpdatedAt || !input.expectedVersion) {
@@ -73,9 +75,9 @@ export async function saveMsp360MarketplaceCoverage(
   }
   const updated = await updateMsp360MarketplaceConfig(knex, tenant, {
     expectedUpdatedAt: input.expectedUpdatedAt,
-    update: async (config, connectionId, trx) => {
+    update: async (config, connection, trx) => {
       const current = readMsp360Coverage(config);
-      if (input.expectedVersion !== `${connectionId}:${msp360CoverageVersion(current)}`) {
+      if (input.expectedVersion !== `${connection.connection_id}:${msp360CoverageVersion(current)}`) {
         throw new Msp360MarketplaceError('coverage_conflict', 'MSP360 coverage changed. Reload the page before saving.');
       }
       const discovery = readMsp360Discovery(config);
@@ -83,7 +85,6 @@ export async function saveMsp360MarketplaceCoverage(
       const known = new Set(discovery?.companies.map(c => c.companyId));
       const next = parsed.data;
       const invalid = () => new Msp360MarketplaceError('invalid_coverage', 'Only mapped companies and discovered MSP360 types can be edited.');
-      if (next.autoBind !== current.autoBind) throw new Msp360MarketplaceError('invalid_coverage', 'Automatic binding is not available.');
       if (!isDeepStrictEqual(Object.keys(next.companies).sort(), Object.keys(current.companies).sort())) throw invalid();
       for (const [id, row] of Object.entries(next.companies)) {
         if ((!known.has(id) || !mappings?.has(id)) && !isDeepStrictEqual(row, current.companies[id])) throw invalid();
@@ -94,6 +95,10 @@ export async function saveMsp360MarketplaceCoverage(
           const previous = id === null ? current.defaults : current.companies[id];
           if (Object.keys(row[kind]).some(key => !types.has(key) && row[kind][key] !== previous[kind][key])) throw invalid();
         }
+      }
+      if (next.autoBind || current.autoBind || connection.metadata.msp360BindingApproval) {
+        if (!actorUserId) throw new Msp360MarketplaceError('invalid_coverage', 'An authorized user is required to change automatic binding.');
+        await setMsp360BindingApproval(trx, tenant, connection, actorUserId, next.autoBind ? msp360CoverageVersion(next) : null);
       }
       return { ...config, [MSP360_COVERAGE_CONFIG_KEY]: next };
     },

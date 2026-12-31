@@ -92,13 +92,15 @@ export const syncMsp360MarketplaceNowAction = withAuth(
 );
 
 export const loadMsp360MarketplaceCoverageAction = withAuth(
-  async (user, { tenant }): Promise<Result<Msp360MarketplaceSettingsView & { canUpdate: boolean }>> => {
+  async (user, { tenant }): Promise<Result<Msp360MarketplaceSettingsView & { canUpdate: boolean; canAutoBind: boolean }>> => {
     const denied = await marketplaceAccess(user, tenant, 'read');
     if (denied) return denied;
     try {
       const { knex } = await createTenantKnex();
       const view = await loadMsp360MarketplaceSettings(knex, tenant);
-      return { success: true, data: { ...view, canUpdate: await hasPermission(user, 'system_settings', 'update') } };
+      const canUpdate = await hasPermission(user, 'system_settings', 'update');
+      const canAutoBind = canUpdate && await hasPermission(user, 'billing', 'update');
+      return { success: true, data: { ...view, canUpdate, canAutoBind } };
     } catch (error) {
       return { success: false, error: marketplaceErrorMessage(error) };
     }
@@ -115,7 +117,8 @@ export const saveMsp360MarketplaceCoverageAction = withAuth(
     if (denied) return denied;
     try {
       const { knex } = await createTenantKnex();
-      return { success: true, data: await saveMsp360MarketplaceCoverage(knex, tenant, input) };
+      if (input.coverage?.autoBind && !await hasPermission(user, 'billing', 'update')) return FORBIDDEN;
+      return { success: true, data: await saveMsp360MarketplaceCoverage(knex, tenant, input, user.user_id) };
     } catch (error) {
       return { success: false, error: marketplaceErrorMessage(error) };
     }

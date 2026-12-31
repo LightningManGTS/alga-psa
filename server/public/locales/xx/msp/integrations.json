@@ -6248,6 +6248,8 @@
           "saved": "⟦Ƈȯṽḗřȧɠḗ şȧṽḗḓ.⟧",
           "discard": "⟦Ḓīşƈȧřḓ ƈħȧƞɠḗş⟧",
           "unsaved": "⟦Şȧṽḗ ȯř ḓīşƈȧřḓ ƈȯṽḗřȧɠḗ ƈħȧƞɠḗş ƀḗƒȯřḗ şẏƞƈīƞɠ.⟧",
+          "autoBind": "⟦Ȧŭŧȯḿȧŧīƈȧŀŀẏ ƀīƞḓ ḿȧŧƈħīƞɠ ƈȯƞŧřȧƈŧ ŀīƞḗş⟧",
+          "bindingsCreated": "⟦Ƈȯƞŧřȧƈŧ ŀīƞḗş ŀīƞķḗḓ⟧",
           "streams": {
             "balances": "⟦Ŀīƈḗƞşḗ ƀȧŀȧƞƈḗş⟧",
             "assignments": "⟦Ŀīƈḗƞşḗ ȧşşīɠƞḿḗƞŧş⟧",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "⟦Şȯḿḗ {{storageType}} ({{measure}}) īş ƞȯŧ ȧşşīɠƞḗḓ ŧȯ ȧ ƈȯḿƥȧƞẏ ȧƞḓ ẇȧş ƞȯŧ ƀīŀŀḗḓ.⟧",
             "monthly_storage_recorded": "⟦{{storageType}} ƒȯř {{companyId}} īƞ {{period}} ẇȧş ȧŀřḗȧḓẏ řḗƈȯřḓḗḓ ȧş {{recorded}} ƓƁ, şȯ ŧħḗ ƞḗẇ řḗȧḓīƞɠ ȯƒ {{observed}} ƓƁ ẇȧş ƞȯŧ ŭşḗḓ.⟧",
             "pool_allocation_failed": "⟦Ƥȯȯŀ {{externalId}} ƈȯŭŀḓ ƞȯŧ ƀḗ ȧƥƥŀīḗḓ. Ȯŧħḗř ƥȯȯŀş ẇḗřḗ ƞȯŧ ȧƒƒḗƈŧḗḓ.⟧",
+            "binding_review": "⟦Řḗṽīḗẇ ŧħḗ ƈȯƞŧřȧƈŧ ŀīƞḗ ƒȯř {{type}} ȧŧ {{companyId}}. Ƞȯ ȧŭŧȯḿȧŧīƈ ŀīƞķ ẇȧş ḿȧḓḗ.⟧",
             "quantity_application_failed": "⟦Ȧ ƈȯƞŧřȧƈŧ ŀīƞḗ ʠŭȧƞŧīŧẏ ƈȯŭŀḓ ƞȯŧ ƀḗ ŭƥḓȧŧḗḓ ({{subjectMappingId}}).⟧"
           }
         }

@@ -686,6 +686,22 @@ finality, wholesale price or purchased capacity. `DateExpired` with an
 explicit offset excludes expired seats, not a renewal date. Free or inactive
 classification beyond the documented REST flags still needs vendor evidence.
 
+## Optional automatic binding verification (S10)
+
+On `feature/msp360-marketplace-auto-bind`, the migrated PostgreSQL suite
+also exercises T035. It preserves A's manual seat binding, links B's seats,
+selects monthly BackblazeB2 for A and current AmazonS3 for B, and reports
+B's two BackblazeB2 lines and E's missing line. A malformed reading and a
+TB product do not bind. A later S3 monthly reading does not replace the
+current choice. A's manually ended line stays ended. E can bind to a
+previously recorded month after the finalize window.
+
+Coverage saves audit the authenticated actor. Generic config changes do not
+grant or expand approval. The test exercises discovery under approved
+defaults, an inactive approver before the reader runs, scheduled invocation
+without a session user, revocation and replay. The binding test proves the
+choices, not retroactive charges for a month before a binding existed.
+
 ## Verification sequence
 
 Planned commands from repository root **after implementation**. These are

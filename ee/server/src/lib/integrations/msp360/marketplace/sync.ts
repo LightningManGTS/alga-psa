@@ -18,6 +18,7 @@ import { runMarketplaceReader } from '../../marketplace/runner';
 import { listMsp360MappedCompanies } from '../companyResolution';
 import { MSP360_PROVIDER } from '../contracts';
 import { createMsp360MarketplaceProvider } from './adapter';
+import { assertMsp360BindingApproval, autoBindMsp360 } from './autoBind';
 import { registerMsp360MarketplaceProvider } from './bootstrap';
 import {
   ensureMsp360MarketplaceConnection,
@@ -80,6 +81,7 @@ export type Msp360SyncWarningCode =
   | 'storage_unattributed'
   | 'monthly_storage_recorded'
   | 'pool_allocation_failed'
+  | 'binding_review'
   | 'quantity_application_failed';
 
 export interface Msp360SyncWarning {
@@ -137,12 +139,14 @@ export interface Msp360MarketplaceSyncSummary {
   /** Pools MSP360 reported that are not mapped to a product in Marketplace settings yet. */
   unmappedPools: { externalId: string; kind: Msp360PoolRef['kind']; type: string; measure: 'seats' | Msp360StorageMeasure }[];
   quantities: Msp360SyncQuantity[];
+  automaticBindingsCreated?: number;
   warnings: Msp360SyncWarning[];
 }
 
 export interface Msp360PoolMapping {
   subjectMappingId: string;
   externalId: string;
+  serviceId?: string;
 }
 
 export interface Msp360MarketplaceSyncDeps {
@@ -201,7 +205,7 @@ export async function listMsp360PoolMappings(knex: Knex, tenant: string, connect
   const externalIds = new Map(identities.map((row) => [row.identity_id, row.external_id]));
   return mappings.flatMap((mapping) => {
     const externalId = externalIds.get(mapping.external_identity_id);
-    return externalId ? [{ subjectMappingId: mapping.subject_mapping_id, externalId }] : [];
+    return externalId ? [{ subjectMappingId: mapping.subject_mapping_id, externalId, serviceId: mapping.service_id ?? undefined }] : [];
   });
 }
 
@@ -236,6 +240,7 @@ interface PoolPlan {
   effectiveDateBasis: 'first_observed' | 'source_effective';
   subjects: MarketplaceAllocationSubjectInput[];
   recordedClients?: Set<string>;
+  recordedCompanies?: Set<string>;
   blockedClients?: Set<string>;
   quantityPeriod: { start: string; end: string };
 }
@@ -272,6 +277,9 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
     accountScope: session.accountScope, registry, requireExisting: input.scheduled, expectedConnectionId: existing?.connection_id,
   });
   const connectionId = connection.connection_id;
+  const initialCoverage = readMsp360Coverage(connection.config);
+  const initialVersion = msp360CoverageVersion(initialCoverage);
+  if (initialCoverage.autoBind) await assertMsp360BindingApproval(knex, tenant, connection, initialVersion);
   const warnings: Msp360SyncWarning[] = [];
   const summary: Msp360MarketplaceSyncSummary = {
     connectionId,
@@ -337,12 +345,19 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
   const merge: { coverage?: Msp360Coverage; addedCompanyIds?: string[] } = {};
   await updateConfig(knex, tenant, {
     connectionId,
-    update: (config) => {
+    update: async (config, locked, trx) => {
       const coverage = readMsp360Coverage(config);
-      if (msp360CoverageVersion(coverage) !== msp360CoverageVersion(readMsp360Coverage(connection.config))) {
+      if (msp360CoverageVersion(coverage) !== initialVersion) {
         throw new Msp360MarketplaceError('coverage_conflict', 'MSP360 coverage changed during the sync. Select Sync now again.');
       }
       const merged = mergeMsp360DiscoveredCoverage(coverage, discovery.companies.map(({ companyId }) => companyId));
+      // Discovery only copies already-approved defaults onto new companies.
+      if (coverage.autoBind && merged.addedCompanyIds.length) {
+        const actor = await assertMsp360BindingApproval(trx, tenant, locked, initialVersion);
+        const approval = { actor, coverageVersion: msp360CoverageVersion(merged.coverage) };
+        await marketplaceTables(trx, tenant).connections().where({ connection_id: connectionId })
+          .update({ metadata: { ...locked.metadata, msp360BindingApproval: approval } });
+      }
       merge.coverage = merged.coverage;
       merge.addedCompanyIds = merged.addedCompanyIds;
       return { ...config, [MSP360_COVERAGE_CONFIG_KEY]: merged.coverage, [MSP360_DISCOVERY_CONFIG_KEY]: discovery };
@@ -381,6 +396,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
 
   const observedAt = snapshot.observedAt;
   const currentMonth = calendarMonthOf(observedAt);
+  const bindable = new Map<string, Set<string>>();
 
   for (const mapping of mappings) {
     const ref = parseMsp360PoolExternalId(mapping.externalId);
@@ -470,6 +486,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
       // Core can interpret a missing client in a nonempty pool as zero. Apply
       // only for clients with actual shares, including on a bounded-month replay.
       const eligible = new Set(plan.recordedClients);
+      const companies = new Set(plan.recordedCompanies);
       try {
         const current = await findConnection(knex, tenant);
         if (current?.connection_id !== connectionId || current.status !== 'active'
@@ -506,7 +523,10 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
             continue;
           }
           for (const share of result.shares) {
-            if (share.allocation_status === 'unique' && share.client_id && !share.is_held) eligible.add(share.client_id);
+            if (share.allocation_status === 'unique' && share.client_id && !share.is_held) {
+              eligible.add(share.client_id);
+              if (savedCoverage.autoBind) companies.add(msp360CompanyIdFromSubjectKey(share.allocation_subject_key));
+            }
           }
         }
       } catch (error) {
@@ -517,6 +537,10 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
         continue;
       }
       for (const id of plan.blockedClients ?? []) eligible.delete(id);
+      if (savedCoverage.autoBind && companyClients) {
+        const allowed = [...companies].filter(id => eligible.has(companyClients.get(id) ?? ''));
+        bindable.set(mapping.subjectMappingId, new Set(allowed));
+      }
       if (eligible.size > 0) await applyBindings(plan, mapping.subjectMappingId, eligible);
       else if (plan.subjects.length === 0 || plan.blockedClients?.size) pool.status = 'held';
     }
@@ -588,6 +612,16 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
     }
   }
 
+  if (savedCoverage.autoBind && companyClients && !summary.pools.some(p => p.status === 'failed')
+    && !summary.quantities.some(q => q.status === 'conflict' || q.status === 'failed')
+    && !warnings.some(w => w.code === 'quantity_application_failed')) {
+    const result = await autoBindMsp360(knex, tenant, {
+      connectionId, accountScope: session.accountScope, coverage: savedCoverage, coverageVersion,
+      snapshot, companyClients, mappings, eligible: bindable,
+    });
+    summary.automaticBindingsCreated = result.created;
+    for (const params of result.review) warnings.push({ code: 'binding_review', params });
+  }
   return summary;
 }
 
@@ -691,6 +725,7 @@ function monthlyStoragePlan(
     storageType === ref.type && measure === 'storage_monthly' && period === month)!;
   const subjects: MarketplaceAllocationSubjectInput[] = [];
   const recordedClients = new Set<string>();
+  const recordedCompanies = new Set<string>();
   const blockedClients = new Set<string>();
   for (const [companyId, existing] of recorded) {
     if (existing.client_id && (existing.client_id !== companyClients?.get(companyId)
@@ -709,6 +744,7 @@ function monthlyStoragePlan(
     if (existing) {
       if (existing.allocation_status === 'unique' && existing.client_id && existing.client_id === companyClients?.get(companyId) && !existing.is_held) {
         recordedClients.add(existing.client_id);
+        recordedCompanies.add(companyId);
       }
       if (Number(existing.quantity) !== Number(amount.wholeGb)) {
         warnings.push({
@@ -735,6 +771,7 @@ function monthlyStoragePlan(
     effectiveEnd: bounds.end,
     effectiveDateBasis: 'source_effective',
     recordedClients,
+    recordedCompanies,
     blockedClients,
     subjects: sortSubjects(subjects),
     quantityPeriod: { start: bounds.start.slice(0, 10), end: bounds.end.slice(0, 10) },

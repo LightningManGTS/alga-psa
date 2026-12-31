@@ -6248,6 +6248,8 @@
           "saved": "Täckningen har sparats.",
           "discard": "Ignorera ändringar",
           "unsaved": "Spara eller ignorera ändringarna i täckningen innan du synkroniserar.",
+          "autoBind": "Koppla matchande avtalsrader automatiskt",
+          "bindingsCreated": "Kopplade avtalsrader",
           "streams": {
             "balances": "Licenssaldon",
             "assignments": "Licenstilldelningar",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "En del av {{storageType}} ({{measure}}) är inte tilldelad något företag och fakturerades inte.",
             "monthly_storage_recorded": "{{storageType}} för {{companyId}} under {{period}} har redan registrerats som {{recorded}} GB, så den nya mätningen på {{observed}} GB användes inte.",
             "pool_allocation_failed": "Poolen {{externalId}} kunde inte tillämpas. Andra pooler påverkades inte.",
+            "binding_review": "Kontrollera avtalsraden för {{type}} hos {{companyId}}. Ingen automatisk koppling skapades.",
             "quantity_application_failed": "Kvantiteten för en avtalsrad kunde inte uppdateras ({{subjectMappingId}})."
           }
         }

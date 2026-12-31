@@ -6248,6 +6248,8 @@
           "saved": "Copertura salvata.",
           "discard": "Annulla modifiche",
           "unsaved": "Salva o annulla le modifiche alla copertura prima di sincronizzare.",
+          "autoBind": "Collega automaticamente le righe di contratto corrispondenti",
+          "bindingsCreated": "Righe di contratto collegate",
           "streams": {
             "balances": "Saldi licenze",
             "assignments": "Assegnazioni licenze",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "Parte di {{storageType}} ({{measure}}) non è assegnata a nessuna azienda e non è stata fatturata.",
             "monthly_storage_recorded": "{{storageType}} per {{companyId}} nel periodo {{period}} era già registrato come {{recorded}} GB, quindi la nuova lettura di {{observed}} GB non è stata usata.",
             "pool_allocation_failed": "Impossibile applicare il pool {{externalId}}. Gli altri pool non sono stati interessati.",
+            "binding_review": "Verifica la riga di contratto di {{type}} per {{companyId}}. Non è stato creato alcun collegamento automatico.",
             "quantity_application_failed": "Impossibile aggiornare la quantità di una riga di contratto ({{subjectMappingId}})."
           }
         }

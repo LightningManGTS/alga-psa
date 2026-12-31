@@ -91,6 +91,15 @@ describe('MSP360 Marketplace connection test', () => {
 });
 
 describe('MSP360 Marketplace sync and coverage actions', () => {
+  it('requires billing update as well as settings update to delegate automatic binding', async () => {
+    const input = { coverage: { ...emptyMsp360Coverage(), autoBind: true }, expectedUpdatedAt: '2026-12-01T00:00:00Z', expectedVersion: 'v' };
+    expect(await saveMsp360MarketplaceCoverageAction(input)).toEqual({ success: false, error: 'Forbidden' });
+    expect(h.save).not.toHaveBeenCalled();
+    h.hasPermission.mockResolvedValue(true);
+    expect((await saveMsp360MarketplaceCoverageAction(input)).success).toBe(true);
+    expect(h.save).toHaveBeenCalledWith({ tag: 'knex' }, 'tenant-1', input, 'user-1');
+  });
+
   it('runs Sync now for the signed-in tenant as the acting user', async () => {
     await expect(syncMsp360MarketplaceNowAction()).resolves.toEqual({ success: true, data: { connectionId: 'conn-1', completed: true } });
     expect(h.sync).toHaveBeenCalledWith({ knex: { tag: 'knex' }, tenant: 'tenant-1', actorUserId: 'user-1' });
@@ -136,7 +145,7 @@ describe('MSP360 Marketplace sync and coverage actions', () => {
     const input = { coverage: emptyMsp360Coverage(), expectedUpdatedAt: '2027-02-10T09:30:00.000Z', expectedVersion: 'v' };
     expect(await saveMsp360MarketplaceCoverageAction(input))
       .toEqual({ success: false, error: 'The MSP360 coverage changed since this page loaded.' });
-    expect(h.save).toHaveBeenCalledWith({ tag: 'knex' }, 'tenant-1', input);
+    expect(h.save).toHaveBeenCalledWith({ tag: 'knex' }, 'tenant-1', input, 'user-1');
 
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     h.sync.mockRejectedValueOnce(new Error('password=hunter2'));

@@ -6248,6 +6248,8 @@
           "saved": "Couverture enregistrée.",
           "discard": "Ignorer les modifications",
           "unsaved": "Enregistrez ou ignorez les modifications de couverture avant de synchroniser.",
+          "autoBind": "Lier automatiquement les lignes de contrat correspondantes",
+          "bindingsCreated": "Lignes de contrat liées",
           "streams": {
             "balances": "Soldes de licences",
             "assignments": "Attributions de licences",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "Une partie de {{storageType}} ({{measure}}) n’est attribuée à aucune entreprise et n’a pas été facturée.",
             "monthly_storage_recorded": "{{storageType}} pour {{companyId}} en {{period}} a déjà été enregistré à {{recorded}} Go : la nouvelle mesure de {{observed}} Go n’a pas été utilisée.",
             "pool_allocation_failed": "Le pool {{externalId}} n’a pas pu être appliqué. Les autres pools ne sont pas concernés.",
+            "binding_review": "Vérifiez la ligne de contrat pour {{type}} chez {{companyId}}. Aucun lien automatique n’a été créé.",
             "quantity_application_failed": "La quantité d’une ligne de contrat n’a pas pu être mise à jour ({{subjectMappingId}})."
           }
         }

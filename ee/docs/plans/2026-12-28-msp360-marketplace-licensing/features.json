@@ -220,7 +220,7 @@
     "id": "F032",
     "slice": "S10",
     "description": "Optional separate branch: auto-bind switch off by default; bind only a single matching active contract line through core createContractItemBinding with assigned authority, using storage_monthly or storage_current when no monthly figure is available, never override or re-create a manual choice, and require billing:update to enable.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Optional auto-bind branch", "8. Decisions and release risks"]
   }
 ]

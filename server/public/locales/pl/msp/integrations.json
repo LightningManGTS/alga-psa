@@ -6278,6 +6278,8 @@
           "saved": "Zapisano zakres.",
           "discard": "Odrzuć zmiany",
           "unsaved": "Przed synchronizacją zapisz lub odrzuć zmiany zakresu.",
+          "autoBind": "Automatycznie łącz pasujące pozycje umowy",
+          "bindingsCreated": "Połączone pozycje umowy",
           "streams": {
             "balances": "Salda licencji",
             "assignments": "Przypisania licencji",
@@ -6315,6 +6317,7 @@
             "storage_unattributed": "Część {{storageType}} ({{measure}}) nie jest przypisana do żadnej firmy i nie została rozliczona.",
             "monthly_storage_recorded": "{{storageType}} dla {{companyId}} za {{period}} zapisano już jako {{recorded}} GB, więc nowego odczytu {{observed}} GB nie użyto.",
             "pool_allocation_failed": "Nie udało się zastosować puli {{externalId}}. Pozostałe pule nie zostały naruszone.",
+            "binding_review": "Sprawdź pozycję umowy dla {{type}} w firmie {{companyId}}. Nie utworzono automatycznego powiązania.",
             "quantity_application_failed": "Nie udało się zaktualizować ilości pozycji umowy ({{subjectMappingId}})."
           }
         }

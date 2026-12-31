@@ -41,7 +41,7 @@ import {
 } from './msp360/msp360CoverageModel';
 
 type Result<R> = { success: true; data: R } | { success: false; error: string };
-type View = Msp360MarketplaceSettingsView & { canUpdate: boolean };
+type View = Msp360MarketplaceSettingsView & { canUpdate: boolean; canAutoBind: boolean };
 
 /**
  * Per-company coverage inside the MSP360 Marketplace card: one row per MSP360
@@ -103,7 +103,7 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
   const visibility = useMemo(() => msp360CoverageColumnVisibility(columns, columnOverrides), [columns, columnOverrides]);
   const hasColumnOverrides = Object.keys(columnOverrides).length > 0;
   const dirty = Boolean(view && draft && !msp360CoverageEqual(draft, view.coverage));
-  const editable = Boolean(view?.canUpdate && view.connection) && !busy;
+  const editable = Boolean(view?.canUpdate && view.connection && (!draft?.autoBind || view.canAutoBind)) && !busy;
   const companyNames = useMemo(
     () => new Map((view?.discovery?.companies ?? []).map((company) => [company.companyId, company.companyName || company.companyId])),
     [view],
@@ -326,6 +326,21 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
             pagination
           />
         </>)}
+      {view?.connection && draft && (
+        <SettingsRow>
+          <Switch
+            id="msp360-marketplace-auto-bind"
+            size="sm"
+            checked={draft.autoBind}
+            disabled={busy || !view.canUpdate || (!draft.autoBind && !view.canAutoBind)}
+            aria-label={t('integrations.marketplace.msp360.coverage.autoBind', { defaultValue: 'Automatically bind matching contract lines' })}
+            onCheckedChange={autoBind => setDraft(current => current && { ...current, autoBind })}
+          />
+          <label htmlFor="msp360-marketplace-auto-bind">
+            {t('integrations.marketplace.msp360.coverage.autoBind', { defaultValue: 'Automatically bind matching contract lines' })}
+          </label>
+        </SettingsRow>
+      )}
       {view?.connection && view.canUpdate && (
         <SettingsRow>
           <Button
@@ -395,6 +410,11 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
             <SettingsFact label={t('integrations.marketplace.msp360.coverage.summary.quantities', { defaultValue: 'Contract lines updated' })}>
               {counts.quantitiesApplied}
             </SettingsFact>
+            {summary.automaticBindingsCreated !== undefined && (
+              <SettingsFact label={t('integrations.marketplace.msp360.coverage.bindingsCreated', { defaultValue: 'Contract lines linked' })}>
+                {summary.automaticBindingsCreated}
+              </SettingsFact>
+            )}
           </SettingsFacts>
           {(runFailures.length > 0 || warnings.length > 0) && (
             <ul className="list-disc space-y-1 pl-5 text-sm" aria-label={t('integrations.marketplace.msp360.coverage.summary.warnings', {

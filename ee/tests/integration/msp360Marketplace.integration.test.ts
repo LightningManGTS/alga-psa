@@ -9,6 +9,7 @@ import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/ac
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import {
   computeMarketplaceBoundInvoiceVersionStamp, createContractItemBinding, listPoolAllocationShares,
+  closeContractItemBinding, listContractItemBindings,
   readClientSafeInvoiceEvidenceSnapshot, readInternalInvoiceEvidenceSnapshot,
   updateMarketplaceConnectionConfig, updateMarketplaceSourceStatus,
   createMarketplaceProviderRegistry, runMarketplaceCoverageTemporalConformance,
@@ -37,6 +38,7 @@ vi.mock('@alga-psa/auth', async (original) => ({
     action({ tenant: context.tenant, user_id: context.userId, user_type: 'internal' }, { tenant: context.tenant }, ...args),
 }));
 vi.mock('@enterprise/lib/integrations/marketplace', async () => import('@ee/lib/integrations/marketplace'));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTenantTierAccess: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@alga-psa/db', async (original) => ({
   ...await original<typeof import('@alga-psa/db')>(),
   getConnection: async () => context.db,
@@ -147,6 +149,218 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     await runMarketplaceCoverageTemporalConformance({ ...options, tenant: tenantA });
   }, 60_000);
 
+  function fixtureSync(tenant: string, actorUserId: string, session: ReturnType<typeof directory>) {
+    return (scheduled = false) => syncMsp360Marketplace({
+      knex: db, tenant, actorUserId: scheduled ? null : actorUserId, scheduled,
+      deps: {
+        loadSession: async () => session, registerDefault: () => {},
+        createRegistry: (onSnapshot, onRestart) => {
+          const registry = createMarketplaceProviderRegistry();
+          registry.register(createMsp360MarketplaceProvider({
+            loadSession: async () => session, assertAccess: async () => {}, onSnapshot, onRestart,
+          }));
+          return registry;
+        },
+        runReader: input => runMarketplaceReader({ ...input, resolveSecret: async () => 'synthetic-fixture' }),
+      },
+    });
+  }
+
+  async function fixedLine(tenant: string, clientId: string, serviceId: string, quantity: number, start: string) {
+    const scoped = tenantDb(db, tenant);
+    const contractId = randomUUID();
+    const clientContractId = randomUUID();
+    const contractLineId = randomUUID();
+    const configId = randomUUID();
+    await scoped.table('contracts').insert({
+      tenant, contract_id: contractId, contract_name: contractId, billing_frequency: 'monthly',
+      is_active: true, status: 'active', is_template: false, currency_code: 'USD', owner_client_id: clientId,
+    });
+    await scoped.table('client_contracts').insert({
+      tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
+      start_date: start, is_active: true, status: 'pending',
+    });
+    await scoped.table('contract_lines').insert({
+      tenant, contract_line_id: contractLineId, contract_id: contractId, contract_line_name: contractLineId,
+      contract_line_type: 'Fixed', billing_frequency: 'monthly', is_active: true, billing_timing: 'advance',
+      enable_proration: true, cadence_owner: 'client',
+    });
+    const item = { tenant, contract_line_id: contractLineId, service_id: serviceId, quantity, custom_rate: 3100 };
+    await scoped.table('contract_line_services').insert(item);
+    await scoped.table('contract_line_service_configuration').insert({ ...item, config_id: configId, configuration_type: 'Fixed' });
+    await scoped.table('contract_line_service_fixed_config').insert({
+      tenant, config_id: configId, base_rate: 0, pricing_basis: 'unit', rate_provenance: 'custom', base_rate_basis: 'per_unit',
+    });
+    return { clientContractId, contractLineId, configId, serviceId };
+  }
+
+  it('delegates only unique matching lines, prefers a monthly share and respects binding history', async () => {
+    const tenant = await createTenant(db, 'MSP360 optional binding');
+    const scoped = tenantDb(db, tenant);
+    const actor = await createUser(db, tenant);
+    Object.assign(context, { tenant, userId: actor });
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', tenant);
+    vi.setSystemTime(new Date(observed));
+    const session = directory();
+    const sync = fixtureSync(tenant, actor, session);
+    const a = await createClient(db, tenant, 'Alpha');
+    const b = await createClient(db, tenant, 'Beta');
+    const e = await createClient(db, tenant, 'Echo');
+    const companyE = randomUUID();
+    const companies = await session.backup.listCompanies();
+    session.backup.listCompanies = vi.fn(async () => companies);
+    const originalRead = session.backup.read.bind(session.backup);
+    let emptyReport = false;
+    let s3Reading: 'absent' | 'malformed' | 'available' = 'absent';
+    session.backup.read = async (route, input) => {
+      if (route === '/api/Accounts') return [
+        { AccountID: 'b2', StorageType: 'BackblazeB2' }, { AccountID: 's3', StorageType: 'AmazonS3' },
+      ];
+      if (route === '/api/Users') return [
+        { ID: 'a', Company: 'Alpha', DestinationList: [{ AccountID: 'b2', CurrentVolume: 1_100_000_000 }] },
+        { ID: 'b', Company: 'Beta', DestinationList: [{ AccountID: 'b2', CurrentVolume: 2_000_000_000 }, { AccountID: 's3', CurrentVolume: 1 }] },
+        ...(companies.length === 3 ? [{ ID: 'e', Company: 'Echo', DestinationList: [{ AccountID: 'b2', CurrentVolume: 1 }] }] : []),
+      ];
+      if (route === '/api/Billing/Details' && input?.json && 'UserID' in input.json) {
+        const user = input.json.UserID;
+        if (emptyReport) return { UserID: user, UserDetailList: [] };
+        if (user === 'b') return { UserID: user, UserDetailList: [
+          { AccountID: 'b2', SizeBackup: 999_999_999 },
+          ...(s3Reading === 'absent' ? [] : [{ AccountID: 's3', SizeBackup: s3Reading === 'malformed' ? 'invalid' : 4_000_000_000 }]),
+        ] };
+      }
+      return originalRead(route, input);
+    };
+    const integration_id = randomUUID();
+    await scoped.table('rmm_integrations').insert({ tenant, integration_id, provider: 'msp360', is_active: false });
+    await scoped.table('rmm_organization_mappings').insert([
+      { tenant, integration_id, external_organization_id: companyA, client_id: a },
+      { tenant, integration_id, external_organization_id: companyB, client_id: b },
+      { tenant, integration_id, external_organization_id: companyE, client_id: e },
+    ]);
+    const { connectionId } = await sync();
+    async function save(enabled: boolean) {
+      const { connection, coverage } = await loadMsp360MarketplaceSettings(db, tenant);
+      if (!connection) throw new Error('Missing Marketplace connection');
+      coverage.companies[companyA].license.FixtureSeat = true;
+      coverage.companies[companyB].license.FixtureSeat = true;
+      coverage.companies[companyA].storage.BackblazeB2 = true;
+      coverage.companies[companyB].storage.BackblazeB2 = true;
+      coverage.companies[companyB].storage.AmazonS3 = true;
+      coverage.defaults.storage.BackblazeB2 = true;
+      coverage.autoBind = enabled;
+      await saveMsp360MarketplaceCoverage(db, tenant, {
+        coverage, expectedVersion: connection.version, expectedUpdatedAt: connection.updatedAt,
+      }, actor);
+    }
+    await expect(save(true)).rejects.toMatchObject({ code: 'invalid_coverage' });
+    await grantUserPermissions(db, tenant, actor, [
+      { resource: 'system_settings', action: 'update' }, { resource: 'billing', action: 'update' },
+    ]);
+    await save(false);
+    await sync();
+    const type = randomUUID();
+    await scoped.table('service_types').insert({ tenant, id: type, name: 'Backup', is_active: true, order_number: 1 });
+    const product = (unit: string, name = unit) => db.transaction(trx => createProductCore(trx, tenant, {
+      service_name: `Backup ${name}`, unit_of_measure: unit, sku: `MSP-${name}`, custom_service_type_id: type,
+      currency_code: 'USD', cost_currency: 'USD', default_rate: 3100,
+    }));
+    const storage = await product('GB');
+    const s3 = await product('GB', 'S3');
+    const seat = await product('seat');
+    async function map(external_id: string, serviceId: string, unitOfMeasure: string) {
+      const row = await scoped.table('marketplace_external_identities').where({ connection_id: connectionId, external_id }).first();
+      return upsertPoolMapping(db, tenant, { connectionId, serviceId, unitOfMeasure, externalIdentityId: row.identity_id });
+    }
+    const seats = await map('pool:FixtureSeat', seat.serviceId, 'seat');
+    await map('storage_pool:BackblazeB2:storage_monthly', storage.serviceId, 'GB');
+    await map('storage_pool:BackblazeB2:storage_current', storage.serviceId, 'GB');
+    await map('storage_pool:AmazonS3:storage_current', s3.serviceId, 'GB');
+    const line = (clientId: string, serviceId: string) => fixedLine(tenant, clientId, serviceId, 1, '2026-11-01');
+    const manual = await line(a, seat.serviceId);
+    await createContractItemBinding(db, tenant, {
+      ...manual, subjectMappingId: seats.subject_mapping_id, quantityAuthority: 'assigned', measure: 'assigned_seats',
+      unitOfMeasure: 'seat', effectiveStart: observed, boundBy: 'operator',
+    });
+    await line(a, storage.serviceId);
+    const extra = await line(a, storage.serviceId);
+    await line(b, storage.serviceId);
+    await line(b, storage.serviceId);
+    await line(b, seat.serviceId);
+    await sync();
+    expect(await listContractItemBindings(db, tenant)).toHaveLength(1);
+    await save(true);
+    companies.push({ id: companyE, name: 'Echo' });
+    const ambiguous = await sync();
+    expect(ambiguous.discovery?.newCompanies).toBe(1);
+    expect(ambiguous.warnings.filter(w => w.code === 'binding_review').map(w => w.params)).toEqual(expect.arrayContaining([
+      { companyId: companyA, type: 'BackblazeB2' }, { companyId: companyB, type: 'BackblazeB2' },
+      { companyId: companyB, type: 'AmazonS3' }, { companyId: companyE, type: 'BackblazeB2' },
+    ]));
+    expect(ambiguous.automaticBindingsCreated).toBe(1);
+    expect(await listContractItemBindings(db, tenant, { clientId: b })).toMatchObject([{
+      service_id: seat.serviceId, measure: 'assigned_seats', quantity_authority: 'assigned', bound_by: 'msp360-auto-bind',
+    }]);
+    await scoped.table('contract_lines').where({ contract_line_id: extra.contractLineId }).update({ is_active: false });
+    await line(b, s3.serviceId);
+    await scoped.table('users').where({ user_id: actor }).update({ is_inactive: true });
+    vi.mocked(session.backup.listCompanies).mockClear();
+    await expect(sync(true)).rejects.toMatchObject({ code: 'invalid_coverage' });
+    expect(session.backup.listCompanies).not.toHaveBeenCalled();
+    expect(await listContractItemBindings(db, tenant)).toHaveLength(2);
+    await scoped.table('users').where({ user_id: actor }).update({ is_inactive: false });
+    await scoped.table('service_catalog').where({ service_id: storage.serviceId }).update({ unit_of_measure: 'TB' });
+    s3Reading = 'malformed';
+    const held = await sync();
+    expect(held.automaticBindingsCreated).toBe(0);
+    expect(held.warnings).toContainEqual({ code: 'binding_review', params: { companyId: companyB, type: 'AmazonS3' } });
+    s3Reading = 'absent';
+    await scoped.table('service_catalog').where({ service_id: storage.serviceId }).update({ unit_of_measure: 'GB' });
+    const bound = await sync(true);
+    expect(bound.automaticBindingsCreated).toBe(2);
+    expect(bound.warnings.filter(w => w.code === 'binding_review')).toHaveLength(2);
+    const bindings = await listContractItemBindings(db, tenant);
+    expect(bindings).toHaveLength(4);
+    expect(bindings.find(row => row.contract_line_id === manual.contractLineId)?.bound_by).toBe('operator');
+    const monthly = bindings.find(row => row.measure === 'storage_monthly');
+    expect(monthly).toMatchObject({
+      client_id: a, bound_by: 'msp360-auto-bind', quantity_authority: 'assigned', metadata: { coverageVersion: expect.any(String) },
+    });
+    expect(bindings.find(row => row.measure === 'storage_current')).toMatchObject({
+      client_id: b, service_id: s3.serviceId, metadata: { measureReason: 'monthly_unavailable' },
+    });
+    if (!monthly) throw new Error('Monthly binding not found');
+    emptyReport = true;
+    const missingMonth = await sync();
+    expect(missingMonth.automaticBindingsCreated).toBe(0);
+    expect(missingMonth.warnings).toContainEqual({ code: 'binding_review', params: { companyId: companyA, type: 'BackblazeB2' } });
+    await closeContractItemBinding(db, tenant, { bindingId: monthly.binding_id, effectiveEnd: '2026-12-02T00:00:00Z' });
+    vi.setSystemTime(new Date('2026-12-03T00:00:00Z'));
+    emptyReport = false;
+    s3Reading = 'available';
+    expect((await sync()).automaticBindingsCreated).toBe(0);
+    await map('storage_pool:AmazonS3:storage_monthly', s3.serviceId, 'GB');
+    expect((await sync()).automaticBindingsCreated).toBe(0);
+    vi.setSystemTime(new Date('2026-12-10T00:00:00Z'));
+    await line(e, storage.serviceId);
+    expect((await sync()).automaticBindingsCreated).toBe(1);
+    expect(await listContractItemBindings(db, tenant, { clientId: e })).toMatchObject([{ measure: 'storage_monthly' }]);
+    const approved = await scoped.table('marketplace_connections').where({ connection_id: connectionId }).first('config');
+    await updateMarketplaceConnectionConfig(db, tenant, connectionId, {
+      config: { ...approved.config, msp360Coverage: { ...approved.config.msp360Coverage, defaults: { license: {}, storage: {} } } },
+    });
+    await expect(sync(true)).rejects.toMatchObject({ code: 'invalid_coverage' });
+    await save(false);
+    expect((await sync()).automaticBindingsCreated).toBeUndefined();
+    expect(await listContractItemBindings(db, tenant)).toHaveLength(5);
+    const current = await scoped.table('marketplace_connections').where({ connection_id: connectionId }).first('config');
+    await updateMarketplaceConnectionConfig(db, tenant, connectionId, {
+      config: { ...current.config, msp360Coverage: { ...current.config.msp360Coverage, autoBind: true } },
+    });
+    await expect(sync(true)).rejects.toMatchObject({ code: 'invalid_coverage' });
+  }, 60_000);
+
   it('persists coverage, prorates a release once and protects the issued invoice on replay', async () => {
     const tenant = await createTenant(db, 'MSP360 billing');
     const scoped = tenantDb(db, tenant);
@@ -159,21 +373,7 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     ]);
     const clientId = await createClient(db, tenant, 'Client A');
     const session = directory();
-    const sync = (scheduled = false) => syncMsp360Marketplace({
-      knex: db, tenant, actorUserId, scheduled,
-      deps: {
-        loadSession: async () => session,
-        registerDefault: () => {},
-        createRegistry: (onSnapshot, onRestart) => {
-          const registry = createMarketplaceProviderRegistry();
-          registry.register(createMsp360MarketplaceProvider({
-            now: () => new Date(), loadSession: async () => session, assertAccess: async () => {}, onSnapshot, onRestart,
-          }));
-          return registry;
-        },
-        runReader: input => runMarketplaceReader({ ...input, resolveSecret: async () => 'synthetic-fixture' }),
-      },
-    });
+    const sync = fixtureSync(tenant, actorUserId, session);
     vi.setSystemTime(new Date('2026-11-30T23:50:00Z'));
     await expect(sync(true)).rejects.toMatchObject({ code: 'not_set_up' });
     const first = await sync();
@@ -244,29 +444,7 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
       billing_cycle_id: cycleId, tenant, client_id: clientId, billing_cycle: 'monthly',
       effective_date: start, period_start_date: start, period_end_date: end,
     });
-    const contractId = randomUUID();
-    const clientContractId = randomUUID();
-    const contractLineId = randomUUID();
-    const configId = randomUUID();
-    await scoped.table('contracts').insert({
-      tenant, contract_id: contractId, contract_name: 'Backup', billing_frequency: 'monthly',
-      is_active: true, status: 'active', is_template: false, currency_code: 'USD', owner_client_id: clientId,
-    });
-    await scoped.table('client_contracts').insert({
-      tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
-      start_date: start, is_active: true, status: 'pending',
-    });
-    await scoped.table('contract_lines').insert({
-      tenant, contract_line_id: contractLineId, contract_id: contractId, contract_line_name: 'Backup seats',
-      contract_line_type: 'Fixed', billing_frequency: 'monthly', is_active: true, billing_timing: 'advance',
-      enable_proration: true, cadence_owner: 'client',
-    });
-    const item = { tenant, contract_line_id: contractLineId, service_id: seat.serviceId, quantity: 20, custom_rate: 3100 };
-    await scoped.table('contract_line_services').insert(item);
-    await scoped.table('contract_line_service_configuration').insert({ ...item, config_id: configId, configuration_type: 'Fixed' });
-    await scoped.table('contract_line_service_fixed_config').insert({
-      tenant, config_id: configId, base_rate: 0, pricing_basis: 'unit', rate_provenance: 'custom', base_rate_basis: 'per_unit',
-    });
+    const { clientContractId, contractLineId, configId } = await fixedLine(tenant, clientId, seat.serviceId, 20, start);
     const binding = await createContractItemBinding(db, tenant, {
       ...seat, clientContractId, contractLineId, configId, quantityAuthority: 'assigned',
       measure: 'assigned_seats', unitOfMeasure: 'seat', effectiveStart: observed,

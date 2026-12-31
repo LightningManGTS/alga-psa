@@ -726,7 +726,12 @@ every binding is made by hand in the core contract-item Marketplace panel.
 
 - One switch, `msp360Coverage.autoBind`, defaults to off. Turning it on
   requires `system_settings:update` and `billing:update`, because it
-  delegates binding writes to the sync job.
+  delegates binding writes to the sync job. Saving changed coverage with
+  the switch on requires both permissions too. Store the approver and the
+  approved coverage version in server-controlled connection metadata, not
+  editable configuration or tenant settings. Only copying the approved
+  defaults to newly discovered companies advances this version without a
+  new approval. A settings editor can revoke approval by switching it off.
 - After a successful sync, for each mapped company and covered type: when the
   client has exactly one active contract line whose service is the product
   mapped to that type's offer, with unit `GB` for storage, and that line has
@@ -745,6 +750,10 @@ every binding is made by hand in the core contract-item Marketplace panel.
   `measureReason: 'monthly_unavailable'` in `metadata`. The measure is chosen
   once, when the line is bound. If a monthly binding later has no reading,
   the line is held and listed for review; auto-bind does not swap the measure.
+  An empty report can establish absence, but a malformed row or a report
+  that was never requested cannot. Outside the finalize window use only a
+  unique, non-held share spanning the previous month for that company and
+  client, or defer the choice.
 - Zero or several candidate lines create nothing and are listed for review.
 - Auto-bind never edits, replaces or ends an existing binding. It only binds
   a line that has never had a Marketplace binding, using the binding rows the
@@ -755,7 +764,9 @@ every binding is made by hand in the core contract-item Marketplace panel.
   contract lines. Bindings set `boundBy: 'msp360-auto-bind'` and carry the
   coverage version in `metadata`.
 - The worker rechecks the switch, coverage, mapping and entitlements before
-  each write, as for any sessionless work.
+  each write, as for any sessionless work. Binding starts at observation,
+  after quantity application. A subsequent sync applies eligible quantities
+  under the normal binding interval and invoice protections.
 
 ## 5. Operations, invoice evidence and workflows
 

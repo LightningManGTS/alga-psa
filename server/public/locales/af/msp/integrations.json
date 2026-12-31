@@ -6248,6 +6248,8 @@
           "saved": "Dekking gestoor.",
           "discard": "Gooi veranderinge weg",
           "unsaved": "Stoor of gooi die dekkingsveranderinge weg voordat jy sinchroniseer.",
+          "autoBind": "Koppel ooreenstemmende kontrakreëls outomaties",
+          "bindingsCreated": "Gekoppelde kontrakreëls",
           "streams": {
             "balances": "Lisensiesaldo's",
             "assignments": "Lisensietoewysings",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "'n Deel van {{storageType}} ({{measure}}) is aan geen maatskappy toegewys nie en is nie gefaktureer nie.",
             "monthly_storage_recorded": "{{storageType}} vir {{companyId}} in {{period}} is reeds as {{recorded}} GB aangeteken, dus is die nuwe lesing van {{observed}} GB nie gebruik nie.",
             "pool_allocation_failed": "Poel {{externalId}} kon nie toegepas word nie. Ander poele is nie geraak nie.",
+            "binding_review": "Gaan die kontrakreël vir {{type}} by {{companyId}} na. Geen outomatiese koppeling is gemaak nie.",
             "quantity_application_failed": "Die hoeveelheid van 'n kontrakreël kon nie bygewerk word nie ({{subjectMappingId}})."
           }
         }

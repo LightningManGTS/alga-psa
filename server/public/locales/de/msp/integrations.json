@@ -6248,6 +6248,8 @@
           "saved": "Abdeckung gespeichert.",
           "discard": "Änderungen verwerfen",
           "unsaved": "Speichern oder verwerfen Sie die Änderungen an der Abdeckung, bevor Sie synchronisieren.",
+          "autoBind": "Passende Vertragspositionen automatisch verknüpfen",
+          "bindingsCreated": "Verknüpfte Vertragspositionen",
           "streams": {
             "balances": "Lizenzbestände",
             "assignments": "Lizenzzuweisungen",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "Ein Teil von {{storageType}} ({{measure}}) ist keinem Unternehmen zugeordnet und wurde nicht abgerechnet.",
             "monthly_storage_recorded": "{{storageType}} für {{companyId}} im Zeitraum {{period}} wurde bereits mit {{recorded}} GB erfasst, daher wurde der neue Wert von {{observed}} GB nicht verwendet.",
             "pool_allocation_failed": "Pool {{externalId}} konnte nicht angewendet werden. Andere Pools sind nicht betroffen.",
+            "binding_review": "Prüfen Sie die Vertragsposition für {{type}} bei {{companyId}}. Es wurde keine automatische Verknüpfung erstellt.",
             "quantity_application_failed": "Eine Menge einer Vertragsposition konnte nicht aktualisiert werden ({{subjectMappingId}})."
           }
         }

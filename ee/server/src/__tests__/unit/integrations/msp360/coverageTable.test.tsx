@@ -129,12 +129,39 @@ afterEach(() => {
 });
 
 describe('MSP360 coverage table', () => {
+  it('leaves automatic binding off by default and submits the explicit choice for an authorized operator', async () => {
+    h.load.mockResolvedValue(view({ canAutoBind: true }));
+    render(<Msp360CoverageTable credentialsReady />);
+    const toggle = await screen.findByLabelText('Automatically bind matching contract lines') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    fireEvent.click(button('msp360-marketplace-coverage-save'));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({
+      coverage: expect.objectContaining({ autoBind: true }),
+    })));
+  });
+
+  it('lets a settings editor revoke automatic binding but not expand its coverage or re-enable it', async () => {
+    h.load.mockResolvedValue(view({ canAutoBind: false, coverage: { ...view().data.coverage, autoBind: true } }));
+    render(<Msp360CoverageTable credentialsReady />);
+    const toggle = await screen.findByLabelText('Automatically bind matching contract lines') as HTMLInputElement;
+    expect(switchFor('Bill Server for Alpha').disabled).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.disabled).toBe(true);
+    expect(switchFor('Bill Server for Alpha').disabled).toBe(false);
+    fireEvent.click(button('msp360-marketplace-coverage-save'));
+    await waitFor(() => expect(h.save).toHaveBeenCalledWith(expect.objectContaining({
+      coverage: expect.objectContaining({ autoBind: false }),
+    })));
+  });
+
   it('shows a switch per used type and keeps unmapped companies read-only', async () => {
     render(<Msp360CoverageTable credentialsReady />);
 
     expect((await screen.findByLabelText('Bill Server for Alpha') as HTMLInputElement).disabled).toBe(false);
     expect(switchFor('Bill Local for Alpha').checked).toBe(true);
     expect(switchFor('Bill Server for Beta').disabled).toBe(true);
+    expect(switchFor('Automatically bind matching contract lines').disabled).toBe(true);
     expect(screen.getByText('Client: Alpha Client')).toBeTruthy();
     expect(screen.getByText('Unmapped')).toBeTruthy();
     expect(screen.queryByLabelText('Bill Desktop for Alpha')).toBeNull();
@@ -199,7 +226,9 @@ describe('MSP360 coverage table', () => {
         pools: [{ status: 'allocated' }, { status: 'held' }],
         unmappedPools: [],
         quantities: [{ status: 'applied', error: null }, { status: 'held', error: null }],
+        automaticBindingsCreated: 2,
         warnings: [
+          { code: 'binding_review', params: { type: 'Server', companyId: 'c-2' } },
           { code: 'storage_company_held', params: { storageType: 'Local', measure: 'storage_current', companyId: 'c-1' } },
           { code: 'run_truncated', params: { streamKey: 'usage' } },
         ],
@@ -213,6 +242,8 @@ describe('MSP360 coverage table', () => {
     expect(h.sync).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Pools applied: 1')).toBeTruthy();
     expect(screen.getByText('Contract lines updated: 1')).toBeTruthy();
+    expect(screen.getByText('Contract lines linked: 2')).toBeTruthy();
+    expect(screen.getByText('Review the contract line for Server at Beta. No automatic link was made.')).toBeTruthy();
     expect(screen.getByText(
       'Local (current storage) for Alpha kept its previous value because MSP360 did not report it completely.',
     )).toBeTruthy();

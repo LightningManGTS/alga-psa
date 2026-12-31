@@ -28,6 +28,7 @@ const WARNING_CODES: Record<Msp360SyncWarningCode, true> = {
   storage_unattributed: true,
   monthly_storage_recorded: true,
   pool_allocation_failed: true,
+  binding_review: true,
   quantity_application_failed: true,
 };
 const STREAM_KEYS: Record<Msp360MarketplaceStreamKey, true> = { balances: true, assignments: true, usage: true, storage_pools: true };

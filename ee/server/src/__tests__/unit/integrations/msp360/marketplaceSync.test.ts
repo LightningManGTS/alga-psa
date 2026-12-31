@@ -116,8 +116,8 @@ function harness(options: {
     return { createdCount: input.subjects.length, transitionedCount: 0, unchangedCount: 0, heldConflictCount: 0, shares, closedShares: [] };
   });
   const applyQuantity = vi.fn(async () => ({ status: 'applied', totalAdjustmentCents: 1250 }));
-  const updateConfig = vi.fn(async (_knex: unknown, _tenant: string, input: { update: (c: Record<string, unknown>) => Record<string, unknown> }) => {
-    Object.assign(config, input.update({ ...config }));
+  const updateConfig = vi.fn(async (_knex: unknown, _tenant: string, input: { update: (c: Record<string, unknown>) => Promise<Record<string, unknown>> }) => {
+    Object.assign(config, await input.update({ ...config }));
     return { connection_id: 'conn-1', updated_at: new Date(), config };
   });
   const listShares = vi.fn(async (_knex: unknown, _tenant: string, poolId: string, window: Record<string, string>) =>

@@ -6248,6 +6248,8 @@
           "saved": "Dekking opgeslagen.",
           "discard": "Wijzigingen verwerpen",
           "unsaved": "Sla de wijzigingen in de dekking op of verwerp ze voordat u synchroniseert.",
+          "autoBind": "Overeenkomende contractregels automatisch koppelen",
+          "bindingsCreated": "Gekoppelde contractregels",
           "streams": {
             "balances": "Licentiesaldi",
             "assignments": "Licentietoewijzingen",
@@ -6285,6 +6287,7 @@
             "storage_unattributed": "Een deel van {{storageType}} ({{measure}}) is aan geen enkel bedrijf toegewezen en is niet gefactureerd.",
             "monthly_storage_recorded": "{{storageType}} voor {{companyId}} in {{period}} was al vastgelegd als {{recorded}} GB, dus de nieuwe meting van {{observed}} GB is niet gebruikt.",
             "pool_allocation_failed": "Pool {{externalId}} kon niet worden toegepast. Andere pools zijn niet getroffen.",
+            "binding_review": "Controleer de contractregel voor {{type}} bij {{companyId}}. Er is geen automatische koppeling gemaakt.",
             "quantity_application_failed": "De hoeveelheid van een contractregel kon niet worden bijgewerkt ({{subjectMappingId}})."
           }
         }
