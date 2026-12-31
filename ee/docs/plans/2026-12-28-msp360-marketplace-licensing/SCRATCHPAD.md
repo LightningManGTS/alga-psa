@@ -4,6 +4,22 @@ Implementation notes for [the PRD](./PRD.md). The examples below are synthetic
 design inputs, not tenant captures, vendor price quotes or completed tests.
 Use [features.json](./features.json) and [tests.json](./tests.json) to track work.
 
+## Manual supplier pricing
+
+The Managed Backup license inventory, computer MCP projection, license history
+export and storage billing export did not establish an MSP-specific supplier
+rate card. Taken, available, expired and trial sets differ. Billing details
+cannot establish negotiated unit costs, purchases or tier thresholds.
+Use operator-confirmed terms only. The Alga MCP operations expose the same
+pricing model as the card; MSP360 MCP is not a runtime dependency.
+
+Use synthetic quotes to verify tier boundaries, manual overrides, concurrent
+edits, monthly normalization, quote picker results and invoice privacy.
+Keep the original release adjustment and finalized customer totals unchanged
+when a discount changes. The EE registry override marks the write for approval:
+the OpenAPI generator nests the route extensions, whereas the registry
+generator reads top-level approval metadata.
+
 ## Evidence and working baseline
 
 - Reviewed through `47d9d106b8`. Core contract `1.0`.

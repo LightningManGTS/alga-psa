@@ -42,6 +42,8 @@ import {
   type Msp360Coverage,
 } from './coverage';
 import { createMsp360PartitionResolver, msp360AllocationSubjectKey, msp360CompanyIdFromSubjectKey } from './partitionResolver';
+import { isMsp360CustomerLicense } from './licenseCatalog';
+import { refreshMsp360Pricing } from './pricing';
 import {
   MSP360_MARKETPLACE_STREAM_KEYS,
   MSP360_SEAT_UNIT,
@@ -84,6 +86,7 @@ export type Msp360SyncWarningCode =
   | 'storage_unclassified'
   | 'storage_unattributed'
   | 'monthly_storage_recorded'
+  | 'pricing_refresh_failed'
   | 'pool_allocation_failed'
   | 'binding_review'
   | 'quantity_application_failed';
@@ -154,6 +157,7 @@ export interface Msp360PoolMapping {
 }
 
 export interface Msp360MarketplaceSyncDeps {
+  refreshPricing?: typeof refreshMsp360Pricing;
   loadSession?: (tenant: string) => Promise<Msp360MarketplaceSession>;
   /** Puts MSP360 in the process-wide registry so the core Marketplace screens can read its runs. */
   registerDefault?: () => void;
@@ -420,6 +424,14 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
     },
   });
   if (!merge.coverage) throw new Error('The MSP360 coverage was not saved.');
+  try {
+    await (deps.refreshPricing ?? refreshMsp360Pricing)(knex, tenant, connectionId, session.accountScope, snapshot);
+  } catch (error) {
+    logger.error('[MSP360 Marketplace] Supplier pricing refresh failed', {
+      tenant, connectionId, reason: error instanceof Msp360MarketplaceError ? error.code : error instanceof Error ? error.name : 'unknown',
+    });
+    warnings.push({ code: 'pricing_refresh_failed', params: {} });
+  }
   const savedCoverage = merge.coverage;
   const coverageVersion = msp360CoverageVersion(savedCoverage);
   summary.discovery = {
@@ -438,6 +450,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
     .sort((a, b) => (a.externalId < b.externalId ? -1 : a.externalId > b.externalId ? 1 : 0));
   const mapped = new Set(mappings.map(({ externalId }) => externalId));
   for (const totals of snapshot.licenses) {
+    if (!isMsp360CustomerLicense(totals.licenseType)) continue;
     const externalId = msp360LicensePoolExternalId(totals.licenseType);
     if (!mapped.has(externalId)) summary.unmappedPools.push({ externalId, kind: 'license', type: totals.licenseType, measure: 'seats' });
   }
@@ -457,6 +470,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
 
   for (const mapping of mappings) {
     const ref = parseMsp360PoolExternalId(mapping.externalId);
+    if (ref?.kind === 'license' && !isMsp360CustomerLicense(ref.type)) continue;
     if (!ref) {
       warnings.push({ code: 'unknown_pool_mapping', params: { externalId: mapping.externalId } });
       continue;

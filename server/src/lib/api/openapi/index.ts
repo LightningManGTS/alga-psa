@@ -6,6 +6,7 @@ import { registerAssetAuditRoutes } from './routes/assetAudits';
 import { registerLicenseRoutes } from './routes/licenses';
 import { registerCheckoutRoutes } from './routes/checkouts';
 import { registerRmmIntegrationRoutes } from './routes/rmmIntegrations';
+import { registerMsp360PricingRoutes } from './routes/msp360Pricing';
 import { registerAuthRoutes } from './routes/auth';
 import { registerBillingRoutes } from './routes/billing';
 import { registerBoardRoutes } from './routes/boards';
@@ -69,6 +70,7 @@ export function buildBaseRegistry(options: RegistryInitOptions = {}): ApiOpenApi
   registerLicenseRoutes(registry);
   registerCheckoutRoutes(registry);
   registerRmmIntegrationRoutes(registry);
+  registerMsp360PricingRoutes(registry);
   registerBillingRoutes(registry);
   registerChatRoutes(registry);
   registerClientContactRoutes(registry);

@@ -19,6 +19,7 @@ const BLOCKS: Array<{ name: string; path: string[]; source: string | string[] }>
     source: [
       'ee/server/src/components/settings/integrations/Msp360MarketplaceSettings.tsx',
       'ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx',
+      'ee/server/src/components/settings/integrations/msp360/Msp360Pricing.tsx',
     ],
   },
   {

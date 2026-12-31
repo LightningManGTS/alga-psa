@@ -51,9 +51,9 @@ cost. Treating either as purchase evidence can create an incorrect invoice.
 - No license grant, release, revoke, ordering, provisioning, package edits,
   company creation, vendor pricing changes or writes to an MSP360 account.
 - No backup jobs, monitoring, incident tickets, device actions, new remote
-  access mechanism, AI/MCP feature or second RMM connection.
+  access mechanism, separate MCP server or second RMM connection.
 - No guessed wholesale price, tax, exchange rate, minimum charge, historical
-  assignment curve, renewal deadline or automatic product/client creation.
+  assignment curve, renewal deadline or product/client creation during sync.
 - No new invoice renderer, pricing engine, dashboard, core entity family or
   general-purpose scheduler. No CE provider implementation. A missing core
   seam is a review blocker, not permission to add a provider-specific bypass.
@@ -399,6 +399,22 @@ and `storage_pools` streams, all `explicit_only`. The procurement rows and the
 company-wide `storage_current`, `storage_average` and `restore_volume` rows
 lack the evidence above and are not declared. Adding them later adds streams
 without changing any existing identity.
+
+### Operator-entered supplier pricing
+
+Use the same protected pricing operation for the card and the Alga API/MCP
+registry. Store account-scoped versions on manual supplier offers; never
+infer procurement from availability, a transaction ID or customer charges.
+Use confirmed paid assignments or an explicit override for all-units
+discounts, retaining exact discounted amounts and the original quoted period.
+Record estimated unit costs through Marketplace. Apply dates prospectively:
+never backdate a new quote or a newly observed tier to previous usage.
+
+An explicit pricing save for a customer or organization license links or
+creates a real quoteable catalog product. New products are unpriced. Keep
+administrator and tenant costs internal, and keep coverage driven by usage.
+The [operator guide](../../../../docs/integrations/msp360.md#supplier-pricing-and-the-quote-catalog)
+describes the permissions, input and recovery procedure.
 
 ### Identity, amounts and dates
 

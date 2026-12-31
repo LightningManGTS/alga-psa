@@ -14470,6 +14470,769 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get_msp360_license_pricing",
+    "method": "get",
+    "path": "/api/v1/integrations/msp360/pricing",
+    "displayName": "Read MSP360 Marketplace supplier license costs and volume discount tiers",
+    "summary": "Read MSP360 Marketplace supplier license costs and volume discount tiers",
+    "description": "Read exact license names, scopes, per-license version, synced quantities, overrides, dated quotes and estimates. These are MSP costs, not customer rates.",
+    "tags": [
+      "MSP360 Marketplace"
+    ],
+    "rbacResource": "billing",
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "canUpdate": {
+              "type": "boolean"
+            },
+            "serviceTypes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            },
+            "observedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "licenses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "licenseType": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "organization",
+                      "administrator",
+                      "tenant"
+                    ]
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "syncedQuantity": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "effectiveFrom": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "First UTC date of this version. Later versions replace earlier ones going forward."
+                        },
+                        "renewalDate": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "Optional quoted renewal date, not a license expiration."
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$",
+                          "description": "ISO 4217 currency of this MSP quote."
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "monthly",
+                            "annual",
+                            "one_time"
+                          ]
+                        },
+                        "listUnitCost": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                          "description": "This MSP account’s list cost per unit for the quoted period, before volume discounts."
+                        },
+                        "quantityOverride": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647,
+                          "description": "Only for an explicit manual override. Omit to follow synced paid assignments. Never enter the purchase dialog’s default zero."
+                        },
+                        "tiers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "minimum": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "description": "Inclusive first quantity. Ends just before the next minimum; last tier is open-ended."
+                              },
+                              "discountPercent": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "description": "Percentage off list for ALL units in this range, e.g. 17 for 17%."
+                              },
+                              "quotedUnitCost": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                                "description": "Exact discounted price for this range, overriding the displayed percentage."
+                              }
+                            },
+                            "required": [
+                              "minimum",
+                              "discountPercent"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 100,
+                          "description": "Increasing minimums. Use [] for list cost only. Never infer ranges from a single quoted discount."
+                        }
+                      },
+                      "required": [
+                        "effectiveFrom",
+                        "currency",
+                        "period",
+                        "listUnitCost",
+                        "tiers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "active": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "effectiveFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First UTC date of this version. Later versions replace earlier ones going forward."
+                      },
+                      "renewalDate": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Optional quoted renewal date, not a license expiration."
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$",
+                        "description": "ISO 4217 currency of this MSP quote."
+                      },
+                      "period": {
+                        "type": "string",
+                        "enum": [
+                          "monthly",
+                          "annual",
+                          "one_time"
+                        ]
+                      },
+                      "listUnitCost": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                        "description": "This MSP account’s list cost per unit for the quoted period, before volume discounts."
+                      },
+                      "quantityOverride": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "description": "Only for an explicit manual override. Omit to follow synced paid assignments. Never enter the purchase dialog’s default zero."
+                      },
+                      "tiers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "minimum": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647,
+                              "description": "Inclusive first quantity. Ends just before the next minimum; last tier is open-ended."
+                            },
+                            "discountPercent": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100,
+                              "description": "Percentage off list for ALL units in this range, e.g. 17 for 17%."
+                            },
+                            "quotedUnitCost": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                              "description": "Exact discounted price for this range, overriding the displayed percentage."
+                            }
+                          },
+                          "required": [
+                            "minimum",
+                            "discountPercent"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 100,
+                        "description": "Increasing minimums. Use [] for list cost only. Never infer ranges from a single quoted discount."
+                      }
+                    },
+                    "required": [
+                      "effectiveFrom",
+                      "currency",
+                      "period",
+                      "listUnitCost",
+                      "tiers"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "estimate": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "minimum": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "discountPercent": {
+                        "type": "number"
+                      },
+                      "unitCost": {
+                        "type": "string"
+                      },
+                      "monthlyUnitCost": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quantity",
+                      "minimum",
+                      "discountPercent",
+                      "unitCost",
+                      "monthlyUnitCost"
+                    ]
+                  },
+                  "supplierOfferId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "productId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "licenseType",
+                  "scope",
+                  "version",
+                  "syncedQuantity",
+                  "history",
+                  "active",
+                  "estimate",
+                  "supplierOfferId",
+                  "productId"
+                ]
+              }
+            }
+          },
+          "required": [
+            "canUpdate",
+            "serviceTypes",
+            "observedAt",
+            "licenses"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "update_msp360_license_pricing",
+    "method": "put",
+    "path": "/api/v1/integrations/msp360/pricing",
+    "displayName": "Save an MSP360 supplier license quote and quantity discount thresholds",
+    "summary": "Save an MSP360 supplier license quote and quantity discount thresholds",
+    "description": "Read pricing first. Use the license version and exact name. Confirm currency, effective date, price and ranges. Supply ONE complete quote. Customer and organization types create or link a catalog license; new products require service:read, service:create and serviceTypeId. Administrator and tenant costs stay internal. No purchase or customer price. Omit override to restore sync.",
+    "tags": [
+      "MSP360 Marketplace"
+    ],
+    "rbacResource": "billing",
+    "approvalRequired": true,
+    "parameters": [
+      {
+        "name": "X-Alga-Act-As",
+        "in": "header",
+        "required": false,
+        "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Service-principal keys only. The user id of an active internal user to act as. The request then runs as that user (the effective user, recorded as author/actor) with the principal recorded as the delegating principal; permissions are the intersection of the principal and that user. Rejected with ACT_AS_NOT_ALLOWED when the principal is not allowed to act as, ACT_AS_INVALID_TARGET for a missing, inactive, client or service target, and ACT_AS_NOT_SUPPORTED when sent with a human-owned key."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "licenseType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Exact name returned by GET. Submit one license at a time."
+        },
+        "expectedVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Version returned for this license by GET. Reload on conflict."
+        },
+        "serviceTypeId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Active catalog type from GET for new customer license products. Never used for administrator or tenant purchases."
+        },
+        "quote": {
+          "type": "object",
+          "properties": {
+            "effectiveFrom": {
+              "type": "string",
+              "format": "date",
+              "description": "First UTC date of this version. Later versions replace earlier ones going forward."
+            },
+            "renewalDate": {
+              "type": "string",
+              "format": "date",
+              "description": "Optional quoted renewal date, not a license expiration."
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$",
+              "description": "ISO 4217 currency of this MSP quote."
+            },
+            "period": {
+              "type": "string",
+              "enum": [
+                "monthly",
+                "annual",
+                "one_time"
+              ]
+            },
+            "listUnitCost": {
+              "type": "string",
+              "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+              "description": "This MSP account’s list cost per unit for the quoted period, before volume discounts."
+            },
+            "quantityOverride": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "description": "Only for an explicit manual override. Omit to follow synced paid assignments. Never enter the purchase dialog’s default zero."
+            },
+            "tiers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "minimum": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647,
+                    "description": "Inclusive first quantity. Ends just before the next minimum; last tier is open-ended."
+                  },
+                  "discountPercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Percentage off list for ALL units in this range, e.g. 17 for 17%."
+                  },
+                  "quotedUnitCost": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                    "description": "Exact discounted price for this range, overriding the displayed percentage."
+                  }
+                },
+                "required": [
+                  "minimum",
+                  "discountPercent"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 100,
+              "description": "Increasing minimums. Use [] for list cost only. Never infer ranges from a single quoted discount."
+            }
+          },
+          "required": [
+            "effectiveFrom",
+            "currency",
+            "period",
+            "listUnitCost",
+            "tiers"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "licenseType",
+        "expectedVersion",
+        "quote"
+      ],
+      "additionalProperties": false
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "canUpdate": {
+              "type": "boolean"
+            },
+            "serviceTypes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            },
+            "observedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "licenses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "licenseType": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "organization",
+                      "administrator",
+                      "tenant"
+                    ]
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "syncedQuantity": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "history": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "effectiveFrom": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "First UTC date of this version. Later versions replace earlier ones going forward."
+                        },
+                        "renewalDate": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "Optional quoted renewal date, not a license expiration."
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$",
+                          "description": "ISO 4217 currency of this MSP quote."
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "monthly",
+                            "annual",
+                            "one_time"
+                          ]
+                        },
+                        "listUnitCost": {
+                          "type": "string",
+                          "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                          "description": "This MSP account’s list cost per unit for the quoted period, before volume discounts."
+                        },
+                        "quantityOverride": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647,
+                          "description": "Only for an explicit manual override. Omit to follow synced paid assignments. Never enter the purchase dialog’s default zero."
+                        },
+                        "tiers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "minimum": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 2147483647,
+                                "description": "Inclusive first quantity. Ends just before the next minimum; last tier is open-ended."
+                              },
+                              "discountPercent": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "description": "Percentage off list for ALL units in this range, e.g. 17 for 17%."
+                              },
+                              "quotedUnitCost": {
+                                "type": "string",
+                                "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                                "description": "Exact discounted price for this range, overriding the displayed percentage."
+                              }
+                            },
+                            "required": [
+                              "minimum",
+                              "discountPercent"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 100,
+                          "description": "Increasing minimums. Use [] for list cost only. Never infer ranges from a single quoted discount."
+                        }
+                      },
+                      "required": [
+                        "effectiveFrom",
+                        "currency",
+                        "period",
+                        "listUnitCost",
+                        "tiers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "active": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "effectiveFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First UTC date of this version. Later versions replace earlier ones going forward."
+                      },
+                      "renewalDate": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Optional quoted renewal date, not a license expiration."
+                      },
+                      "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$",
+                        "description": "ISO 4217 currency of this MSP quote."
+                      },
+                      "period": {
+                        "type": "string",
+                        "enum": [
+                          "monthly",
+                          "annual",
+                          "one_time"
+                        ]
+                      },
+                      "listUnitCost": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                        "description": "This MSP account’s list cost per unit for the quoted period, before volume discounts."
+                      },
+                      "quantityOverride": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "description": "Only for an explicit manual override. Omit to follow synced paid assignments. Never enter the purchase dialog’s default zero."
+                      },
+                      "tiers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "minimum": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2147483647,
+                              "description": "Inclusive first quantity. Ends just before the next minimum; last tier is open-ended."
+                            },
+                            "discountPercent": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100,
+                              "description": "Percentage off list for ALL units in this range, e.g. 17 for 17%."
+                            },
+                            "quotedUnitCost": {
+                              "type": "string",
+                              "pattern": "^(0|[1-9]\\d{0,13})(\\.\\d{1,6})?$",
+                              "description": "Exact discounted price for this range, overriding the displayed percentage."
+                            }
+                          },
+                          "required": [
+                            "minimum",
+                            "discountPercent"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 100,
+                        "description": "Increasing minimums. Use [] for list cost only. Never infer ranges from a single quoted discount."
+                      }
+                    },
+                    "required": [
+                      "effectiveFrom",
+                      "currency",
+                      "period",
+                      "listUnitCost",
+                      "tiers"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "estimate": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "minimum": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "discountPercent": {
+                        "type": "number"
+                      },
+                      "unitCost": {
+                        "type": "string"
+                      },
+                      "monthlyUnitCost": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quantity",
+                      "minimum",
+                      "discountPercent",
+                      "unitCost",
+                      "monthlyUnitCost"
+                    ]
+                  },
+                  "supplierOfferId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "productId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "licenseType",
+                  "scope",
+                  "version",
+                  "syncedQuantity",
+                  "history",
+                  "active",
+                  "estimate",
+                  "supplierOfferId",
+                  "productId"
+                ]
+              }
+            }
+          },
+          "required": [
+            "canUpdate",
+            "serviceTypes",
+            "observedAt",
+            "licenses"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_billing_licencecount",
     "method": "get",
     "path": "/api/billing/licence-count",

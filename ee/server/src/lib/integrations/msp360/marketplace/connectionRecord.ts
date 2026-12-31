@@ -35,6 +35,9 @@ export type Msp360MarketplaceErrorCode =
   | 'source_inactive'
   | 'incomplete_evidence'
   | 'not_set_up'
+  | 'pricing_conflict'
+  | 'catalog_denied'
+  | 'invalid_pricing'
   | 'coverage_conflict'
   | 'invalid_coverage';
 

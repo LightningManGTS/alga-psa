@@ -37,6 +37,14 @@ const coverage: Msp360Coverage = {
 describe('MSP360 coverage columns', () => {
   const columns = msp360CoverageColumns(discovery, coverage);
 
+  it('does not add purchasable types or revive old administrative and tenant switches', () => {
+    const legacy = { ...coverage, defaults: { ...coverage.defaults, license: {
+      Desktop: true, 'RMM (per administrator)': true, 'Premium Support': true,
+    } } };
+    expect(msp360CoverageColumns(discovery, legacy)).toEqual(columns);
+    expect(columns.map(column => column.type)).not.toContain('VM Server');
+  });
+
   it('lists license types before storage, keeps saved-only types and gives colliding names their own id', () => {
     expect(columns.map(({ id, type, used }) => [id, type, used])).toEqual([
       ['license-desktop', 'Desktop', true],
