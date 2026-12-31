@@ -1651,7 +1651,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         })}
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-setup-cancel-button"
               type="button"
@@ -1680,8 +1680,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="mt-2 space-y-4">
-            <div className="space-y-1.5">
+          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-provider-select">
                 {t('integrations.marketplace.setupDialog.provider', { defaultValue: 'Provider' })}
               </Label>
@@ -1706,7 +1706,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               </select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-connection-name-input">
                 {t('integrations.marketplace.setupDialog.connectionName', {
                   defaultValue: 'Connection name',
@@ -1724,14 +1724,14 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             </div>
 
             {selectedProvider && selectedProvider.credentialRequirements.length > 0 && (
-              <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+              <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                 <p className="text-xs font-medium text-muted-foreground">
                   {t('integrations.marketplace.setupDialog.secretRefsNotice', {
                     defaultValue: 'Tenant-scoped secret reference names only — never paste raw API keys or passwords.',
                   })}
                 </p>
                 {selectedProvider.credentialRequirements.map((req) => (
-                  <div key={req.key} className="space-y-1">
+                  <div key={req.key} className="space-y-label">
                     <Label htmlFor={`marketplace-secret-ref-${req.key}`}>
                       {req.required
                         ? `${req.label} *`
@@ -1756,13 +1756,13 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             )}
 
             {selectedProvider && selectedProvider.streams.length > 0 && (
-              <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+              <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                 <p className="text-xs font-medium">
                   {t('integrations.marketplace.setupDialog.initialStream', {
                     defaultValue: 'Optional initial source stream',
                   })}
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <Label htmlFor="marketplace-initial-stream-select">
                     {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
                   </Label>
@@ -1779,8 +1779,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
                     <Label htmlFor="marketplace-initial-account-scope">
                       {t('integrations.marketplace.sourceFields.accountScope', {
                         defaultValue: 'Account scope',
@@ -1796,7 +1796,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                       })}
                     />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-label">
                     <Label htmlFor="marketplace-initial-namespace">
                       {t('integrations.marketplace.sourceFields.providerNamespace', {
                         defaultValue: 'Provider namespace',
@@ -1833,7 +1833,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-add-source-cancel"
               type="button"
@@ -1860,8 +1860,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="mt-2 space-y-3">
-            <div className="space-y-1">
+          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-source-stream-select">
                 {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
               </Label>
@@ -1883,7 +1883,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-source-account-scope">
                 {t('integrations.marketplace.sourceFields.accountScope', {
                   defaultValue: 'Account scope',
@@ -1900,7 +1900,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 required
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-source-namespace">
                 {t('integrations.marketplace.sourceFields.providerNamespace', {
                   defaultValue: 'Provider namespace',
