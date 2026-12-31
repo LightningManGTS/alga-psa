@@ -68,6 +68,7 @@ vi.mock('@alga-psa/ui/components/SettingsSection', () => ({
   SettingsSections: ({ children }: any) => <div>{children}</div>,
   SettingsSection: ({ children, title }: any) => <section><h2>{title}</h2>{children}</section>,
   SettingsField: ({ children, label, htmlFor }: any) => <div><label htmlFor={htmlFor}>{label}</label>{children}</div>,
+  SettingsList: ({ children }: any) => <div>{children}</div>,
   SettingsRow: ({ children }: any) => <div>{children}</div>,
   SettingsSwitchField: ({ id, checked, onCheckedChange, disabled, label }: any) => (
     <label>{label}<input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled}
