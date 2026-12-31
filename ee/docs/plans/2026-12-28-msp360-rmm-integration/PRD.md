@@ -317,9 +317,9 @@ fits; there is no device browser.
   multiple drives and software rows by host; these are not duplicate hosts.
   A partial required walk writes no assets, mappings or rotation timestamps;
   retain the failed run diagnostic.
-- "Incremental" means the same walk with ingest skipped for hosts whose
-  `computerState` and stat-collection timestamp are unchanged since the last
-  run and whose stored sync hash is unchanged. There is no server-side delta.
+- "Incremental" skips ingest only when the inventory hash, report timestamp,
+  detected agents and published HID are unchanged. Inconclusive Backup evidence
+  retains the last confirmed installation state. There is no server-side delta.
 - A host missing from a listing is left alone. Absence is never deletion in
   phase 1.
 - Each company ingests in its own transaction, re-checking under lock that the

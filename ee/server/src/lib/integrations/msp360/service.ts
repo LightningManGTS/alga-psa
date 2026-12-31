@@ -332,6 +332,14 @@ export async function runMsp360DeviceSync(
           const previous = state.get(computer.hid);
           const sourceTime = report?.time ?? computer.lastActivity ?? undefined;
           const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
+          snapshot.metadata = {
+            syncHash,
+            statTime: sourceTime ?? null,
+            isBackupAgent: computer.backupInstalled ?? previous?.isBackupAgent ?? null,
+            isRmmAgent: Boolean(report),
+            vendorHid: computer.vendorHid,
+            ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
+          };
           if (shouldSkipMsp360Host({ sourceTime, snapshot, previous, syncHash, since: options.since })) {
             skipped += 1;
             const assetId = previous?.assetId ?? assets.get(computer.hid)?.asset_id;
@@ -344,14 +352,6 @@ export async function runMsp360DeviceSync(
             snapshot.location = existing.location;
             if (snapshot.assetType === 'unknown' && existing.asset_type) snapshot.assetType = existing.asset_type;
           }
-          snapshot.metadata = {
-            syncHash,
-            statTime: sourceTime ?? null,
-            isBackupAgent: computer.backupInstalled ?? previous?.isBackupAgent ?? null,
-            isRmmAgent: Boolean(report),
-            vendorHid: computer.vendorHid,
-            ...(previous?.softwareSyncedAt ? { softwareSyncedAt: previous.softwareSyncedAt } : {}),
-          };
           const ingested = await ingestNormalizedRmmDeviceSnapshot({
             tenant, knex: trx, resolvedClientId: mapping.client_id, snapshot,
           });
@@ -526,6 +526,11 @@ export function shouldSkipMsp360Host(input: {
   since?: Date;
 }): boolean {
   if (!input.since || !input.previous?.assetId || input.previous.syncHash !== input.syncHash) return false;
+  // Console links depend on evidence that can change independently of the inventory report.
+  const metadata = input.snapshot.metadata;
+  if (metadata?.isBackupAgent !== input.previous.isBackupAgent ||
+    metadata?.isRmmAgent !== input.previous.metadata.isRmmAgent ||
+    metadata?.vendorHid !== input.previous.metadata.vendorHid) return false;
   const sourceTime = input.sourceTime ? Date.parse(input.sourceTime) : NaN;
   const previousTime = input.previous.statTime ? Date.parse(input.previous.statTime) : NaN;
   return Number.isFinite(sourceTime) && Number.isFinite(previousTime) &&

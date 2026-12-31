@@ -317,6 +317,31 @@ describe('MSP360 service', () => {
     expect(snapshot.metadata.softwareSyncedAt ?? null).toBeNull();
   });
 
+  it('rechecks console evidence on scheduled sync even when the RMM report has not changed', async () => {
+    const computer = { hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, backupInstalled: true };
+    h.backup.listComputers.mockResolvedValue([computer]);
+    const schedule = { since: new Date('2026-12-02T00:00:00Z'), softwareLimit: 0 };
+    await runMsp360DeviceSync('tenant-a', schedule);
+    h.identities = [{
+      integration_type: 'msp360', alga_entity_type: 'asset', alga_entity_id: `asset-${HID_A}`,
+      external_entity_id: HID_A, metadata: h.ingest.mock.calls[0][0].snapshot.metadata,
+    }];
+
+    h.backup.listComputers.mockResolvedValue([{ ...computer, backupInstalled: null }]);
+    expect(await runMsp360DeviceSync('tenant-a', schedule)).toMatchObject({ skipped: 1, failed: 0 });
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+
+    h.backup.listComputers.mockResolvedValue([{ ...computer, backupInstalled: false }]);
+    expect(await runMsp360DeviceSync('tenant-a', schedule)).toMatchObject({ skipped: 0, failed: 0 });
+    expect(h.ingest.mock.calls[1][0].snapshot.metadata).toMatchObject({ isBackupAgent: false, isRmmAgent: true });
+    h.identities[0].metadata = h.ingest.mock.calls[1][0].snapshot.metadata;
+
+    const vendorHid = `{${HID_A.toUpperCase()}}`;
+    h.backup.listComputers.mockResolvedValue([{ ...computer, backupInstalled: false, vendorHid }]);
+    await runMsp360DeviceSync('tenant-a', schedule);
+    expect(h.ingest.mock.calls[2][0].snapshot.metadata.vendorHid).toBe(vendorHid);
+  });
+
   it('syncs computers with MSP360 Backup from the Backup listing when no RMM token is saved', async () => {
     h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
     const published = `{${HID_A.toUpperCase()}}`;
