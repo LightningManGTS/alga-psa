@@ -1,4 +1,6 @@
 import type { Knex } from 'knex';
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { listSubjectMappings } from '../../marketplace/catalogMappingRepository';
@@ -7,6 +9,7 @@ import { marketplaceTables } from '../../marketplace/evidenceRepository';
 import {
   applyIdentityPartitionResolver,
   listPoolAllocationShares,
+  type ApplyPoolAllocationResult,
   type MarketplacePoolAllocationShareRow,
 } from '../../marketplace/poolAllocationRepository';
 import type { MarketplaceAllocationSubjectInput } from '../../marketplace/poolAllocationContracts';
@@ -34,6 +37,7 @@ import {
   MSP360_COVERAGE_CONFIG_KEY,
   MSP360_DISCOVERY_CONFIG_KEY,
   readMsp360Coverage,
+  readMsp360Discovery,
   type Msp360Coverage,
 } from './coverage';
 import { createMsp360PartitionResolver, msp360AllocationSubjectKey, msp360CompanyIdFromSubjectKey } from './partitionResolver';
@@ -227,6 +231,58 @@ function safeMessage(error: unknown): string {
   return 'An unexpected error occurred. Check the server log for details.';
 }
 
+// Core keeps the original share (including its metadata) on a same-count
+// swap. Track only those replacements, without rewriting billing history.
+const seatOverridesSchema = z.record(z.string(), z.record(z.string(), z.array(z.string())));
+type ShareRefs = Record<string, string[]>;
+
+function planSeatEvidence(
+  totals: Msp360LicenseTotals,
+  openShares: ReadonlyMap<string, MarketplacePoolAllocationShareRow>,
+  previous: ShareRefs,
+) {
+  const replacements: ShareRefs = {};
+  let reduced = false;
+  for (const [id, share] of openShares) {
+    const seats = totals.byCompany.get(id);
+    if (seats === undefined) return null;
+    const initial = share.metadata?.assignedRefs;
+    const refs = previous[share.allocation_share_id] ?? initial;
+    if (seats < Number(share.quantity) && Array.isArray(refs)) {
+      if (refs.some(key => !totals.listedRefs.has(key))) return null;
+      reduced = true;
+    }
+    if (seats === Number(share.quantity) && seats > 0 && Array.isArray(initial)) {
+      const assigned = [...(totals.assignedRefs.get(id) ?? [])].sort();
+      if (!isDeepStrictEqual(assigned, [...initial].sort())) replacements[share.allocation_share_id] = assigned;
+    }
+  }
+  return { previous, replacements, needsLock: reduced || !isDeepStrictEqual(previous, replacements) };
+}
+
+async function allocateWithSeatEvidence(
+  knex: Knex, tenant: string, connectionId: string, poolId: string, observedAt: string,
+  evidence: NonNullable<ReturnType<typeof planSeatEvidence>>,
+  allocate: (conn: Knex) => Promise<ApplyPoolAllocationResult>,
+) {
+  return knex.transaction(async trx => {
+    const table = marketplaceTables(trx, tenant).connections().where({ connection_id: connectionId, status: 'active' });
+    const locked = await table.clone().forUpdate().first('metadata', 'config');
+    const overrides = seatOverridesSchema.parse(locked?.metadata.msp360SeatOverrides ?? {});
+    if (!locked || readMsp360Discovery(locked.config)?.observedAt !== observedAt
+      || !isDeepStrictEqual(overrides[poolId] ?? {}, evidence.previous)) {
+      throw new Msp360MarketplaceError('coverage_conflict', 'MSP360 assignments changed during the sync. Select Sync now again.');
+    }
+    const allocation = await allocate(trx);
+    if (!allocation.heldConflictCount && !isDeepStrictEqual(evidence.previous, evidence.replacements)) {
+      if (Object.keys(evidence.replacements).length) overrides[poolId] = evidence.replacements;
+      else delete overrides[poolId];
+      await table.update({ metadata: { ...locked.metadata, msp360SeatOverrides: overrides } });
+    }
+    return allocation;
+  });
+}
+
 interface PoolPlan {
   ref: Msp360PoolRef;
   measure: Msp360SyncPool['measure'];
@@ -381,6 +437,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
 
   const observedAt = snapshot.observedAt;
   const currentMonth = calendarMonthOf(observedAt);
+  const seatOverrides = seatOverridesSchema.parse(connection.metadata?.msp360SeatOverrides ?? {});
 
   for (const mapping of mappings) {
     const ref = parseMsp360PoolExternalId(mapping.externalId);
@@ -401,6 +458,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
     };
 
     let plans: PoolPlan[];
+    let seatEvidence: ReturnType<typeof planSeatEvidence> = null;
     try {
       const openShares = ref.kind === 'storage' && ref.measure === 'storage_monthly'
         ? new Map<string, MarketplacePoolAllocationShareRow>()
@@ -412,13 +470,10 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
       }
       if (ref.kind === 'license') {
         const totals = snapshot.licenses.find(({ licenseType }) => licenseType === ref.type);
-        const incomplete = totals && [...openShares].some(([id, existing]) => {
-          const seats = totals.byCompany.get(id);
-          const refs = existing.metadata?.assignedRefs;
-          return seats === undefined || (seats < Number(existing.quantity)
-            && Array.isArray(refs) && refs.some(key => !totals.listedRefs.has(key)));
-        });
-        if (!totals || totals.held || totals.unattributed > 0 || incomplete) {
+        if (totals && !totals.held && !totals.unattributed) {
+          seatEvidence = planSeatEvidence(totals, openShares, seatOverrides[mapping.subjectMappingId] ?? {});
+        }
+        if (!totals || !seatEvidence) {
           if (totals && totals.unattributed > 0) {
             warnings.push({ code: 'license_seats_unattributed', params: { licenseType: ref.type, seats: totals.unattributed } });
           }
@@ -482,7 +537,7 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
           throw new Msp360MarketplaceError('coverage_conflict', 'MSP360 company mappings changed during sync. Review the mapping and sync again.');
         }
         if (plan.subjects.length > 0) {
-          const result = await applyResolver(knex, tenant, {
+          const allocate = (conn: Knex) => applyResolver(conn, tenant, {
             poolSubjectMappingId: mapping.subjectMappingId,
             resolver: createMsp360PartitionResolver({
               coverage: savedCoverage,
@@ -498,6 +553,9 @@ export async function syncMsp360Marketplace(input: Msp360MarketplaceSyncInput): 
             subjects: plan.subjects,
             metadata: { provider: MSP360_PROVIDER, coverageVersion },
           });
+          const result = seatEvidence?.needsLock
+            ? await allocateWithSeatEvidence(knex, tenant, connectionId, mapping.subjectMappingId, observedAt, seatEvidence, allocate)
+            : await allocate(knex);
           pool.created = result.createdCount;
           pool.transitioned = result.transitionedCount;
           pool.unchanged = result.unchangedCount;
