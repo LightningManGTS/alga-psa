@@ -668,6 +668,24 @@ Users ones, so matching uses `AccountID` only.
   Details are keyed by month; a month with no fixture rows returns an empty
   list. Reset restores the table above.
 
+## Consumption verification
+
+`ee/tests/integration/msp360Marketplace.integration.test.ts` runs the core
+reader and temporal conformance functions against PostgreSQL at page size
+two, using synthetic account scopes. It also exercises the real four-source
+sync, a mapped company with RMM off, stale coverage saves, a 2 GB monthly
+share alongside an unclassified 5 GB account, and a manual Assigned binding.
+The 20-to-19 release produces -1600 cents once and a 60400 cent December
+invoice. The finalized projection is tested with an authorized customer,
+a different client and an internal reviewer.
+
+The consumption suite is not an all-mode CLI pass. Packages and company
+reports have separate diagnostic decoders and HTTP tests; neither adds a
+procurement stream. The vendor model does not establish statement currency,
+finality, wholesale price or purchased capacity. `DateExpired` with an
+explicit offset excludes expired seats, not a renewal date. Free or inactive
+classification beyond the documented REST flags still needs vendor evidence.
+
 ## Verification sequence
 
 Planned commands from repository root **after implementation**. These are

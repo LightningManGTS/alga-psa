@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { computeMarketplaceContentFingerprint, normalizeExactDecimal } from '../../marketplace/fingerprint';
 import type {
   MarketplaceAssignmentRecord,
@@ -36,6 +37,7 @@ export const MSP360_STORAGE_UNIT = 'GB' as const;
 const BYTES_PER_GB = 1_000_000_000n;
 const BYTES_PER_MICRO_GB = 1_000n;
 const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+const expirationSchema = z.string().datetime({ offset: true });
 
 const enc = encodeURIComponent;
 
@@ -142,6 +144,9 @@ export interface Msp360LicenseTotals {
   trial: number;
   /** Paid taken seats per company, with an explicit 0 for every company that has users. */
   byCompany: ReadonlyMap<string, number>;
+  /** Opaque references distinguish an explicit release from a missing list row. */
+  listedRefs: ReadonlySet<string>;
+  assignedRefs: ReadonlyMap<string, readonly string[]>;
   /** Paid taken seats whose user is unknown or has no single company. */
   unattributed: number;
 }
@@ -324,7 +329,10 @@ export function buildMsp360MarketplaceSnapshot(
   };
 
   // ── Licenses ─────────────────────────────────────────────────────────────
-  type LicenseTally = { held: boolean; paidTaken: number; available: number; trial: number; byCompany: Map<string, number>; unattributed: number };
+  type LicenseTally = {
+    held: boolean; paidTaken: number; available: number; trial: number; unattributed: number;
+    listedRefs: Set<string>; assignedRefs: Map<string, string[]>;
+  };
   const tallies = new Map<string, LicenseTally>();
   let everyTypeHeld = false;
   for (const license of source.licenses) {
@@ -335,8 +343,11 @@ export function buildMsp360MarketplaceSnapshot(
       rowRejections.balances.push(rejection(ref, 'The license has no readable license type, so no license totals were used.', 'LicenseType', { entityFamily: 'pool' }));
       continue;
     }
-    const tally = tallies.get(type) ?? { held: false, paidTaken: 0, available: 0, trial: 0, byCompany: new Map(), unattributed: 0 };
+    const tally: LicenseTally = tallies.get(type) ?? {
+      held: false, paidTaken: 0, available: 0, trial: 0, unattributed: 0, listedRefs: new Set(), assignedRefs: new Map(),
+    };
     tallies.set(type, tally);
+    tally.listedRefs.add(ref);
     if (typeof license.isTaken !== 'boolean' || typeof license.isTrial !== 'boolean') {
       tally.held = true;
       rowRejections.balances.push(rejection(ref, `A ${type} license has unreadable taken or trial flags, so ${type} totals were held.`,
@@ -344,7 +355,17 @@ export function buildMsp360MarketplaceSnapshot(
         { entityFamily: 'pool', externalId: msp360LicensePoolExternalId(type), details: { licenseType: type } }));
       continue;
     }
+    if (!license.isTrial && license.dateExpired != null) {
+      const expiration = expirationSchema.safeParse(license.dateExpired);
+      if (!expiration.success || !Number.isFinite(Date.parse(expiration.data))) {
+        tally.held = true;
+        rowRejections.balances.push(rejection(ref, `The ${type} expiration needs an unambiguous timestamp.`, 'DateExpired'));
+        continue;
+      }
+      if (Date.parse(expiration.data) <= observedMs) continue;
+    }
     if (!license.isTaken) {
+      if (license.isTrial) continue;
       tally.available += 1;
       continue;
     }
@@ -356,15 +377,18 @@ export function buildMsp360MarketplaceSnapshot(
       continue;
     }
     tally.paidTaken += 1;
-    if (companyId) tally.byCompany.set(companyId, (tally.byCompany.get(companyId) ?? 0) + 1);
-    else tally.unattributed += 1;
+    if (companyId) {
+      const refs = tally.assignedRefs.get(companyId) ?? [];
+      refs.push(ref);
+      tally.assignedRefs.set(companyId, refs);
+    } else tally.unattributed += 1;
   }
 
   const licenseTypes = [...tallies.keys()].sort(byText);
   const licenses: Msp360LicenseTotals[] = licenseTypes.map((licenseType) => {
     const tally = tallies.get(licenseType)!;
-    const byCompany = new Map(activeCompanyIds.map((companyId) => [companyId, tally.byCompany.get(companyId) ?? 0] as const));
-    return { licenseType, held: tally.held || everyTypeHeld, paidTaken: tally.paidTaken, available: tally.available, trial: tally.trial, byCompany, unattributed: tally.unattributed };
+    const byCompany = new Map(activeCompanyIds.map(companyId => [companyId, tally.assignedRefs.get(companyId)?.length ?? 0] as const));
+    return { ...tally, licenseType, held: tally.held || everyTypeHeld, byCompany };
   });
 
   for (const totals of licenses) {
@@ -468,6 +492,7 @@ export function buildMsp360MarketplaceSnapshot(
   for (const { month, reports } of [...source.months].sort((a, b) => byText(a.month, b.month))) {
     msp360MonthBounds(month);
     if (months.has(month)) throw new Error(`MSP360 reporting month ${month} was supplied twice.`);
+    if (new Set(reports.map(r => r.userId)).size !== reports.length) throw new Error('Duplicate MSP360 user report for the same month.');
     months.add(month);
     tallyStorage('storage_monthly', month, reports.flatMap(({ userId, rows }) =>
       rows.map(({ accountId, sizeBackup }) => ({ userId, accountId, value: sizeBackup }))), 'SizeBackup');

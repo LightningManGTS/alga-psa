@@ -20,3 +20,8 @@ export const MSP360_MARKETPLACE_SECRET_REFS: Readonly<Record<string, string>> = 
   [MSP360_BACKUP_USERNAME_SECRET]: MSP360_BACKUP_USERNAME_SECRET,
   [MSP360_BACKUP_PASSWORD_SECRET]: MSP360_BACKUP_PASSWORD_SECRET,
 });
+
+export function hasMsp360SecretRefs(refs: Readonly<Record<string, string>> | null | undefined): boolean {
+  return !!refs && Object.keys(refs).length === Object.keys(MSP360_MARKETPLACE_SECRET_REFS).length
+    && Object.entries(MSP360_MARKETPLACE_SECRET_REFS).every(([key, value]) => refs[key] === value);
+}

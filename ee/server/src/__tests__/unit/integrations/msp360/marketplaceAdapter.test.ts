@@ -86,9 +86,10 @@ function setup(start = '2027-01-20T09:00:00Z') {
   const session: Msp360MarketplaceSession = { accountScope: SCOPE, connectionVersion: 'v1', backup };
   const loadSession = vi.fn(async () => session);
   const assertAccess = vi.fn(async () => {});
-  const reader = createMsp360ConsumptionReader({ now: () => clock, loadSession, assertAccess });
+  const onRestart = vi.fn();
+  const reader = createMsp360ConsumptionReader({ now: () => clock, loadSession, assertAccess, onRestart });
   return {
-    data, backup, session, loadSession, assertAccess, reader,
+    data, backup, session, loadSession, assertAccess, reader, onRestart,
     advance: (ms: number) => { clock = new Date(clock.getTime() + ms); },
   };
 }
@@ -174,6 +175,7 @@ describe('MSP360 consumption reader', () => {
     expect(restarted.records).toHaveLength(4);
     expect(restarted.records[0].subject.externalId).toBe('pool:Desktop');
     expect(restarted.completeness).toBe('unknown');
+    expect(ctx.onRestart).toHaveBeenCalledTimes(1);
     expect(restarted.coverage.authoritative).toBe(false);
     expect(restarted.rowRejections).toHaveLength(1);
     expect(restarted.nextCheckpoint).toMatch(/:4$/);
@@ -215,6 +217,14 @@ describe('MSP360 consumption reader', () => {
     expect(error.code).toBe('invalid_credentials');
     expect(error.message).toMatch(/Disconnect MSP360/);
     expect(ctx.backup.listCompanies).not.toHaveBeenCalled();
+  });
+
+  it('refuses missing, extra and repointed credential references before loading a session', async () => {
+    for (const refs of [{}, { ...MSP360_MARKETPLACE_SECRET_REFS, extra: 'unknown' }, { ...MSP360_MARKETPLACE_SECRET_REFS, msp360_backup_api_username: 'other' }]) {
+      const connection = { ...request('balances').connection, credentialSecretRefs: refs };
+      expect((await readerError(ctx.reader.readPage(request('balances', { connection })))).code).toBe('invalid_credentials');
+    }
+    expect(ctx.loadSession).not.toHaveBeenCalled();
   });
 
   it('refuses unknown streams and lost entitlement before loading the session', async () => {

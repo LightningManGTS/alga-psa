@@ -164,7 +164,7 @@
     "id": "F024",
     "slice": "S6",
     "description": "Retain finalized invoice snapshots across corrections and remaps. Restrict client-facing segments to authorized sell-side facts and redact sensitive data from operational outputs.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Settings and triage", "Edition, authorization and data handling"]
   },
   {

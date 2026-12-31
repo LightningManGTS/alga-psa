@@ -91,7 +91,7 @@ import Msp360CoverageTable from '../../../../components/settings/integrations/Ms
 const view = (overrides: Record<string, unknown> = {}) => ({
   success: true,
   data: {
-    connection: { connectionId: 'conn-1', status: 'active', updatedAt: '2026-05-01T10:00:00.000Z' },
+    connection: { connectionId: 'conn-1', status: 'active', updatedAt: '2026-05-01T10:00:00.000Z', version: 'v' },
     coverage: {
       version: 1,
       defaults: { license: {}, storage: {} },
@@ -169,6 +169,7 @@ describe('MSP360 coverage table', () => {
         companies: { 'c-1': { license: { Server: true }, storage: { Local: true } }, 'c-2': { license: {}, storage: {} } },
       }),
       expectedUpdatedAt: '2026-05-01T10:00:00.000Z',
+      expectedVersion: 'v',
     });
     expect(await screen.findByText('Coverage saved.')).toBeTruthy();
     expect(h.load).toHaveBeenCalledTimes(2);
@@ -197,7 +198,7 @@ describe('MSP360 coverage table', () => {
         discovery: { companies: 2, newCompanies: 1, licenseTypes: 2, storageTypes: 1 },
         pools: [{ status: 'allocated' }, { status: 'held' }],
         unmappedPools: [],
-        quantities: [{ error: null }],
+        quantities: [{ status: 'applied', error: null }, { status: 'held', error: null }],
         warnings: [
           { code: 'storage_company_held', params: { storageType: 'Local', measure: 'storage_current', companyId: 'c-1' } },
           { code: 'run_truncated', params: { streamKey: 'usage' } },

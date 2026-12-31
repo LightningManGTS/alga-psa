@@ -3,7 +3,7 @@ import msp360, { MSP360_DEFAULT_CREDENTIALS } from '@alga-psa/emulator-msp360';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Msp360BackupApiClient } from '../../lib/integrations/msp360/backupApiClient';
 import {
-  listLicenses, listMarketplaceUsers, listStorageAccounts, readBillingDetails,
+  listLicenses, listMarketplaceUsers, listStorageAccounts, readBillingDetails, listMsp360PackageEvidence, readMsp360CompanyReport,
 } from '../../lib/integrations/msp360/marketplace/client';
 import { Msp360Throttle } from '../../lib/integrations/msp360/transport';
 
@@ -47,6 +47,19 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('MSP360 Marketplace reads against the emulator', () => {
+  it('keeps package limits and company totals separate from wholesale prices and purchases', async () => {
+    const backup = backupClient();
+    expect(await listMsp360PackageEvidence(backup)).toEqual([
+      { packageId: '1', enabled: true, configuredLimit: 1000, fundingStatus: 'unverified' },
+      { packageId: '2', enabled: false, configuredLimit: 0, fundingStatus: 'unverified' },
+    ]);
+    const report = await readMsp360CompanyReport(backup, { companyName: 'Fixture A', userIds: new Set([UA]), month: '2026-12' });
+    expect(report).toEqual({
+      requestedMonth: '2026-12', reportedUsers: 1, currentBytes: 1_500_000_000, averageBytes: 1_200_000_000,
+      restoredBytes: expect.any(Number), supplierCostStatus: 'unverified',
+    });
+  });
+
   it('reads users, storage accounts and every license row without contact fields', async () => {
     const backup = backupClient();
     const users = await listMarketplaceUsers(backup);
@@ -69,7 +82,7 @@ describe('MSP360 Marketplace reads against the emulator', () => {
 
     const licenses = await listLicenses(backup);
     expect(licenses).toHaveLength(45);
-    expect(licenses[0]).toEqual({ id: 'l01', licenseType: 'FixtureSeat', isTaken: true, isTrial: false, userId: UA });
+    expect(licenses[0]).toEqual({ id: 'l01', licenseType: 'FixtureSeat', isTaken: true, isTrial: false, dateExpired: null, userId: UA });
     expect(licenses[38]).toMatchObject({ isTaken: false, userId: null });
     expect(host.instance('msp360').requests.snapshot().requests).toContainEqual(
       expect.objectContaining({ method: 'GET', path: '/api/Licenses', status: 200 }),

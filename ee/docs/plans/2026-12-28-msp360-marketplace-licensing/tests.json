@@ -250,5 +250,12 @@
     "description": "MF16 emulator: Users returns DestinationList, Accounts returns StorageType, Billing/Details takes UserID and Date and returns TotalBackupBytes, TotalRestoreBytes and UserDetailList, including rows on accounts Accounts does not list and Destination strings that differ from Users; the storage controls change only their route and reset restores the MF16 table.",
     "implemented": false,
     "featureIds": ["F007", "F030"]
+  },
+  {
+    "id": "T037",
+    "slice": "S6",
+    "description": "Consumption only: run reader and temporal conformance on migrated PostgreSQL, reject stale and unmapped coverage changes, verify a manual Assigned release adjusts once by -1600 cents, finalize at 60400 cents and retain the authorized client projection across correction, company remap and reconnection.",
+    "implemented": true,
+    "featureIds": ["F024", "F028", "F031"]
   }
 ]

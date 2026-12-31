@@ -238,15 +238,16 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
         </div>
         {hasColumnOverrides && (
           <div className="border-t border-[rgb(var(--color-border-200))] py-1">
-            <button
+            <Button
               type="button"
+              variant="ghost"
               id="msp360-marketplace-columns-reset"
               onClick={() => setColumnOverrides({})}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
             >
               <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {t('integrations.marketplace.msp360.coverage.columns.reset', { defaultValue: 'Reset to default columns' })}
-            </button>
+            </Button>
           </div>
         )}
       </DropdownMenuContent>
@@ -331,7 +332,9 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
             id="msp360-marketplace-coverage-save"
             disabled={busy || !dirty}
             onClick={() => void perform(
-              () => saveMsp360MarketplaceCoverageAction({ coverage: draft!, expectedUpdatedAt: view.connection!.updatedAt }),
+              () => saveMsp360MarketplaceCoverageAction({
+                coverage: draft!, expectedUpdatedAt: view.connection!.updatedAt, expectedVersion: view.connection!.version,
+              }),
               () => t('integrations.marketplace.msp360.coverage.saved', { defaultValue: 'Coverage saved.' }),
             )}
           >
@@ -355,7 +358,9 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
       )}
       {summary && counts && (
         <SettingsPart title={t('integrations.marketplace.msp360.coverage.summary.title', { defaultValue: 'Last sync result' })}>
-          <Alert variant={summary.completed && runFailures.length === 0 ? 'success' : 'warning'} role="status">
+          <Alert variant={summary.completed && !counts.held && !counts.failed && !counts.quantitiesFailed
+            && !summary.quantities.some(q => q.status === 'held' || q.status === 'protected_period')
+            && !warnings.length && !runFailures.length ? 'success' : 'warning'} role="status">
             <AlertDescription>
               {summary.completed
                 ? t('integrations.marketplace.msp360.coverage.summary.complete', { defaultValue: 'Sync finished.' })

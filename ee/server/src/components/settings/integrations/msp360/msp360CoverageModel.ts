@@ -61,8 +61,8 @@ export function msp360SyncCounts(summary: Msp360MarketplaceSyncSummary): Msp360S
     skipped: pools('skipped'),
     failed: pools('failed'),
     unmappedPools: summary.unmappedPools.length,
-    quantitiesApplied: summary.quantities.filter((quantity) => quantity.error === null).length,
-    quantitiesFailed: summary.quantities.filter((quantity) => quantity.error !== null).length,
+    quantitiesApplied: summary.quantities.filter((quantity) => quantity.status === 'applied').length,
+    quantitiesFailed: summary.quantities.filter((quantity) => quantity.status === 'failed' || quantity.status === 'conflict').length,
   };
 }
 export const MSP360_COVERAGE_COMPANY_COLUMN_ID = 'company';
