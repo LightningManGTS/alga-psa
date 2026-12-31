@@ -14,6 +14,7 @@ import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import {
   SettingsField,
+  SettingsList,
   SettingsRow,
   SettingsSection,
   SettingsSections,
@@ -466,23 +467,25 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
             {t('integrations.rmm.msp360.syncDevices', { defaultValue: 'Sync devices now' })}
           </Button>
         </SettingsRow>
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <span className="text-sm text-muted-foreground">{t('integrations.rmm.msp360.mappingCount', {
-              defaultValue: '{{mapped}} of {{total}} companies mapped',
-              mapped: mappings.filter(mapping => mapping.client_id).length,
-              total: mappings.length,
-            })}</span>
-          )}
-        />
-        {!settings ? <p className="text-sm text-muted-foreground">
-          {t('integrations.rmm.msp360.loading', { defaultValue: 'Loading companies…' })}
-        </p> : mappings.length === 0 ? <p className="text-sm text-muted-foreground">
-          {t('integrations.rmm.msp360.emptyCompanies', { defaultValue: 'No companies found. Test the connection, then discover companies.' })}
-        </p> : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">
-          {t('integrations.rmm.msp360.noMatches', { defaultValue: 'No companies match your search or filter.' })}
-        </p> : <DataTable id="msp360-company-mappings" columns={columns} pagination {...list.table} />}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <span className="text-sm text-muted-foreground">{t('integrations.rmm.msp360.mappingCount', {
+                defaultValue: '{{mapped}} of {{total}} companies mapped',
+                mapped: mappings.filter(mapping => mapping.client_id).length,
+                total: mappings.length,
+              })}</span>
+            )}
+          />
+          {!settings ? <p className="text-sm text-muted-foreground">
+            {t('integrations.rmm.msp360.loading', { defaultValue: 'Loading companies…' })}
+          </p> : mappings.length === 0 ? <p className="text-sm text-muted-foreground">
+            {t('integrations.rmm.msp360.emptyCompanies', { defaultValue: 'No companies found. Test the connection, then discover companies.' })}
+          </p> : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">
+            {t('integrations.rmm.msp360.noMatches', { defaultValue: 'No companies match your search or filter.' })}
+          </p> : <DataTable id="msp360-company-mappings" columns={columns} pagination {...list.table} />}
+        </SettingsList>
       </SettingsSection>
 
       {unresolved && unresolved.total > 0 && <SettingsSection
