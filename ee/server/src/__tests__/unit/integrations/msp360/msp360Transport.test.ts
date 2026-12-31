@@ -38,6 +38,30 @@ describe('MSP360 transport boundaries', () => {
     );
   });
 
+  it('requires a complete app list and a negative flag to confirm Backup removal', async () => {
+    const rows = [
+      { HasBackupApp: false },
+      { HasBackupApp: false, Apps: null },
+      { HasBackupApp: false, Apps: [{}] },
+      { HasBackupApp: false, Apps: [{ ApplicationId: 'unknown' }] },
+      { HasBackupApp: false, Apps: [{ ApplicationId: 'Backup' }] },
+      { Apps: [] },
+      { HasBackupApp: false, Apps: [] },
+      { HasBackupApp: false, Apps: [{ ApplicationId: 'RMM' }] },
+      { HasBackupApp: true, Apps: [{ ApplicationId: 'Backup', Online: false }] },
+    ];
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ access_token: 'fixture-token' }))
+      .mockResolvedValueOnce(Response.json({
+        Computers: rows.map((row, i) => ({ ComputerHID: `00000000-0000-4000-800a-00000000000${i}`, ...row })),
+      })));
+    const backup = new Msp360BackupApiClient({
+      username: 'fixture-user', password: 'fixture-password', authHeader: 'Token', throttle: new Msp360Throttle(120),
+    });
+    expect((await backup.listComputers()).map(row => row.backupInstalled))
+      .toEqual([null, null, null, null, null, null, false, false, true]);
+  });
+
   it('rejects a different origin or API namespace before dispatching a request', async () => {
     vi.stubEnv('MSP360_RMM_API_BASE_URL', undefined);
     const request = vi.fn();
