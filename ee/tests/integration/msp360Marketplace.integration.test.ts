@@ -427,6 +427,16 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     expect(await listPoolAllocationShares(db, tenant, monthly.subjectMappingId, { asOf: '2026-11-15T00:00:00Z' }))
       .toMatchObject([{ client_id: clientId, quantity: '2.000000' }]);
 
+    vi.setSystemTime(new Date('2026-12-07T00:00:00Z'));
+    Object.assign(session.licenses[0], { IsTaken: false, UserID: null });
+    Object.assign(session.licenses[36], { IsTaken: true, UserID: 'a' });
+    expect((await sync()).pools[0]).toMatchObject({ status: 'allocated', unchanged: 2 });
+    vi.setSystemTime(new Date('2026-12-08T00:00:00Z'));
+    const [replacementSeat] = session.licenses.splice(36, 1);
+    expect((await sync()).pools[0].status).toBe('held');
+    expect(await listPoolAllocationShares(db, tenant, seat.subjectMappingId)).toEqual(shares);
+    session.licenses.splice(36, 0, replacementSeat);
+
     const start = '2026-12-01';
     const end = '2027-01-01';
     await scoped.table('clients').where({ client_id: clientId }).update({
