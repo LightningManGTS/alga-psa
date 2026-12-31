@@ -96,12 +96,10 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Coverage table (S8).** It renders inside the card under the Connection
   section and above `children`, so it stays unreachable with the card. Rows
   are companies, columns are license types and storage types, cells and
-  column masters are toggles, and the Columns dropdown copies the Bucket hours
-  report: `ContractReports.tsx` lines ~104–105 (preference key), ~385–445
-  (options with `defaultVisible`, user overrides win) and ~978–1048
-  (DropdownMenu, `Checkbox` with `skipRegistration`, `Settings2` and
-  `RotateCcw` icons, reset, `DataTable columnVisibility`). State is saved to
-  the core connection `config.msp360Coverage`; column visibility is a
+  column masters are toggles. The column picker first copied the Bucket hours
+  report (`ContractReports.tsx` DropdownMenu with checkboxes and a reset); it
+  now uses the shared list View menu, see the 2027-01-02 notes. State is
+  saved to the core connection `config.msp360Coverage`; column visibility is a
   per-user preference, not connection config.
 
 ## Implementation Notes (2026-12-30) — coverage and Sync now (S8 backend)
@@ -165,11 +163,10 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Columns.** License types come first, then storage types, taken from the
   last discovery plus any type that exists only in saved coverage. A
   license and a storage type with the same name get separate ids. Types in
-  use show by default. The Columns menu keeps per-user overrides through
+  use show by default. The View menu keeps per-user overrides through
   `useUserPreference` under
-  `integrations.marketplace.msp360.coverage.columnVisibility`, as in the
-  Bucket hours report. A hidden column keeps its switches and master, and
-  Reset clears the overrides.
+  `integrations.marketplace.msp360.coverage.columnVisibility`. A hidden
+  column keeps its switches and master.
 - **Switches.** Cells are read-only for unmapped companies and for users
   without system settings update. A master changes only the defaults. A
   company with no saved entry gets a copy of the masters when one of its
@@ -189,6 +186,40 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
   every warning code, stream key and measure label in each locale. All run in
   `ee/server/vitest.unit.config.ts`. T031 and T032 stay open until the MF15
   run on a migrated database covers two users, reloads and real allocations.
+
+## Implementation Notes (2027-01-02) — main merge, lint and helper reuse
+
+- **Why.** Main added the `ui-list-view-control`, `ui-settings-spacing` and
+  DataTable column-kind lint rules plus the sentence-case locale check. After
+  merging main through `feature/msp360-emulator-connector`, the coverage
+  table had 6 lint errors, the card 1, and 8 locales failed the
+  sentence-case check on 4 strings each (`af` on 2).
+- **Column picker.** The hand-built DropdownMenu with checkboxes and a reset
+  is replaced by the shared `ListViewMenu` (columns only, `fixedOrder`, as
+  `ProjectViewMenu.tsx` does). `msp360CoverageColumnCatalog` builds the
+  `ListColumnCatalog` (company fixed first, unused types `hiddenByDefault`);
+  `normalizeListColumns` resolves visibility; and
+  `msp360CoverageColumnOverrides` stores only the columns that differ from
+  their default, keeping saved choices for types not listed now. The
+  preference key and its `Record<string, boolean>` shape are unchanged, so
+  saved choices carry over. The reset action is gone; switching a column back
+  to its default removes its override. Locale keys
+  `coverage.columns.{trigger,title,reset,unused}` became
+  `coverage.columns.{label,unusedLabel}`.
+- **Column kinds and spacing.** The switch column is `kind: 'status'` and the
+  company column `kind: 'name'`, with no hand-set widths. Raw `gap-2`, `mr-2`
+  and `space-y-1` in the settings tree became the named `toolbar` and `fact`
+  steps; the warnings list follows `list-inside list-disc space-y-fact`.
+- **Non-null assertions.** The Save row reads `view.connection` into a local
+  and returns early without a draft.
+- **Core helper.** `msp360CoverageVersion` now hashes core
+  `canonicalJsonStringify` (`lib/integrations/marketplace/fingerprint.ts`)
+  instead of a private copy. The version string changes once; it is only
+  compared with itself within a load and save, so no stored data depends on
+  the old value.
+- **Locales.** Button names in prose are quoted per locale ("Sync now" → “Sync
+  now”, «…», „…”, ‘…’), and "marketplace" is lowercase mid-sentence. Pseudo
+  locales were regenerated for `msp/integrations` only.
 
 ## Fixture ledger
 
@@ -603,9 +634,9 @@ holds.
    are unchanged, and the share shows once as "excluded by coverage".
 5. **Columns.** Visible by default: `FixtureSeat`, `BackblazeB2`, `AmazonS3`,
    `LocalFS`. Hidden: `Azure` (account but no destination volume) and
-   `FixtureServer`. User 1 shows `Azure` through the Columns dropdown. It is
-   still shown after a reload, user 2 still sees the defaults, and Reset
-   hides it again. When `Azure` gets volume on a later sync it becomes visible
+   `FixtureServer`. User 1 shows `Azure` through the View menu. It is
+   still shown after a reload, user 2 still sees the defaults, and switching
+   it off again stores nothing for it. When `Azure` gets volume on a later sync it becomes visible
    by default. A hidden column keeps its toggles and master.
 6. **Saving.** Two admins load the same config; the second save is refused
    because `updated_at` changed, and nothing is merged silently. A user with

@@ -198,7 +198,7 @@
   {
     "id": "F029",
     "slice": "S8",
-    "description": "Show only used license and storage type columns by default after discovery or sync, keep toggles of hidden columns, and add a Columns dropdown with reset that follows the Bucket hours report and saves choices per user.",
+    "description": "Show only used license and storage type columns by default after discovery or sync, keep toggles of hidden columns, and let each user show or hide columns through the shared list View menu, saving only choices that differ from the defaults.",
     "implemented": true,
     "prdRefs": ["Per-company coverage card"]
   },
