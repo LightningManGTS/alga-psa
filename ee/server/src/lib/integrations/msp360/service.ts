@@ -287,7 +287,10 @@ export async function runMsp360DeviceSync(
     const computers = mappedByCompany.get(mapping.external_organization_id) ?? [];
     const companyHosts = computers.flatMap((computer) => {
       const report = hostByHid.get(computer.hid);
-      return report || computer.backupInstalled === true ? [{ computer, report }] : [];
+      const previous = state.get(computer.hid);
+      const removedAssetId = !report && computer.backupInstalled === false && previous?.isBackupAgent
+        ? previous.assetId : null;
+      return report || computer.backupInstalled === true || removedAssetId ? [{ computer, report, removedAssetId }] : [];
     });
     if (!companyHosts.length) continue;
     try {
@@ -312,7 +315,12 @@ export async function runMsp360DeviceSync(
         let created = 0;
         let updated = 0;
         let skipped = 0;
-        for (const { computer, report } of companyHosts) {
+        for (const { computer, report, removedAssetId } of companyHosts) {
+          if (removedAssetId) {
+            if (await retireMsp360Backup(scoped, mapping, removedAssetId, computer.hid)) updated += 1;
+            else skipped += 1;
+            continue;
+          }
           const existingAssetType = assets.get(computer.hid)?.asset_type;
           const snapshot = report
             ? mapMsp360Host(report, {
@@ -549,6 +557,27 @@ export function msp360SnapshotSyncHash(
     .update(JSON.stringify([stable, statTime ?? null, mapping.client_id, mapping.contact_assignment_mode]))
     .digest('hex')
     .slice(0, 32);
+}
+
+/** Without a host report, retire only the confirmed Backup evidence, never ingest an empty snapshot. */
+async function retireMsp360Backup(
+  db: ReturnType<typeof tenantDb>,
+  mapping: Msp360CompanyMapping,
+  assetId: string,
+  hid: string,
+): Promise<boolean> {
+  const asset = await db.table('assets')
+    .where({ asset_id: assetId, client_id: mapping.client_id }).forUpdate().first('asset_id');
+  if (!asset) return false;
+  const identity = await db.table('tenant_external_entity_mappings').where({
+    integration_type: MSP360_PROVIDER, alga_entity_type: 'asset', alga_entity_id: assetId,
+    external_entity_id: hid, external_realm_id: mapping.external_organization_id,
+  }).forUpdate().first('id', 'metadata');
+  if (identity?.metadata?.isBackupAgent !== true) return false;
+  await db.table('tenant_external_entity_mappings').where({ id: identity.id }).update({
+    metadata: { ...identity.metadata, isBackupAgent: false },
+  });
+  return true;
 }
 
 async function loadMsp360DeviceState(

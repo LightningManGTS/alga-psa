@@ -342,6 +342,40 @@ describe('MSP360 service', () => {
     expect(h.ingest.mock.calls[2][0].snapshot.metadata.vendorHid).toBe(vendorHid);
   });
 
+  it('retires only confirmed Backup evidence without an RMM report and reuses the mapping on reinstall', async () => {
+    h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
+    h.identities = [HID_A, HID_B, HID_C, HID_D].map(hid => ({
+      id: `mapping-${hid}`, integration_type: 'msp360', alga_entity_type: 'asset',
+      alga_entity_id: `asset-${hid}`, external_entity_id: hid, external_realm_id: COMPANY_A,
+      metadata: { isBackupAgent: true, isRmmAgent: false, vendorHid: hid, resolverMatch: true },
+    }));
+    h.assets = h.identities.map(({ alga_entity_id }) => ({
+      asset_id: alga_entity_id, client_id: 'client-a', name: 'Existing inventory',
+    }));
+    h.assets[3].client_id = 'client-b';
+    const removed = { hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, backupInstalled: false };
+    h.backup.listComputers.mockResolvedValue([
+      removed,
+      { ...removed, hid: HID_B, vendorHid: HID_B, backupInstalled: null },
+      { ...removed, hid: HID_D, vendorHid: HID_D },
+      { ...removed, hid: HID_E, vendorHid: HID_E },
+    ]);
+
+    expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ created: 0, updated: 1, failed: 0 });
+    expect(h.ingest).not.toHaveBeenCalled();
+    expect(h.identities.map(identity => identity.metadata.isBackupAgent)).toEqual([false, true, true, true]);
+    expect(h.identities[0].metadata).toMatchObject({ isRmmAgent: false, resolverMatch: true, vendorHid: HID_A });
+    expect(h.assets[0].name).toBe('Existing inventory');
+    expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ updated: 0, failed: 0 });
+
+    h.backup.listComputers.mockResolvedValue([{ ...removed, backupInstalled: true }]);
+    await runMsp360DeviceSync('tenant-a');
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+    expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({
+      externalDeviceId: HID_A, metadata: { isBackupAgent: true },
+    });
+  });
+
   it('syncs computers with MSP360 Backup from the Backup listing when no RMM token is saved', async () => {
     h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
     const published = `{${HID_A.toUpperCase()}}`;
