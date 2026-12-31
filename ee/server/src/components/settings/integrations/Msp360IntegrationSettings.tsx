@@ -204,7 +204,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.companyColumn', { defaultValue: 'MSP360 company' }),
       dataIndex: 'external_organization_name',
-      minWidth: '190px',
+      kind: 'name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
         <div className="text-xs text-muted-foreground">
@@ -215,7 +215,8 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.clientColumn', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
-      minWidth: '240px',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_value, mapping) => <ClientPicker
         id={`msp360-client-${mapping.mapping_id}`}
@@ -237,7 +238,8 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.autoSyncColumn', { defaultValue: 'Sync assets' }),
       dataIndex: 'auto_sync_assets',
-      minWidth: '110px',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_value, mapping) => <Switch
         id={`msp360-sync-${mapping.mapping_id}`}
@@ -253,7 +255,8 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.userColumn', { defaultValue: 'Match user to contact' }),
       dataIndex: 'contact_assignment_mode',
-      minWidth: '140px',
+      kind: 'status',
+      keep: 3,
       sortable: false,
       render: (_value, mapping) => <Switch
         id={`msp360-user-${mapping.mapping_id}`}
@@ -269,7 +272,8 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.lastSync', { defaultValue: 'Last sync' }),
       dataIndex: 'last_synced_at',
-      minWidth: '140px',
+      kind: 'date',
+      keep: 4,
       render: value => value
         ? when(String(value))
         : t('integrations.rmm.msp360.never', { defaultValue: 'Never' }),
@@ -281,7 +285,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.unresolvedDeviceColumn', { defaultValue: 'Device' }),
       dataIndex: 'name',
-      minWidth: '190px',
+      kind: 'name',
       sortable: false,
       render: (_value, host) => <div className="min-w-0">
         <div className="text-sm font-medium">{host.name ?? host.hid}</div>
@@ -291,14 +295,16 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.unresolvedOsColumn', { defaultValue: 'Operating system' }),
       dataIndex: 'os',
-      minWidth: '150px',
+      kind: 'text',
+      keep: 4,
       sortable: false,
       render: (_value, host) => host.os ?? unknown,
     },
     {
       title: t('integrations.rmm.msp360.unresolvedAvailableColumn', { defaultValue: 'Remote control available' }),
       dataIndex: 'available',
-      minWidth: '150px',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_value, host) => (host.available === null
         ? unknown
@@ -309,14 +315,16 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
     {
       title: t('integrations.rmm.msp360.unresolvedLastSeenColumn', { defaultValue: 'Last seen' }),
       dataIndex: 'lastSeenAt',
-      minWidth: '150px',
+      kind: 'date',
+      keep: 3,
       sortable: false,
       render: (_value, host) => (host.lastSeenAt ? when(host.lastSeenAt) : unknown),
     },
     {
       title: t('integrations.rmm.msp360.unresolvedReasonColumn', { defaultValue: 'Reason' }),
       dataIndex: 'reason',
-      minWidth: '230px',
+      kind: 'longText',
+      keep: 1,
       sortable: false,
       render: (_value, host) => t(UNRESOLVED_REASONS[host.reason].key, {
         defaultValue: UNRESOLVED_REASONS[host.reason].defaultValue,
@@ -405,7 +413,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
                 : t('integrations.rmm.msp360.settingsSaved', { defaultValue: 'Settings saved.' });
             },
           )}>
-            <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Save className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.msp360.save', { defaultValue: 'Save configuration' })}
           </Button>
           <Button id="msp360-test" variant="outline" disabled={!canReadApi} onClick={() => void perform(
@@ -430,7 +438,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
                 });
             },
           )}>
-            <Unlink className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Unlink className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.msp360.disconnect', { defaultValue: 'Disconnect' })}
           </Button>
         </SettingsRow>
@@ -449,7 +457,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
               defaultValue: '{{count}} companies discovered.',
               count: data.organizations,
             }))}>
-            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+            <RefreshCw className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.msp360.discover', { defaultValue: 'Discover companies' })}
           </Button>
           <Button id="msp360-sync-devices" type="button" variant="outline"
@@ -533,7 +541,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
               label={t(`integrations.rmm.msp360.signals.${signal.id}.label`, { defaultValue: signal.label })}
               help={t(`integrations.rmm.msp360.signals.${signal.id}.help`, { defaultValue: signal.help })}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Label htmlFor={`msp360-grace-${signal.id}`} className="whitespace-nowrap text-sm text-muted-foreground">
                 {t('integrations.rmm.msp360.graceMinutes', { defaultValue: 'Grace (minutes)' })}
               </Label>
@@ -556,7 +564,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
           <Button id="msp360-save-alerts" disabled={busy || !alertDraft}
             onClick={() => void perform(() => updateMsp360AlertSettings({ signals: alertDraft ?? {} }),
               () => t('integrations.rmm.msp360.alertsSaved', { defaultValue: 'Condition settings saved.' }))}>
-            <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Save className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.msp360.saveAlerts', { defaultValue: 'Save condition settings' })}
           </Button>
           <Button id="msp360-check-alerts" variant="outline" disabled={busy}
@@ -571,7 +579,7 @@ export default function Msp360IntegrationSettings({ onConnectionChange }: { onCo
                 count: data.recorded,
               }) : '',
             ].filter(Boolean).join(' '))}>
-            <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+            <RefreshCw className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.msp360.checkAlerts', { defaultValue: 'Check conditions now' })}
           </Button>
         </SettingsRow>
