@@ -25,25 +25,21 @@ export type Msp360BackupComputer = {
   applications: Msp360BackupApplicationId[];
 };
 
-function backupInstallationEvidence(
+function parseApplications(
   flag: boolean | null | undefined,
-  applications: Msp360BackupApplicationId[],
-): boolean | null {
-  const listed = applications.includes('backup');
-  if (flag === true && listed) return true;
-  if (flag === false && !listed) return false;
-  return null;
-}
-
-function parseApplications(value: unknown): Msp360BackupApplicationId[] {
-  if (!Array.isArray(value)) return [];
-  const ids: Msp360BackupApplicationId[] = [];
-  for (const app of value) {
-    const raw = app && typeof app === 'object' ? (app as { ApplicationId?: unknown }).ApplicationId : undefined;
-    const parsed = backupApplicationIdSchema.safeParse(typeof raw === 'string' ? raw.trim().toLowerCase() : raw);
-    if (parsed.success && !ids.includes(parsed.data)) ids.push(parsed.data);
+  apps: { ApplicationId?: string }[] | null | undefined,
+): Pick<Msp360BackupComputer, 'applications' | 'backupInstalled'> {
+  const applications: Msp360BackupApplicationId[] = [];
+  let complete = apps != null;
+  for (const app of apps ?? []) {
+    const parsed = backupApplicationIdSchema.safeParse(app.ApplicationId?.trim().toLowerCase());
+    if (!parsed.success) complete = false;
+    else if (!applications.includes(parsed.data)) applications.push(parsed.data);
   }
-  return ids;
+  // An unreadable entry could be Backup. Only a complete list can confirm its absence.
+  const listed = applications.includes('backup');
+  const backupInstalled = flag === listed && (listed || complete) ? listed : null;
+  return { applications, backupInstalled };
 }
 
 export class Msp360BackupApiClient {
@@ -103,7 +99,6 @@ export class Msp360BackupApiClient {
           throw new Msp360Error('backup', 'invalid-response', 'MSP360 repeated a computer HID while paging. Nothing was imported.');
         }
         seen.add(hid);
-        const applications = parseApplications(computer.Apps);
         return {
           hid,
           vendorHid: computer.ComputerHID.trim(),
@@ -113,8 +108,7 @@ export class Msp360BackupApiClient {
           os: computer.OSTypeString?.trim().toLowerCase() || null,
           lastActivity: computer.LastActivity?.trim() || null,
           remoteManagementAvailable: computer.RemoteManagementAvailable ?? null,
-          backupInstalled: backupInstallationEvidence(computer.HasBackupApp, applications),
-          applications,
+          ...parseApplications(computer.HasBackupApp, computer.Apps),
         };
       });
       collected.push(...rows);
