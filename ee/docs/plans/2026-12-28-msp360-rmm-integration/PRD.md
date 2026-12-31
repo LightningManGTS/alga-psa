@@ -443,8 +443,9 @@ branch still ships alone if this change is declined.
   switches the fallback lookup to the Backup provider and device ID when
   false, preserving any other RMM's inventory. MSP360 sets it true only for
   computers the RMM API reported, then writes `backup_*` itself when the
-  Backup listing shows Backup installed. When an agent is removed, its link
-  is cleared, but only where that link is MSP360's. On an RMM+Backup
+  Backup listing shows Backup installed. A confirmed Backup uninstall clears
+  only the link for that asset, provider, HID and company, even without an
+  RMM report. It never deletes the asset or its identity. On an RMM+Backup
   computer both links hold the same HID and company.
 - **Remote access.** `assetBackupRemoteAccessActions.ts` takes the place of
   the two remote-control callbacks in the MSP composition provider. The RMM

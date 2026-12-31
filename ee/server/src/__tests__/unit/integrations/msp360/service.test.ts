@@ -358,8 +358,10 @@ describe('MSP360 service', () => {
       alga_entity_id: `asset-${hid}`, external_entity_id: hid, external_realm_id: COMPANY_A,
       metadata: { isBackupAgent: true, isRmmAgent: false, vendorHid: hid, resolverMatch: true },
     }));
-    h.assets = h.identities.map(({ alga_entity_id }) => ({
+    h.assets = h.identities.map(({ alga_entity_id, external_entity_id }) => ({
       asset_id: alga_entity_id, client_id: 'client-a', name: 'Existing inventory',
+      rmm_provider: 'ninjaone', rmm_device_id: '42',
+      backup_provider: 'msp360', backup_device_id: external_entity_id, backup_organization_id: COMPANY_A,
     }));
     h.assets[3].client_id = 'client-b';
     const removed = { hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, backupInstalled: false };
@@ -374,12 +376,19 @@ describe('MSP360 service', () => {
     expect(h.ingest).not.toHaveBeenCalled();
     expect(h.identities.map(identity => identity.metadata.isBackupAgent)).toEqual([false, true, true, true]);
     expect(h.identities[0].metadata).toMatchObject({ isRmmAgent: false, resolverMatch: true, vendorHid: HID_A });
-    expect(h.assets[0].name).toBe('Existing inventory');
+    expect(h.assets[0]).toMatchObject({
+      name: 'Existing inventory', rmm_provider: 'ninjaone', rmm_device_id: '42',
+      backup_provider: null, backup_device_id: null, backup_organization_id: null,
+    });
+    expect(h.assets.slice(1).map(asset => asset.backup_device_id)).toEqual([HID_B, HID_C, HID_D]);
     expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ updated: 0, failed: 0 });
 
     h.backup.listComputers.mockResolvedValue([{ ...removed, backupInstalled: true }]);
+    h.ingest.mockResolvedValueOnce({ action: 'updated', assetId: `asset-${HID_A}` });
     await runMsp360DeviceSync('tenant-a');
     expect(h.ingest).toHaveBeenCalledTimes(1);
+    expect(h.ingest.mock.calls[0][0]).toMatchObject({ matchedBackupAssetId: `asset-${HID_A}`, writeRmmLink: false });
+    expect(h.assets[0]).toMatchObject({ backup_device_id: HID_A, rmm_provider: 'ninjaone', rmm_device_id: '42' });
     expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({
       externalDeviceId: HID_A, metadata: { isBackupAgent: true },
     });

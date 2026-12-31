@@ -633,6 +633,7 @@ async function retireMsp360Backup(
   await db.table('tenant_external_entity_mappings').where({ id: identity.id }).update({
     metadata: { ...identity.metadata, isBackupAgent: false },
   });
+  await clearMsp360BackupLink(db, assetId, hid, mapping.external_organization_id);
   return true;
 }
 
@@ -684,6 +685,14 @@ async function loadMsp360Assets(
   ]);
 }
 
+async function clearMsp360BackupLink(
+  db: ReturnType<typeof tenantDb>, assetId: string, hid: string, companyId: string,
+): Promise<void> {
+  await db.table('assets').where({
+    asset_id: assetId, backup_provider: MSP360_PROVIDER, backup_device_id: hid, backup_organization_id: companyId,
+  }).update({ backup_provider: null, backup_device_id: null, backup_organization_id: null });
+}
+
 /**
  * The Backup leg, run after the shared pipeline has matched and written the asset. The pipeline
  * links the RMM agent through `rmm_*` only when the RMM API reported the computer; MSP360 Backup
@@ -714,8 +723,7 @@ async function linkMsp360Backup(
       });
     }
   } else if (input.backupInstalled === false && current?.backup_provider === MSP360_PROVIDER) {
-    await db.table('assets').where({ asset_id: assetId, backup_provider: MSP360_PROVIDER })
-      .update({ backup_provider: null, backup_device_id: null, backup_organization_id: null });
+    await clearMsp360BackupLink(db, assetId, input.hid, input.companyId);
   }
   if (!input.rmmReported && current?.rmm_provider === MSP360_PROVIDER) {
     await db.table('assets').where({ asset_id: assetId, rmm_provider: MSP360_PROVIDER })
