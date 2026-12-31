@@ -77,9 +77,10 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Left to the core, anticipated only.** The supported-marketplace list and
   selector, the page that hosts the card, the connection and source records,
   Disconnect, and provider registration are upstream work that has not landed.
-  This slice writes no code for them and wires nothing up: no production file
-  imports `MSP360_MARKETPLACE_CARD`, so the card is deliberately unreachable in
-  the shipped UI until the core list exists. The seams it does rely on are the
+  This slice writes no code for them. The only production import of
+  `MSP360_MARKETPLACE_CARD` is the flagged developer door (see the 2027-01-03
+  notes), so the card stays unreachable in the shipped UI until the core list
+  exists. The seams it does rely on are the
   `children` slot, the lazy card entry, and the shared connection consumer, so
   the core should need one registration plus its sources panel as `children`.
   If adoption needs more, that is a core seam gap to raise in review, not a
@@ -87,9 +88,10 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
   such as a Backup-only product, slots in the same way: add a consumer to
   `connectionConsumers.ts`, a card and a list entry.
 - **No core UI edits.** `MarketplaceIntegrationSettings.tsx`, its "Add
-  connection" dialog and the generic connection routes are untouched; the flat
-  connection list still behaves as before. No test asserts the card is
-  reachable from a page, because that page does not exist yet.
+  connection" dialog and the generic connection routes are untouched apart
+  from the developer door wrapper on its default export; the flat connection
+  list still behaves as before. No test asserts the card is reachable from a
+  page other than through the door, because that page does not exist yet.
 - **Locale.** Card labels live under `integrations.marketplace.msp360.*` in all
   ten locales; the shared form's labels stay under
   `integrations.msp360.connection.*`.
@@ -220,6 +222,48 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Locales.** Button names in prose are quoted per locale ("Sync now" → “Sync
   now”, «…», „…”, ‘…’), and "marketplace" is lowercase mid-sentence. Pseudo
   locales were regenerated for `msp/integrations` only.
+
+## Implementation Notes (2027-01-03) — flagged developer door
+
+- **Why.** The card cannot be reached until the core Marketplace list exists,
+  which blocks manual checks of the card against the emulator. A developer
+  door opens it at the address the list is expected to use:
+  `/msp/settings/integrations?category=marketplace&marketplaceProvider=msp360`.
+- **Flag.** `msp360-marketplace-dev-door`, off by default. It is not in
+  `DEFAULT_BOOLEAN_FLAGS`; unknown flags already evaluate to false, so core
+  flag code is unchanged.
+- **Mount.** `Msp360MarketplaceDevDoor.tsx` wraps the default export of the
+  EE `MarketplaceIntegrationSettings.tsx`. Without
+  `marketplaceProvider=msp360` it returns the panel and never evaluates the
+  flag. With the param and the flag on (and resolved), it lazy-loads the card
+  through `MSP360_MARKETPLACE_CARD.load` and passes the core panel as
+  `children`, which is how the list is expected to mount it. With the flag off
+  or still loading, the panel renders alone. Core `IntegrationsSettingsPage`
+  is unchanged, so the Marketplace category still needs an Enterprise build
+  and `marketplace-core`.
+- **Not an auth bypass.** The flag is UI only and no server action reads it.
+  `marketplaceAccess()` keeps its gate order (above), and Test and the shared
+  connection actions keep the tier and `system_settings` checks.
+- **Enabling it.** On the rolling release the operator bootstrap
+  (`rootFeatureFlagBootstrap.ts`) evaluates extra keys listed in
+  `FEATURE_FLAG_BOOTSTRAP_KEYS`; the key matches its
+  `^[a-z0-9][a-z0-9_.-]*$` pattern. Set
+  `FEATURE_FLAG_BOOTSTRAP_KEYS=msp360-marketplace-dev-door`,
+  `FEATURE_FLAG_TENANTS__MSP360_MARKETPLACE_DEV_DOOR=<tenant-uuid>` and
+  `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE=<tenant-uuid>` (`marketplace-core`
+  is a built-in bootstrap key). Elsewhere use PostHog, or locally
+  `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true,msp360-marketplace-dev-door:true`.
+  `NEXT_PUBLIC_DISABLE_FEATURE_FLAGS=true` turns every client flag on, so it
+  opens the door too, as it already does for `marketplace-core`.
+- **Removal.** When the core list mounts the card, delete
+  `Msp360MarketplaceDevDoor.tsx`, the wrapper in
+  `MarketplaceIntegrationSettings.tsx` and the flag.
+- **Tests.** `marketplaceDevDoor.test.tsx`: no param or another provider
+  leaves the panel's markup unchanged and never reads the flag; flag off or
+  loading leaves the panel alone; flag on renders the card around the panel;
+  the Marketplace settings default export mounts the door. The existing
+  server Marketplace UI suites (S16, S17, hardcoded text) render the default
+  export without the param and pass unchanged.
 
 ## Fixture ledger
 

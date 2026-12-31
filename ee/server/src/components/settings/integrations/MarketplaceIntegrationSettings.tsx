@@ -27,6 +27,7 @@ import type {
   MarketplaceSourceInspectionDetail,
   MarketplaceSyncHealthOverview,
 } from '@enterprise/lib/integrations/marketplace';
+import Msp360MarketplaceDevDoor from './Msp360MarketplaceDevDoor';
 
 interface SyncHealthApiResponse {
   success: boolean;
@@ -1923,4 +1924,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
   );
 };
 
-export default MarketplaceIntegrationSettings;
+const MarketplaceIntegrationSettingsWithDevDoor: React.FC = () => (
+  <Msp360MarketplaceDevDoor>
+    <MarketplaceIntegrationSettings />
+  </Msp360MarketplaceDevDoor>
+);
+
+export default MarketplaceIntegrationSettingsWithDevDoor;
