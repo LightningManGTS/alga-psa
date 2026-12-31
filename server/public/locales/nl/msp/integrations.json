@@ -6268,7 +6268,7 @@
           "loading": "Dekking laden…",
           "loadError": "Kan de MSP360-dekking niet laden.",
           "syncCredentials": "Sla hierboven de inloggegevens van de backup-API op voordat u synchroniseert.",
-          "notSetUp": "Er is nog niets gesynchroniseerd. Selecteer Nu synchroniseren om MSP360-bedrijven, licentietypen en opslag te vinden. Alle schakelaars staan eerst uit.",
+          "notSetUp": "Er is nog niets gesynchroniseerd. Selecteer ‘Nu synchroniseren’ om MSP360-bedrijven, licentietypen en opslag te vinden. Alle schakelaars staan eerst uit.",
           "noRmm": "MSP360 RMM is niet ingesteld, dus geen enkel MSP360-bedrijf is aan een klant gekoppeld. Er wordt niets gefactureerd totdat elk bedrijf is gekoppeld in de MSP360 RMM-integratie.",
           "readOnly": "U kunt de dekking bekijken, maar niet wijzigen.",
           "noCompanies": "De laatste synchronisatie heeft geen MSP360-bedrijven gevonden.",
@@ -6285,10 +6285,8 @@
           "masterLabel": "{{type}} inschakelen voor later gevonden bedrijven",
           "cellLabel": "{{type}} factureren voor {{company}}",
           "columns": {
-            "trigger": "Kolommen",
-            "title": "Kolommen",
-            "reset": "Standaardkolommen herstellen",
-            "unused": "niet in gebruik"
+            "label": "{{type}} ({{kind}})",
+            "unusedLabel": "{{type}} ({{kind}}, niet in gebruik)"
           },
           "syncNow": "Nu synchroniseren",
           "save": "Dekking opslaan",
@@ -6314,7 +6312,7 @@
             "allocated": "Toegepaste pools",
             "held": "Pools die hun laatste waarde behouden",
             "failed": "Mislukte pools",
-            "unmappedPools": "Pools zonder Marketplace-product",
+            "unmappedPools": "Pools zonder marketplace-product",
             "quantities": "Bijgewerkte contractregels",
             "warnings": "Waarschuwingen",
             "runFailed": "{{stream}}: {{message}}"
@@ -6322,8 +6320,8 @@
           "warnings": {
             "no_rmm_integration": "MSP360 RMM is niet ingesteld, dus er kon geen gebruik aan een klant worden toegewezen.",
             "run_truncated": "{{streamKey}} is gestopt bij de paginalimiet, dus sommige records zijn niet gelezen.",
-            "snapshot_changed_between_streams": "MSP360-gegevens zijn tijdens het lezen gewijzigd ({{snapshots}} versies). Selecteer opnieuw Nu synchroniseren.",
-            "unknown_pool_mapping": "Een Marketplace-productkoppeling verwijst naar een pool die MSP360 niet meer meldt: {{externalId}}.",
+            "snapshot_changed_between_streams": "MSP360-gegevens zijn tijdens het lezen gewijzigd ({{snapshots}} versies). Selecteer opnieuw ‘Nu synchroniseren’.",
+            "unknown_pool_mapping": "Een marketplace-productkoppeling verwijst naar een pool die MSP360 niet meer meldt: {{externalId}}.",
             "license_pool_held": "{{licenseType}} behoudt de vorige aantallen plaatsen omdat MSP360 dit type niet volledig heeft gemeld.",
             "license_types_incomplete": "{{licenseType}} behoudt de vorige aantallen plaatsen omdat MSP360 niet alle licentietypen heeft vermeld.",
             "license_seats_unattributed": "{{licenseType}}-plaatsen zonder bedrijf: {{seats}}. Ze zijn niet gefactureerd.",

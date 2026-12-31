@@ -6268,7 +6268,7 @@
           "loading": "Chargement de la couverture…",
           "loadError": "Impossible de charger la couverture MSP360.",
           "syncCredentials": "Enregistrez les identifiants de l’API de sauvegarde ci-dessus avant de synchroniser.",
-          "notSetUp": "Rien n’a encore été synchronisé. Sélectionnez Synchroniser maintenant pour trouver les entreprises, types de licence et stockages MSP360. Tous les interrupteurs sont désactivés au départ.",
+          "notSetUp": "Rien n’a encore été synchronisé. Sélectionnez « Synchroniser maintenant » pour trouver les entreprises, types de licence et stockages MSP360. Tous les interrupteurs sont désactivés au départ.",
           "noRmm": "MSP360 RMM n’est pas configuré : aucune entreprise MSP360 n’est donc liée à un client. Rien n’est facturé tant que chaque entreprise n’est pas mappée dans l’intégration MSP360 RMM.",
           "readOnly": "Vous pouvez consulter la couverture, mais pas la modifier.",
           "noCompanies": "La dernière synchronisation n’a trouvé aucune entreprise MSP360.",
@@ -6285,10 +6285,8 @@
           "masterLabel": "Activer {{type}} pour les entreprises trouvées plus tard",
           "cellLabel": "Facturer {{type}} pour {{company}}",
           "columns": {
-            "trigger": "Colonnes",
-            "title": "Colonnes",
-            "reset": "Rétablir les colonnes par défaut",
-            "unused": "non utilisé"
+            "label": "{{type}} ({{kind}})",
+            "unusedLabel": "{{type}} ({{kind}}, non utilisé)"
           },
           "syncNow": "Synchroniser maintenant",
           "save": "Enregistrer la couverture",
@@ -6314,7 +6312,7 @@
             "allocated": "Pools appliqués",
             "held": "Pools conservant leur dernière valeur",
             "failed": "Pools en échec",
-            "unmappedPools": "Pools sans produit Marketplace",
+            "unmappedPools": "Pools sans produit marketplace",
             "quantities": "Lignes de contrat mises à jour",
             "warnings": "Avertissements",
             "runFailed": "{{stream}} : {{message}}"
@@ -6322,8 +6320,8 @@
           "warnings": {
             "no_rmm_integration": "MSP360 RMM n’est pas configuré : aucune utilisation n’a pu être attribuée à un client.",
             "run_truncated": "{{streamKey}} s’est arrêté à la limite de pages : certains enregistrements n’ont pas été lus.",
-            "snapshot_changed_between_streams": "Les données MSP360 ont changé pendant la lecture ({{snapshots}} versions). Sélectionnez à nouveau Synchroniser maintenant.",
-            "unknown_pool_mapping": "Un mappage de produit Marketplace pointe vers un pool que MSP360 ne signale plus : {{externalId}}.",
+            "snapshot_changed_between_streams": "Les données MSP360 ont changé pendant la lecture ({{snapshots}} versions). Sélectionnez à nouveau « Synchroniser maintenant ».",
+            "unknown_pool_mapping": "Un mappage de produit marketplace pointe vers un pool que MSP360 ne signale plus : {{externalId}}.",
             "license_pool_held": "{{licenseType}} conserve ses nombres de postes précédents, car MSP360 ne l’a pas signalé entièrement.",
             "license_types_incomplete": "{{licenseType}} conserve ses nombres de postes précédents, car MSP360 n’a pas listé tous les types de licence.",
             "license_seats_unattributed": "Postes {{licenseType}} attribués à aucune entreprise : {{seats}}. Ils n’ont pas été facturés.",

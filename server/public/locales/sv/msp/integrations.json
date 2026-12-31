@@ -6268,7 +6268,7 @@
           "loading": "Läser in täckning…",
           "loadError": "Det gick inte att läsa in MSP360-täckningen.",
           "syncCredentials": "Spara uppgifterna för backup-API:et ovan innan du synkroniserar.",
-          "notSetUp": "Inget har synkroniserats än. Välj Synkronisera nu för att hitta MSP360-företag, licenstyper och lagring. Alla brytare är avstängda från början.",
+          "notSetUp": "Inget har synkroniserats än. Välj ”Synkronisera nu” för att hitta MSP360-företag, licenstyper och lagring. Alla brytare är avstängda från början.",
           "noRmm": "MSP360 RMM är inte konfigurerat, så inget MSP360-företag är kopplat till en kund. Inget faktureras förrän varje företag har mappats i MSP360 RMM-integrationen.",
           "readOnly": "Du kan visa täckningen men inte ändra den.",
           "noCompanies": "Den senaste synkroniseringen hittade inga MSP360-företag.",
@@ -6285,10 +6285,8 @@
           "masterLabel": "Slå på {{type}} för företag som hittas senare",
           "cellLabel": "Fakturera {{type}} för {{company}}",
           "columns": {
-            "trigger": "Kolumner",
-            "title": "Kolumner",
-            "reset": "Återställ standardkolumner",
-            "unused": "används inte"
+            "label": "{{type}} ({{kind}})",
+            "unusedLabel": "{{type}} ({{kind}}, används inte)"
           },
           "syncNow": "Synkronisera nu",
           "save": "Spara täckning",
@@ -6314,7 +6312,7 @@
             "allocated": "Tillämpade pooler",
             "held": "Pooler som behåller sitt senaste värde",
             "failed": "Misslyckade pooler",
-            "unmappedPools": "Pooler utan Marketplace-produkt",
+            "unmappedPools": "Pooler utan marketplace-produkt",
             "quantities": "Uppdaterade avtalsrader",
             "warnings": "Varningar",
             "runFailed": "{{stream}}: {{message}}"
@@ -6322,8 +6320,8 @@
           "warnings": {
             "no_rmm_integration": "MSP360 RMM är inte konfigurerat, så ingen användning kunde tilldelas en kund.",
             "run_truncated": "{{streamKey}} stoppade vid sidgränsen, så vissa poster lästes inte.",
-            "snapshot_changed_between_streams": "MSP360-data ändrades medan de lästes ({{snapshots}} versioner). Välj Synkronisera nu igen.",
-            "unknown_pool_mapping": "En Marketplace-produktmappning pekar på en pool som MSP360 inte längre rapporterar: {{externalId}}.",
+            "snapshot_changed_between_streams": "MSP360-data ändrades medan de lästes ({{snapshots}} versioner). Välj ”Synkronisera nu” igen.",
+            "unknown_pool_mapping": "En marketplace-produktmappning pekar på en pool som MSP360 inte längre rapporterar: {{externalId}}.",
             "license_pool_held": "{{licenseType}} behåller sina tidigare platsantal eftersom MSP360 inte rapporterade typen fullständigt.",
             "license_types_incomplete": "{{licenseType}} behåller sina tidigare platsantal eftersom MSP360 inte listade alla licenstyper.",
             "license_seats_unattributed": "{{licenseType}}-platser utan företag: {{seats}}. De fakturerades inte.",

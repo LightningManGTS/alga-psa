@@ -6268,7 +6268,7 @@
           "loading": "Laai dekking…",
           "loadError": "Kon nie die MSP360-dekking laai nie.",
           "syncCredentials": "Stoor die rugsteun-API se aanmeldbewyse hierbo voordat jy sinchroniseer.",
-          "notSetUp": "Niks is nog gesinchroniseer nie. Kies Sinchroniseer nou om MSP360-maatskappye, lisensietipes en berging te vind. Elke skakelaar begin af.",
+          "notSetUp": "Niks is nog gesinchroniseer nie. Kies “Sinchroniseer nou” om MSP360-maatskappye, lisensietipes en berging te vind. Elke skakelaar begin af.",
           "noRmm": "MSP360 RMM is nie opgestel nie, dus is geen MSP360-maatskappy aan 'n kliënt gekoppel nie. Niks word gefaktureer voordat elke maatskappy in die MSP360 RMM-integrasie gekoppel is nie.",
           "readOnly": "Jy kan die dekking sien, maar nie verander nie.",
           "noCompanies": "Die laaste sinchronisasie het geen MSP360-maatskappye gevind nie.",
@@ -6285,10 +6285,8 @@
           "masterLabel": "Skakel {{type}} aan vir maatskappye wat later gevind word",
           "cellLabel": "Faktureer {{type}} vir {{company}}",
           "columns": {
-            "trigger": "Kolomme",
-            "title": "Kolomme",
-            "reset": "Herstel verstekkolomme",
-            "unused": "nie in gebruik nie"
+            "label": "{{type}} ({{kind}})",
+            "unusedLabel": "{{type}} ({{kind}}, nie in gebruik nie)"
           },
           "syncNow": "Sinchroniseer nou",
           "save": "Stoor dekking",
@@ -6322,7 +6320,7 @@
           "warnings": {
             "no_rmm_integration": "MSP360 RMM is nie opgestel nie, dus kon geen gebruik aan 'n kliënt toegewys word nie.",
             "run_truncated": "{{streamKey}} het by die bladsylimiet gestop, dus is sommige rekords nie gelees nie.",
-            "snapshot_changed_between_streams": "MSP360-data het verander terwyl dit gelees is ({{snapshots}} weergawes). Kies weer Sinchroniseer nou.",
+            "snapshot_changed_between_streams": "MSP360-data het verander terwyl dit gelees is ({{snapshots}} weergawes). Kies weer “Sinchroniseer nou”.",
             "unknown_pool_mapping": "'n Marketplace-produkkoppeling verwys na 'n poel wat MSP360 nie meer rapporteer nie: {{externalId}}.",
             "license_pool_held": "{{licenseType}} behou sy vorige setelgetalle omdat MSP360 dit nie volledig gerapporteer het nie.",
             "license_types_incomplete": "{{licenseType}} behou sy vorige setelgetalle omdat MSP360 nie elke lisensietipe gelys het nie.",

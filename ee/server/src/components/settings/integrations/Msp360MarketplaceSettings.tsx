@@ -115,7 +115,7 @@ export default function Msp360MarketplaceSettings({
               : t('integrations.marketplace.msp360.settingsSaved', { defaultValue: 'Settings saved.' });
           },
         )}>
-          <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+          <Save className="mr-toolbar h-4 w-4" aria-hidden="true" />
           {t('integrations.marketplace.msp360.save', { defaultValue: 'Save configuration' })}
         </Button>
         <Button id="msp360-marketplace-test" variant="outline" disabled={!canTest} onClick={() => void perform(

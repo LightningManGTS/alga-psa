@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
   load: vi.fn(),
@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   sync: vi.fn(),
   setColumns: vi.fn(),
   columns: {} as Record<string, boolean>,
+  menu: null as any,
 }));
 
 vi.mock('../../../../lib/actions/integrations/msp360MarketplaceActions', () => ({
@@ -48,18 +49,16 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ variant: _variant, children, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ skipRegistration: _skip, ...props }: any) => <input type="checkbox" {...props} />,
-}));
 vi.mock('@alga-psa/ui/components/Switch', () => ({
   Switch: ({ size: _size, checked, onCheckedChange, ...props }: any) => (
     <input type="checkbox" role="switch" checked={checked} onChange={event => onCheckedChange(event.target.checked)} {...props} />
   ),
 }));
-vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
-  DropdownMenu: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
-  DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
+vi.mock('@alga-psa/list-views/components', () => ({
+  ListViewMenu: (props: any) => {
+    h.menu = props;
+    return <div id={props.id} />;
+  },
 }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data, columns, columnVisibility }: any) => {
@@ -120,6 +119,7 @@ const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
 
 beforeEach(() => {
   h.columns = {};
+  h.menu = null;
   h.load.mockResolvedValue(view());
   h.save.mockResolvedValue({ success: true, data: view().data });
 });
@@ -139,20 +139,38 @@ describe('MSP360 coverage table', () => {
     expect(screen.getByText('Unmapped')).toBeTruthy();
     expect(screen.queryByLabelText('Bill Desktop for Alpha')).toBeNull();
 
-    const desktop = document.getElementById('msp360-marketplace-column-toggle-license-desktop') as HTMLInputElement;
-    expect(desktop.checked).toBe(false);
-    fireEvent.click(desktop);
+    const { catalog, value, onChange } = h.menu.columns;
+    expect(h.menu.id).toBe('msp360-marketplace-coverage-view-picker');
+    expect(catalog.columns.find((column: any) => column.id === 'license-desktop'))
+      .toMatchObject({ label: 'Desktop (License, not in use)', hiddenByDefault: true });
+    expect(catalog.columns.find((column: any) => column.id === 'license-server'))
+      .toMatchObject({ label: 'Server (License)', hiddenByDefault: false });
+    expect(value.columnVisibility).toMatchObject({ 'license-desktop': false, 'license-server': true });
+
+    act(() => onChange({ ...value, columnVisibility: { ...value.columnVisibility, 'license-desktop': true } }));
     expect(h.setColumns.mock.calls[0][0]({})).toEqual({ 'license-desktop': true });
   });
 
-  it('shows a column the user turned on even though no company uses it', async () => {
+  it('shows a column the user turned on even though no company uses it, and goes back to the defaults', async () => {
     h.columns = { 'license-desktop': true, 'storage-local': false };
     render(<Msp360CoverageTable credentialsReady />);
 
     expect(await screen.findByLabelText('Bill Desktop for Alpha')).toBeTruthy();
     expect(screen.queryByLabelText('Bill Local for Alpha')).toBeNull();
-    fireEvent.click(document.getElementById('msp360-marketplace-columns-reset')!);
-    expect(h.setColumns).toHaveBeenCalledWith({});
+    act(() => h.menu.columns.onChange(undefined));
+    expect(h.setColumns.mock.calls[0][0](h.columns)).toEqual({});
+  });
+
+  it('has no column menu before the first sync found any type', async () => {
+    h.load.mockResolvedValue(view({
+      connection: null,
+      discovery: null,
+      coverage: { version: 1, defaults: { license: {}, storage: {} }, companies: {}, autoBind: false },
+    }));
+    render(<Msp360CoverageTable credentialsReady />);
+
+    expect(await screen.findByText(/Nothing has been synced yet\./)).toBeTruthy();
+    expect(h.menu).toBeNull();
   });
 
   it('blocks Sync now while changes are unsaved and saves against the loaded version', async () => {

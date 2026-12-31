@@ -6268,7 +6268,7 @@
           "loading": "Loading coverage…",
           "loadError": "Unable to load MSP360 coverage.",
           "syncCredentials": "Save the backup API credentials above before syncing.",
-          "notSetUp": "Nothing has been synced yet. Select Sync now to find MSP360 companies, license types and storage. Every switch starts off.",
+          "notSetUp": "Nothing has been synced yet. Select “Sync now” to find MSP360 companies, license types and storage. Every switch starts off.",
           "noRmm": "MSP360 RMM is not set up, so no MSP360 company is linked to a client. Nothing bills until each company is mapped in the MSP360 RMM integration.",
           "readOnly": "You can view coverage but not change it.",
           "noCompanies": "The last sync found no MSP360 companies.",
@@ -6285,10 +6285,8 @@
           "masterLabel": "Turn {{type}} on for companies found later",
           "cellLabel": "Bill {{type}} for {{company}}",
           "columns": {
-            "trigger": "Columns",
-            "title": "Columns",
-            "reset": "Reset to default columns",
-            "unused": "not in use"
+            "label": "{{type}} ({{kind}})",
+            "unusedLabel": "{{type}} ({{kind}}, not in use)"
           },
           "syncNow": "Sync now",
           "save": "Save coverage",
@@ -6314,7 +6312,7 @@
             "allocated": "Pools applied",
             "held": "Pools held at their last value",
             "failed": "Pools that failed",
-            "unmappedPools": "Pools without a Marketplace product",
+            "unmappedPools": "Pools without a marketplace product",
             "quantities": "Contract lines updated",
             "warnings": "Warnings",
             "runFailed": "{{stream}}: {{message}}"
@@ -6322,8 +6320,8 @@
           "warnings": {
             "no_rmm_integration": "MSP360 RMM is not set up, so no usage could be assigned to a client.",
             "run_truncated": "{{streamKey}} stopped at the page limit, so some records were not read.",
-            "snapshot_changed_between_streams": "MSP360 data changed while it was being read ({{snapshots}} versions). Select Sync now again.",
-            "unknown_pool_mapping": "A Marketplace product mapping points at a pool MSP360 no longer reports: {{externalId}}.",
+            "snapshot_changed_between_streams": "MSP360 data changed while it was being read ({{snapshots}} versions). Select “Sync now” again.",
+            "unknown_pool_mapping": "A marketplace product mapping points at a pool MSP360 no longer reports: {{externalId}}.",
             "license_pool_held": "{{licenseType}} kept its previous seat counts because MSP360 did not report it completely.",
             "license_types_incomplete": "{{licenseType}} kept its previous seat counts because MSP360 did not list every license type.",
             "license_seats_unattributed": "{{licenseType}} seats not assigned to any company: {{seats}}. They were not billed.",
