@@ -48,7 +48,10 @@ type View = Msp360MarketplaceSettingsView & { canUpdate: boolean };
  * company, one switch column per license or storage type, a master switch in
  * each column heading for companies found later, and Sync now.
  */
-export default function Msp360CoverageTable({ credentialsReady }: { credentialsReady: boolean }): React.JSX.Element {
+export default function Msp360CoverageTable({ credentialsReady, onSync }: {
+  credentialsReady: boolean;
+  onSync?: () => void;
+}): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const { formatDate } = useFormatters();
   const [view, setView] = useState<View | null>(null);
@@ -260,6 +263,7 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
       disabled={busy || syncBlocked}
       onClick={() => void perform(syncMsp360MarketplaceNowAction, (data) => {
         setSummary(data);
+        if (data.completed) onSync?.();
         return null;
       })}
     >

@@ -129,6 +129,7 @@ function harness(options: {
     created: false,
   }));
   const deps: Msp360MarketplaceSyncDeps = {
+    refreshPricing: vi.fn(),
     loadSession: async () => ({ accountScope: 'login-1', backup: { listCompanies: signIn } }) as never,
     registerDefault: vi.fn(),
     findConnection: async () => runIndex === 0 ? null : { connection_id: 'conn-1', status: 'active', config } as never,
@@ -168,7 +169,7 @@ const run = (h: Harness) => syncMsp360Marketplace({ knex: {} as Knex, tenant: 't
 
 const licenseTotals = (byCompany: [string, number][], extra: Record<string, unknown> = {}) => ({
   licenseType: LICENSE, held: false, paidTaken: 0, available: 0, trial: 0, byCompany: new Map(byCompany),
-  listedRefs: new Set<string>(), assignedRefs: new Map<string, string[]>(), unattributed: 0, ...extra,
+  listedRefs: new Set<string>(), paidRefs: new Set<string>(), assignedRefs: new Map<string, string[]>(), unattributed: 0, ...extra,
 });
 
 afterEach(() => vi.clearAllMocks());
@@ -249,7 +250,20 @@ describe('MSP360 Marketplace sync', () => {
   ] as const)('rejects a changed or incomplete run: %j', async (options, code) => {
     const h = harness(options);
     await expect(run(h)).rejects.toMatchObject({ code });
+    expect(h.deps.refreshPricing).not.toHaveBeenCalled();
     expect(h.applyResolver).not.toHaveBeenCalled();
+  });
+
+  it('reports a supplier cost failure without dropping the base allocation', async () => {
+    const h = harness({
+      snapshots: [snapshot({ licenses: [licenseTotals([[A, 2]])] })],
+      mappings: [{ subjectMappingId: 's', externalId: msp360LicensePoolExternalId(LICENSE) }],
+    });
+    h.deps.refreshPricing = vi.fn().mockRejectedValue(new Error('private pricing diagnostic'));
+    const result = await run(h);
+    expect(result.warnings.map(w => w.code)).toContain('pricing_refresh_failed');
+    expect(JSON.stringify(result)).not.toContain('private pricing diagnostic');
+    expect(h.applyResolver).toHaveBeenCalledOnce();
   });
 
   it('holds a shared client when a second company has unreadable usage', async () => {
@@ -303,6 +317,7 @@ describe('MSP360 Marketplace sync', () => {
     const summary = await run(h);
     expect(summary.completed).toBe(false);
     expect(summary.warnings.map(w => w.code)).toContain(reason === 'truncated' ? 'run_truncated' : 'snapshot_changed_between_streams');
+    expect(h.deps.refreshPricing).not.toHaveBeenCalled();
     expect(h.updateConfig).not.toHaveBeenCalled();
     expect(h.applyResolver).not.toHaveBeenCalled();
     expect(h.applyQuantity).not.toHaveBeenCalled();

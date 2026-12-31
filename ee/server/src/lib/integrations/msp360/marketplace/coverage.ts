@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { isMsp360CustomerLicense } from './licenseCatalog';
 
 /**
  * Per-company coverage for MSP360 Marketplace evidence, kept in the core
@@ -57,7 +58,8 @@ export function msp360CoverageAllows(
   kind: Msp360CoverageKind,
   type: string,
 ): boolean {
-  return msp360CompanyCoverage(coverage, companyId)[kind][type] === true;
+  return (kind !== 'license' || isMsp360CustomerLicense(type))
+    && msp360CompanyCoverage(coverage, companyId)[kind][type] === true;
 }
 
 export function msp360CompanyHasStorageCoverage(coverage: Msp360Coverage, companyId: string): boolean {
@@ -146,7 +148,7 @@ export function buildMsp360Discovery(snapshot: Msp360DiscoverySource): Msp360Dis
     version: MSP360_DISCOVERY_VERSION,
     observedAt: snapshot.observedAt,
     companies: [...rows.values()].sort((a, b) => (a.companyId < b.companyId ? -1 : a.companyId > b.companyId ? 1 : 0)),
-    licenseTypes: [...snapshot.licenseTypes],
+    licenseTypes: snapshot.licenseTypes.filter(isMsp360CustomerLicense),
     storageTypes: [...snapshot.storageTypes],
   };
 }

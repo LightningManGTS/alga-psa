@@ -5,6 +5,7 @@ import knex, { type Knex } from 'knex';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
+import { searchServiceCatalogForPicker } from '@alga-psa/billing/actions/serviceActions';
 import { syncRecurringServicePeriodsForContractLine } from '@alga-psa/billing/actions/recurringServicePeriodSync';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import {
@@ -19,6 +20,8 @@ import type { Msp360MarketplaceBackup } from '@ee/lib/integrations/msp360/market
 import { MSP360_MARKETPLACE_NAMESPACE, MSP360_MARKETPLACE_SECRET_REFS, msp360MarketplaceAccountScope } from '@ee/lib/integrations/msp360/marketplace/identity';
 import { loadMsp360MarketplaceSettings, saveMsp360MarketplaceCoverage } from '@ee/lib/integrations/msp360/marketplace/settings';
 import { syncMsp360Marketplace } from '@ee/lib/integrations/msp360/marketplace/sync';
+import { loadMsp360Pricing, saveMsp360Pricing } from '@ee/lib/integrations/msp360/marketplace/pricing';
+import { msp360PricingViewSchema } from '../../../server/src/lib/api/schemas/msp360Pricing';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../server/test-utils/dbConfig';
 import { describeWithDb } from '../../../server/test-utils/requireDb';
 import { createClient, createTenant, createUser } from '../../../server/test-utils/testDataFactory';
@@ -147,6 +150,102 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     await runMarketplaceCoverageTemporalConformance({ ...options, tenant: tenantA });
   }, 60_000);
 
+  function fixtureSync(tenant: string, actorUserId: string, session: ReturnType<typeof directory>) {
+    return (scheduled = false) => syncMsp360Marketplace({
+      knex: db, tenant, actorUserId: scheduled ? null : actorUserId, scheduled,
+      deps: {
+        loadSession: async () => session, registerDefault: () => {},
+        createRegistry: (onSnapshot, onRestart) => {
+          const registry = createMarketplaceProviderRegistry();
+          registry.register(createMsp360MarketplaceProvider({
+            loadSession: async () => session, assertAccess: async () => {}, onSnapshot, onRestart,
+          }));
+          return registry;
+        },
+        runReader: input => runMarketplaceReader({ ...input, resolveSecret: async () => 'synthetic-fixture' }),
+      },
+    });
+  }
+
+  it('creates unpriced quote products once, retains dated costs and never catalogs overhead or invents usage', async () => {
+    const tenant = await createTenant(db, 'MSP360 pricing');
+    const scoped = tenantDb(db, tenant);
+    const actor = await createUser(db, tenant);
+    Object.assign(context, { tenant, userId: actor });
+    await grantUserPermissions(db, tenant, actor, [{ resource: 'service', action: 'read' }]);
+    vi.stubEnv('EDITION', 'enterprise');
+    vi.stubEnv('FEATURE_FLAG_TENANTS__MARKETPLACE_CORE', tenant);
+    const session = directory();
+    const organization = 'SharePoint / Teams / Shared Drives';
+    const admin = 'RMM (per administrator)';
+    for (const type of [organization, admin]) {
+      session.licenses.push({ ...session.licenses[0], LicenseType: type, ID: randomUUID() });
+    }
+    const sync = fixtureSync(tenant, actor, session);
+    vi.setSystemTime(new Date(observed));
+    expect((await sync()).completed).toBe(true);
+    const serviceTypeId = randomUUID();
+    await scoped.table('service_types').insert({ tenant, id: serviceTypeId, name: 'Licenses', is_active: true, order_number: 1 });
+    const read = () => loadMsp360Pricing(db, tenant, accountScope, true, true);
+    const view = msp360PricingViewSchema.parse(await read());
+    expect(view.serviceTypes).toContainEqual({ id: serviceTypeId, name: 'Licenses' });
+    const row = (type: string) => view.licenses.find(item => item.licenseType === type)!;
+    expect(row(organization)).toMatchObject({ scope: 'organization', syncedQuantity: 1 });
+    expect(row(admin)).toMatchObject({ scope: 'administrator', syncedQuantity: 1 });
+    const quote = { currency: 'EUR', period: 'monthly', listUnitCost: '8.5', effectiveFrom: '2026-12-01', tiers: [] };
+    const change = { licenseType: 'VM Server', expectedVersion: row('VM Server').version, serviceTypeId, quote };
+    const save = (input: unknown, canCreate = true) => saveMsp360Pricing(db, tenant, accountScope, actor, input, canCreate);
+    await expect(save(change, false)).rejects.toMatchObject({ code: 'catalog_denied' });
+    await expect(save({ ...change, serviceTypeId: randomUUID() })).rejects.toMatchObject({ code: 'invalid_pricing' });
+    await expect(loadMsp360Pricing(db, tenant, 'other', true, true)).rejects.toMatchObject({ code: 'scope_changed' });
+    const writes = await Promise.allSettled([save(change), save(change)]);
+    expect(writes.filter(item => item.status === 'fulfilled')).toHaveLength(1);
+    expect(writes).toContainEqual(expect.objectContaining({ reason: expect.objectContaining({ code: 'pricing_conflict' }) }));
+    const created = (await read()).licenses.find(item => item.licenseType === change.licenseType)!;
+    const revised = await save({
+      ...change, expectedVersion: created.version,
+      quote: { ...quote, effectiveFrom: '2027-01-01', listUnitCost: '9.75' },
+    });
+    expect(revised.licenses.find(item => item.licenseType === change.licenseType)).toMatchObject({
+      history: [quote, { listUnitCost: '9.75' }], active: quote, productId: created.productId, syncedQuantity: null,
+    });
+    for (const licenseType of [admin, 'Premium Support']) {
+      const saved = await save({
+        licenseType, expectedVersion: row(licenseType).version,
+        quote: licenseType === admin ? quote : { ...quote, period: 'one_time', quantityOverride: 1 },
+      }, false);
+      const overhead = saved.licenses.find(item => item.licenseType === licenseType)!;
+      expect(overhead.productId).toBeNull();
+      expect(await scoped.table('marketplace_offer_costs').where({ supplier_offer_id: overhead.supplierOfferId }).first())
+        .toMatchObject({ unit_cost: '8.500000', unit: overhead.scope });
+    }
+    expect(await scoped.table('service_catalog').where({ custom_service_type_id: serviceTypeId })).toMatchObject([{
+      service_id: created.productId, sku: 'MSP360:VM Server', is_license: true, default_rate: null, item_kind: 'product',
+    }]);
+    expect(await searchServiceCatalogForPicker({ search: 'MSP360', currency_code: 'EUR', is_active: true })).toMatchObject({
+      totalCount: 1,
+      items: [{ service_id: created.productId, service_name: 'MSP360 VM Server', item_kind: 'product', currency_rate: null }],
+    });
+    expect((await loadMsp360MarketplaceSettings(db, tenant)).discovery?.licenseTypes).toEqual(['FixtureSeat', organization]);
+    const linkedProduct = () => scoped.table('service_catalog').where({ service_id: created.productId });
+    await linkedProduct().update({ is_active: false });
+    vi.setSystemTime(new Date('2026-12-02T00:00:00Z'));
+    const held = await sync();
+    expect(held.completed).toBe(true);
+    expect(held.warnings.map(w => w.code)).toContain('pricing_refresh_failed');
+    const stale = await read();
+    expect(stale.observedAt).toBeNull();
+    expect(stale.licenses.find(item => item.licenseType === admin)?.syncedQuantity).toBeNull();
+    await linkedProduct().update({ is_active: true });
+    vi.setSystemTime(new Date('2027-01-02T00:00:00Z'));
+    expect((await sync()).pools).toEqual([]);
+    expect((await read()).licenses.find(item => item.licenseType === admin)?.syncedQuantity).toBe(1);
+    const current = await scoped.table('marketplace_offer_costs').where({ supplier_offer_id: created.supplierOfferId })
+      .whereNull('effective_end').first();
+    expect(current).toMatchObject({ unit_cost: '9.750000', effective_start: new Date('2027-01-01T00:00:00Z') });
+    vi.useRealTimers();
+  }, 60_000);
+
   it('persists coverage, prorates a release once and protects the issued invoice on replay', async () => {
     const tenant = await createTenant(db, 'MSP360 billing');
     const scoped = tenantDb(db, tenant);
@@ -159,27 +258,14 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     ]);
     const clientId = await createClient(db, tenant, 'Client A');
     const session = directory();
-    const sync = (scheduled = false) => syncMsp360Marketplace({
-      knex: db, tenant, actorUserId, scheduled,
-      deps: {
-        loadSession: async () => session,
-        registerDefault: () => {},
-        createRegistry: (onSnapshot, onRestart) => {
-          const registry = createMarketplaceProviderRegistry();
-          registry.register(createMsp360MarketplaceProvider({
-            now: () => new Date(), loadSession: async () => session, assertAccess: async () => {}, onSnapshot, onRestart,
-          }));
-          return registry;
-        },
-        runReader: input => runMarketplaceReader({ ...input, resolveSecret: async () => 'synthetic-fixture' }),
-      },
-    });
+    const sync = fixtureSync(tenant, actorUserId, session);
     vi.setSystemTime(new Date('2026-11-30T23:50:00Z'));
     await expect(sync(true)).rejects.toMatchObject({ code: 'not_set_up' });
     const first = await sync();
     expect(first.runs.map(run => run.failureMessage)).toEqual([null, null, null, null]);
     expect(first).toMatchObject({ created: true, completed: true, discovery: { companies: 2 }, pools: [] });
     expect(first.warnings.map(w => w.code)).toContain('no_rmm_integration');
+    expect(first.warnings.map(w => w.code)).not.toContain('pricing_refresh_failed');
     const integration_id = randomUUID();
     await scoped.table('rmm_integrations').insert({ tenant, integration_id, provider: 'msp360', is_active: false });
     await scoped.table('rmm_organization_mappings').insert({ tenant, integration_id, external_organization_id: companyA, client_id: clientId });
@@ -213,6 +299,19 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
       return { subjectMappingId: mapping.subject_mapping_id, serviceId: product.serviceId };
     }
     const seat = await mapPool('pool:FixtureSeat', 'seat');
+    const prices = await loadMsp360Pricing(db, tenant, accountScope, true, false);
+    const fixtureSeat = prices.licenses.find(row => row.licenseType === 'FixtureSeat')!;
+    expect(fixtureSeat.syncedQuantity).toBe(36);
+    const priced = await saveMsp360Pricing(db, tenant, accountScope, actorUserId, {
+      licenseType: fixtureSeat.licenseType, expectedVersion: fixtureSeat.version,
+      quote: {
+        currency: 'USD', period: 'annual', listUnitCost: '120', effectiveFrom: '2026-11-30',
+        tiers: [{ minimum: 36, discountPercent: 20, quotedUnitCost: '93' }],
+      },
+    }, false);
+    const linked = priced.licenses.find(row => row.licenseType === 'FixtureSeat')!;
+    expect(linked).toMatchObject({ productId: seat.serviceId, estimate: { monthlyUnitCost: '7.750000' } });
+    expect(Number((await scoped.table('service_catalog').where({ service_id: seat.serviceId }).first()).default_rate)).toBe(3100);
     vi.setSystemTime(new Date(observed));
     const allocated = await sync();
     expect(allocated.pools).toMatchObject([{ status: 'allocated', created: 2 }]);
@@ -286,6 +385,12 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     const release = await sync();
     expect(release.quantities).toMatchObject([{ bindingId: binding.binding_id, status: 'applied', totalAdjustmentCents: -1600 }]);
     expect((await sync()).quantities).toMatchObject([{ status: 'already_applied' }]);
+    const costs = await scoped.table('marketplace_offer_costs').where({ supplier_offer_id: linked.supplierOfferId })
+      .orderBy('effective_start').select('unit_cost', 'effective_end');
+    expect(costs).toEqual([
+      { unit_cost: '7.750000', effective_end: new Date('2026-12-16T00:00:00Z') },
+      { unit_cost: '10.000000', effective_end: null },
+    ]);
     vi.setSystemTime(new Date(`${end}T00:00:00Z`));
     await db.transaction(trx => syncRecurringServicePeriodsForContractLine(trx, {
       tenant, contractLineId, sourceRunPrefix: 'msp360',
@@ -304,10 +409,12 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     const user = { user_id: actorUserId, tenant, user_type: 'internal' as const, contact_id: null };
     const issued = await readInternalInvoiceEvidenceSnapshot(db, tenant, { invoiceId, user });
     expect(issued).not.toBeNull();
+    expect(JSON.stringify(issued)).toContain(linked.supplierOfferId);
     const safe = await readClientSafeInvoiceEvidenceSnapshot(db, tenant, { invoiceId, user });
     expect(safe?.segments.reduce((sum, entry) => sum + entry.sellNetAmountMinorUnits, 0)).toBe(60400);
     expect(JSON.stringify(safe)).not.toMatch(/supplierOffer|wholesale|margin|costBasis|synthetic-fixture/i);
     expect(JSON.stringify(safe)).not.toContain(companyB);
+    expect(JSON.stringify(safe)).not.toContain(linked.supplierOfferId);
     const roleId = randomUUID();
     const permissionId = randomUUID();
     await scoped.table('roles').insert({ tenant, role_id: roleId, role_name: 'MSP360 client billing', msp: false, client: true });
@@ -342,6 +449,7 @@ describeDb('MSP360 Marketplace on migrated PostgreSQL', () => {
     expect(await readInternalInvoiceEvidenceSnapshot(db, tenant, { invoiceId, user })).toEqual(issued);
     const usage = await scoped.table('marketplace_sources').where({ connection_id: first.connectionId, stream_key: 'usage' }).first();
     await updateMarketplaceSourceStatus(db, tenant, first.connectionId, usage.source_id, 'disabled');
+    await expect(loadMsp360Pricing(db, tenant, accountScope, true, true)).rejects.toMatchObject({ code: 'source_inactive' });
     const directoryReads = vi.spyOn(session.backup, 'listCompanies');
     await expect(sync(true)).rejects.toMatchObject({ code: 'source_inactive' });
     await expect(sync()).rejects.toMatchObject({ code: 'source_inactive' });

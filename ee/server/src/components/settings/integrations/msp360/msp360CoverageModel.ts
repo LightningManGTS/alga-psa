@@ -5,11 +5,12 @@ import type {
   Msp360Discovery,
 } from '../../../../lib/integrations/msp360/marketplace/coverage';
 import type { Msp360MarketplaceStreamKey, Msp360StorageMeasure } from '../../../../lib/integrations/msp360/marketplace/records';
+import { isMsp360CustomerLicense } from '../../../../lib/integrations/msp360/marketplace/licenseCatalog';
 import type { Msp360MarketplaceSyncSummary, Msp360SyncWarningCode } from '../../../../lib/integrations/msp360/marketplace/sync';
 
 /**
- * Pure model behind the MSP360 coverage table. It only imports types, so the
- * client bundle never pulls in the server coverage module.
+ * Pure model behind the MSP360 coverage table. Only the license classification
+ * is needed at runtime; keep the server coverage module out of the client.
  */
 
 export const MSP360_COVERAGE_COLUMNS_PREF_KEY = 'integrations.marketplace.msp360.coverage.columnVisibility';
@@ -27,6 +28,7 @@ const WARNING_CODES: Record<Msp360SyncWarningCode, true> = {
   storage_unclassified: true,
   storage_unattributed: true,
   monthly_storage_recorded: true,
+  pricing_refresh_failed: true,
   pool_allocation_failed: true,
   quantity_application_failed: true,
 };
@@ -112,6 +114,7 @@ export function msp360CoverageColumns(
 
     const taken = new Map<string, number>();
     for (const type of [...types].sort(byCodePoint)) {
+      if (kind === 'license' && !isMsp360CustomerLicense(type)) continue;
       const base = `${kind}-${slug(type)}`;
       const count = (taken.get(base) ?? 0) + 1;
       taken.set(base, count);

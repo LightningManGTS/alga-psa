@@ -222,5 +222,12 @@
     "description": "Optional separate branch: auto-bind switch off by default; bind only a single matching active contract line through core createContractItemBinding with assigned authority, using storage_monthly or storage_current when no monthly figure is available, never override or re-create a manual choice, and require billing:update to enable.",
     "implemented": false,
     "prdRefs": ["Optional auto-bind branch", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F033",
+    "slice": "S11",
+    "description": "Enter dated per-MSP supplier costs and volume ranges through the card and Alga API/MCP. Create or link quoteable customer products only on explicit save, keep overhead internal and refresh estimated unit costs after complete sync.",
+    "implemented": true,
+    "prdRefs": ["Operator-entered supplier pricing"]
   }
 ]

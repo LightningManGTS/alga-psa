@@ -9,6 +9,7 @@ import type {
   MarketplaceStatementRecord,
 } from '../../marketplace/contracts';
 import type { Msp360Company } from '../companyResolution';
+import { isMsp360CustomerLicense } from './licenseCatalog';
 import type {
   Msp360BillingDetails,
   Msp360License,
@@ -146,6 +147,7 @@ export interface Msp360LicenseTotals {
   byCompany: ReadonlyMap<string, number>;
   /** Opaque references distinguish an explicit release from a missing list row. */
   listedRefs: ReadonlySet<string>;
+  paidRefs: ReadonlySet<string>;
   assignedRefs: ReadonlyMap<string, readonly string[]>;
   /** Paid taken seats whose user is unknown or has no single company. */
   unattributed: number;
@@ -331,7 +333,7 @@ export function buildMsp360MarketplaceSnapshot(
   // ── Licenses ─────────────────────────────────────────────────────────────
   type LicenseTally = {
     held: boolean; paidTaken: number; available: number; trial: number; unattributed: number;
-    listedRefs: Set<string>; assignedRefs: Map<string, string[]>;
+    listedRefs: Set<string>; paidRefs: Set<string>; assignedRefs: Map<string, string[]>;
   };
   const tallies = new Map<string, LicenseTally>();
   let everyTypeHeld = false;
@@ -344,7 +346,7 @@ export function buildMsp360MarketplaceSnapshot(
       continue;
     }
     const tally: LicenseTally = tallies.get(type) ?? {
-      held: false, paidTaken: 0, available: 0, trial: 0, unattributed: 0, listedRefs: new Set(), assignedRefs: new Map(),
+      held: false, paidTaken: 0, available: 0, trial: 0, unattributed: 0, listedRefs: new Set(), paidRefs: new Set(), assignedRefs: new Map(),
     };
     tallies.set(type, tally);
     tally.listedRefs.add(ref);
@@ -371,12 +373,13 @@ export function buildMsp360MarketplaceSnapshot(
     }
     const attribution = license.userId ? userCompanies.get(license.userId) : undefined;
     const companyId = attribution?.status === 'resolved' ? attribution.companyId : null;
-    if (companyId) noteActivity(companyLicenseTypes, companyId, type);
+    if (companyId && isMsp360CustomerLicense(type)) noteActivity(companyLicenseTypes, companyId, type);
     if (license.isTrial) {
       tally.trial += 1;
       continue;
     }
     tally.paidTaken += 1;
+    tally.paidRefs.add(ref);
     if (companyId) {
       const refs = tally.assignedRefs.get(companyId) ?? [];
       refs.push(ref);
@@ -411,6 +414,7 @@ export function buildMsp360MarketplaceSnapshot(
         metadata: measure === 'taken_seats' ? { unattributedTakenSeats: totals.unattributed } : undefined,
       }));
     }
+    if (!isMsp360CustomerLicense(totals.licenseType)) continue;
     for (const [companyId, seats] of totals.byCompany) {
       const externalId = msp360AssignmentExternalId(companyId, totals.licenseType);
       records.assignments.push(withFingerprint<MarketplaceAssignmentRecord>({
