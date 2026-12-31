@@ -459,6 +459,18 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
 - **Capability keys** (`packages/core/src/lib/capability.ts`,
   `capabilityKeys.ts`) are a durable-entitlement concept distinct from release
   flags. Neither integration introduces a new entitlement key.
+- **Main merge, 2027-01-02.** Main was merged into
+  `feature/msp360-emulator-connector` and forward into this branch,
+  `feature/msp360-backup-asset-link` and `feature/msp360-auto-mapping`. Main's
+  settings lint now requires a `kind` on every DataTable column and named
+  spacing steps (`toolbar`, `field`, `label`, `fact`, `help`) inside
+  `SettingsSection` trees. `Msp360IntegrationSettings.tsx` therefore gives
+  each column a kind (`name`, `control`, `status`, `date`, `text`,
+  `longText`) and a `keep` priority, as the Action1 card does, instead of
+  hand-written `minWidth`, and uses `mr-toolbar`/`gap-toolbar` for icon gaps.
+  No RMM locale string failed the new sentence-case check, and the helper
+  reuse audit after the merge found nothing else on the RMM branches to
+  replace with a main helper.
 
 ## Decisions
 
