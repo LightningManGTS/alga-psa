@@ -6279,7 +6279,7 @@
           "syncCredentials": "Stoor die rugsteun-API se aanmeldbewyse hierbo voordat jy sinchroniseer.",
           "notSetUp": "Niks is nog gesinchroniseer nie. Kies “Sinchroniseer nou” om MSP360-maatskappye, lisensietipes en berging te vind. Elke skakelaar begin af.",
           "noRmm": "MSP360 RMM is nie opgestel nie, dus is geen MSP360-maatskappy aan 'n kliënt gekoppel nie. Niks word gefaktureer voordat elke maatskappy in die MSP360 RMM-integrasie gekoppel is nie.",
-          "readOnly": "Jy kan die dekking sien, maar nie verander nie.",
+          "readOnly": "U kan die dekking sien, maar nie verander nie.",
           "noCompanies": "Die laaste sinchronisasie het geen MSP360-maatskappye gevind nie.",
           "asOf": "Maatskappye en tipes volgens die laaste sinchronisasie, {{time}}.",
           "mastersHelp": "Die skakelaar in 'n kolomopskrif is die beginwaarde vir maatskappye wat 'n latere sinchronisasie vind. Dit verander nie maatskappye wat reeds gelys is nie.",
