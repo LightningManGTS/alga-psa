@@ -225,7 +225,6 @@ export default function ApiKeysSetup() {
           <DateTimePicker
             id="api-key-expiration"
             label={t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}
-            placeholder={t('security.apiKeys.generate.expiration', 'Expiration date (optional)')}
             clearable
             value={dateTimeFromString(expirationDate)}
             onChange={(date) => setExpirationDate(dateTimeToString(date))}
@@ -269,7 +268,7 @@ export default function ApiKeysSetup() {
             <div className="p-tile bg-gray-50 rounded-md">
               <Code className="text-sm break-all">{newKeyValue}</Code>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-toolbar sm:grid-cols-2">
               <Button
                 id="copy-api-key-button"
                 onClick={async () => {

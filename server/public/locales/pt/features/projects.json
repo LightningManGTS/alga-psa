@@ -469,32 +469,21 @@
     "continueEditing": "Continuar editando",
     "uploadFile": "Carregar arquivo",
     "documentNamePlaceholder": "Nome do documento",
-    "fileAttachment": "Este é um anexo de arquivo",
     "noDocumentsAttached": "Nenhum documento anexado",
     "loginToCreateError": "Faça login para criar documentos",
     "documentNameRequired": "O nome do documento é obrigatório",
     "loginToSaveError": "Faça login para salvar documentos",
     "createdSuccess": "Documento criado com sucesso",
-    "updatedSuccess": "Documento atualizado com sucesso",
     "loginToUploadError": "Faça login para enviar documentos",
     "uploadedSuccess": "Documento enviado com sucesso",
     "removedSuccess": "Documento removido",
     "removedFromTaskSuccess": "Documento removido da tarefa",
     "loadFailed": "Falha ao carregar documentos",
-    "loadContentFailed": "Falha ao carregar o conteúdo do documento",
     "createFailed": "Falha ao criar documento",
-    "saveFailed": "Falha ao salvar o documento",
     "removeFailed": "Falha ao remover o documento",
     "downloadFailed": "Falha ao baixar o documento",
-    "downloadFailedGeneric": "Falha no download",
-    "exportPdfFailed": "Falha ao exportar PDF",
-    "documentFallbackName": "documento",
     "downloadFallbackName": "download",
     "newDocumentTitle": "Novo documento",
-    "editDocumentTitle": "Editar documento",
-    "viewDocumentTitle": "Ver documento",
-    "pdfLabel": "PDF",
-    "downloadFile": "Baixar arquivo",
     "selectFolderTitle": "Selecione a pasta para o novo documento",
     "selectFolderDescription": "Escolha onde salvar este novo documento"
   },
@@ -611,9 +600,12 @@
     "availableByLocation": "Estoque livre por local",
     "freeOfOnHand": "{{free}} livres de {{onHand}}",
     "stockHeld": "Apenas {{free}} disponíveis. {{held}} em estoque estão em bloqueio firme para pedidos de venda ou projetos e não podem ser usados aqui.",
+    "stockHeldRedacted": "Não há estoque livre suficiente disponível. O estoque está em bloqueio firme para pedidos de venda ou projetos e não pode ser usado aqui.",
     "stockInsufficient": "Apenas {{onHand}} em estoque, {{requested}} solicitados.",
+    "stockInsufficientRedacted": "Não há estoque suficiente disponível.",
     "reservedStockTitle": "O estoque está reservado para um pedido de venda ou projeto",
     "reservedStockMessage": "Apenas {{free}} deste produto estão livres. {{reserved}} em estoque estão reservados para pedidos de venda ou projetos e você solicitou {{requested}}. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
+    "reservedStockMessageRedacted": "Não há estoque livre suficiente disponível porque o estoque está reservado para pedidos de venda ou projetos. Adicionar mesmo assim retira estoque com que um pedido de venda ou projeto conta e pode deixá-lo incompleto.",
     "reservedStockConfirm": "Adicionar mesmo assim",
     "fromStaging": "Da preparação"
   },
@@ -925,7 +917,8 @@
         "projectNumbering": "Numeração do projeto",
         "projectStatuses": "Status do projeto",
         "taskStatuses": "Status de tarefas",
-        "taskPriorities": "Prioridades de tarefas"
+        "taskPriorities": "Prioridades de tarefas",
+        "externalSystems": "Sistemas externos"
       }
     },
     "statuses": {
@@ -1514,7 +1507,9 @@
     "hoursUsageDescription": "Mostra o uso de horas do orçamento para todo o projeto",
     "templateCreatedSuccess": "Modelo criado com sucesso",
     "shareTooltip": "Imprimir, importar e exportar",
-    "staging": "Preparação"
+    "staging": "Preparação",
+    "externalLinks": "Links externos",
+    "externalLinksLabel": "Links externos:"
   },
   "comments": {
     "title": "Comentários",
@@ -2199,7 +2194,9 @@
       "quantityMin": "A quantidade deve ser de pelo menos 1.",
       "failed": "Não foi possível reservar o estoque.",
       "conflictOnHand": "Há apenas {{onHand}} disponível(is), {{requested}} solicitado(s). Nada foi reservado.",
+      "conflictOnHandRedacted": "Não há estoque suficiente disponível. Nada foi reservado.",
       "conflictFree": "Há apenas {{free}} livre(s): {{reserved}} reservado(s) e {{held}} em bloqueio rígido para pedidos de venda ou projetos. Você solicitou {{requested}}. Nada foi reservado.",
+      "conflictFreeRedacted": "Não há estoque livre suficiente disponível porque o estoque está reservado ou em bloqueio firme. Nada foi reservado.",
       "title": "Reservar estoque",
       "intro": "Reservar retém estoque para este projeto sem consumi-lo. O estoque só é usado, e faturado, quando você o instala.",
       "product": "Produto",
@@ -2221,6 +2218,7 @@
       "submit": "Reservar"
     },
     "clientItems": {
+      "clientItemNote": "Os itens descritos em texto livre são acompanhados apenas neste projeto. Não são ativos, por isso não entram na custódia de equipamentos nem aparecem na fila de custódia. Escolha um ativo do cliente para acompanhá-lo.",
       "chooseAsset": "Escolha um ativo.",
       "describeItem": "Descreva o item.",
       "failed": "Não foi possível adicionar o item.",
@@ -2282,6 +2280,14 @@
     "releaseAll": "Liberar todos os reservados e preparados",
     "keepClaims": "Mantê-los",
     "packAction": "Embalar",
+    "custody": {
+      "inCustody": "Sob custódia em {{place}}",
+      "inOffice": "Sob custódia no escritório",
+      "withVendor": "Sob custódia: com o fornecedor",
+      "notInCustody": "Fora de custódia",
+      "viewAsset": "Abrir o ativo para ver o histórico de custódia"
+    },
+    "clientItemNote": "Os itens descritos em texto livre são acompanhados apenas neste projeto. Não são ativos, por isso não entram na custódia de equipamentos nem aparecem na fila de custódia. Escolha um ativo do cliente para acompanhá-lo.",
     "errors": {
       "notFound": "Projeto não encontrado",
       "permission": {
@@ -2290,6 +2296,7 @@
         "inventory": "Você precisa de acesso ao estoque para escolher unidades de estoque.",
         "billing": "Você precisa de acesso ao faturamento para instalar itens em um projeto.",
         "asset": "Você precisa de acesso a ativos para vincular ativos do cliente.",
+        "assetUpdate": "Você precisa de permissão para atualizar ativos para movimentar equipamentos do cliente pela custódia.",
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
@@ -2300,5 +2307,25 @@
     "hiddenName": "Nome da tarefa oculto",
     "clickToEdit": "Clique para editar"
   },
-  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto"
+  "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Onde esta tarefa teve origem. Cada tarefa pode ter um link de origem.",
+        "mirror": "Outro registro que acompanha o mesmo trabalho desta tarefa.",
+        "reference": "Informações de apoio para esta tarefa."
+      },
+      "originExistsHint": "Esta tarefa já tem um link de origem.",
+      "removeMessage": "Remover este link externo da tarefa?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Onde este projeto teve origem. Cada projeto pode ter um link de origem.",
+        "mirror": "Outro registro que acompanha o mesmo trabalho deste projeto.",
+        "reference": "Informações de apoio para este projeto."
+      },
+      "originExistsHint": "Este projeto já tem um link de origem.",
+      "removeMessage": "Remover este link externo do projeto?"
+    }
+  }
 }

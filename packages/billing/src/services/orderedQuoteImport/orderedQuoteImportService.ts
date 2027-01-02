@@ -1,3 +1,5 @@
+import { changeQuoteOpportunity } from '@alga-psa/opportunities/lib/changeQuoteOpportunity';
+import { QuoteAuthorizationRulesUnavailableError } from '@alga-psa/authorization/quoteActionAuthorization';
 /**
  * Ordered-quote import: a quote the client already ordered in an outside quoting tool lands here as
  * an accepted quote, then as a contract, a sales order or materials, and a won opportunity.
@@ -22,7 +24,7 @@ import { ZodError } from 'zod';
 import logger from '@alga-psa/core/logger';
 import { localDateForInstant, resolveEffectiveTimeZone, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
 import { addMaterial, MaterialValidationError } from '@alga-psa/inventory/lib/materials';
-import { InsufficientStockError } from '@alga-psa/inventory/lib/consume';
+import { InsufficientStockError, insufficientStockMessageFrom } from '@alga-psa/inventory/lib/consume';
 import { OpportunityCloseRefusedError } from '@alga-psa/opportunities/lib/closeGates';
 import { winOpportunityInTransaction } from '@alga-psa/opportunities/lib/opportunityWinCore';
 import { isClientCadenceFrequencyNotAllowedError } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
@@ -78,9 +80,11 @@ export interface OrderedQuoteImportContext {
   authorizer: OrderedQuoteImportAuthorizer;
   /** A connection, not a transaction: the steps commit one by one. */
   knex: Knex;
+  /** Include numeric stock counts in insufficient_stock refusals (true only when caller holds inventory:read). */
+  includeStockCounts?: boolean;
 }
 
-type StepContext = Pick<OrderedQuoteImportContext, 'tenant' | 'actingUserId'>;
+type StepContext = Pick<OrderedQuoteImportContext, 'tenant' | 'actingUserId' | 'includeStockCounts'>;
 
 export async function importOrderedQuote(
   context: OrderedQuoteImportContext,
@@ -132,6 +136,8 @@ const IMPORT_PERMISSIONS: readonly RequiredPermission[] = [['billing', 'create']
 
 /** What an order's options and references touch; only whether each one is set counts. */
 interface PermissionUses {
+  recurring_lines?: unknown;
+  one_time_products?: unknown;
   create_missing_products?: unknown;
   ticket_id?: unknown;
   new_ticket?: unknown;
@@ -142,6 +148,8 @@ interface PermissionUses {
 
 function optionPermissions(uses: PermissionUses): RequiredPermission[] {
   const required: RequiredPermission[] = [];
+  // Converting to a contract or a sales order reads the quote.
+  if (uses.recurring_lines === 'draft_contract' || uses.one_time_products === 'sales_order') required.push(['billing', 'read']);
   if (uses.create_missing_products) required.push(['service', 'create']);
   if (uses.createsSerialized) required.push(['inventory', 'create']);
   if (uses.ticket_id) required.push(['ticket', 'update']);
@@ -258,10 +266,13 @@ async function clientLabels(trx: Knex.Transaction, tenant: string, clientId: str
 
 async function createAcceptedQuote(
   trx: Knex.Transaction,
-  context: StepContext,
+  context: StepContext & Pick<OrderedQuoteImportContext, 'authorizer'>,
   order: ParsedOrderedQuote,
 ): Promise<ImportMapping> {
   const { tenant, actingUserId } = context;
+  if (!(await context.authorizer.authorizeQuote(trx, 'create', { client_id: order.client_id, created_by: actingUserId })).allowed) {
+    throw new OrderedQuoteImportError('forbidden', 'Permission denied: Cannot create quote');
+  }
   await assertReferences(trx, tenant, order);
   const catalog = await resolveCatalogLines(trx, tenant, actingUserId, order);
 
@@ -270,7 +281,6 @@ async function createAcceptedQuote(
   const quote = await Quote.create(trx, tenant, {
     client_id: order.client_id,
     contact_id: order.contact_id ?? null,
-    opportunity_id: order.opportunity_id ?? null,
     title: order.title,
     quote_date: localDateForInstant(new Date(order.accepted_at), timeZone).toString(),
     po_number: order.po_number,
@@ -284,6 +294,12 @@ async function createAcceptedQuote(
     updated_by: actingUserId,
   });
 
+  if (order.opportunity_id) {
+    await changeQuoteOpportunity(trx, {
+      tenant, quoteId: quote.quote_id, opportunityId: order.opportunity_id, actorUserId: actingUserId,
+      authorize: (conn, record) => context.authorizer.authorizeQuote(conn, 'link', record),
+    });
+  }
   const lines: ImportedLine[] = [];
   const author = { quote_id: quote.quote_id, created_by: actingUserId, updated_by: actingUserId };
   for (const [index, line] of order.lines.entries()) {
@@ -345,6 +361,9 @@ async function createAcceptedQuote(
   const id = await insertImport(trx, tenant, order.source, quote.quote_id, metadata);
 
   // The quote is accepted without ever being sent, so this is the last moment to store its pictures.
+  if (!(await context.authorizer.authorizeQuote(trx, 'update', quote)).allowed) {
+    throw new OrderedQuoteImportError('forbidden', 'Permission denied: Cannot accept this imported quote');
+  }
   await generatePendingQuoteImagePreviews(trx, tenant, quote.quote_id);
   const decision = await decideQuote({
     tenantId: tenant,
@@ -384,6 +403,8 @@ async function finishImport(
     try {
       steps[step] = await runStep(context, mapping.id, step, steps, warnings);
     } catch (error) {
+      if (error instanceof QuoteAuthorizationRulesUnavailableError ||
+          (error instanceof OrderedQuoteImportError && error.code === 'forbidden')) throw error;
       failed = true;
       logger.error('[orderedQuoteImport] step failed; the quote can be sent again', {
         tenant: context.tenant,
@@ -421,7 +442,7 @@ async function runStep(
 
 async function performStep(
   trx: Knex.Transaction,
-  context: StepContext,
+  context: StepContext & Pick<OrderedQuoteImportContext, 'authorizer'>,
   mapping: ImportMapping,
   step: ImportStepName,
   previous: Partial<Record<ImportStepName, ImportStepOutcome>>,
@@ -441,6 +462,11 @@ async function performStep(
       code: 'quote_changed',
       reason: quote ? `The quote is now ${quote.status}.` : 'The quote was deleted.',
     };
+  }
+  const action = step === 'contract' || (step === 'products' && options.one_time_products === 'sales_order')
+    ? 'convert' : 'update';
+  if (!(await context.authorizer.authorizeQuote(trx, action, quote)).allowed) {
+    throw new OrderedQuoteImportError('forbidden', 'Permission denied: Cannot continue this imported quote');
   }
   if (step === 'contract') return contractStep(trx, context, quote, mapping.metadata);
   if (step === 'products') return productsStep(trx, context, quote, mapping.metadata, assetWarnings);
@@ -553,7 +579,7 @@ async function openOrderTicket(
 /** Each line in its own savepoint: a line that is refused never takes the others with it. */
 async function materialsStep(
   trx: Knex.Transaction,
-  { tenant, actingUserId }: StepContext,
+  { tenant, actingUserId, includeStockCounts }: StepContext,
   quote: IQuote,
   productItems: IQuoteItem[],
   parent: MaterialParent,
@@ -601,7 +627,10 @@ async function materialsStep(
       }));
     } catch (error) {
       if (error instanceof InsufficientStockError) {
-        refused[item.quote_item_id] = { code: 'insufficient_stock', reason: error.message };
+        refused[item.quote_item_id] = {
+          code: 'insufficient_stock',
+          reason: insufficientStockMessageFrom(error, { includeCounts: includeStockCounts === true }),
+        };
       } else if (error instanceof MaterialValidationError) {
         refused[item.quote_item_id] = { code: 'refused', reason: error.message };
       } else {

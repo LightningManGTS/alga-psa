@@ -326,7 +326,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 id={`tax-component-actions-menu-${component.tax_component_id}`}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 disabled={isSubmitting}
@@ -584,7 +584,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   <DatePicker
                     id="tax-component-start-date-field"
                     label={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
-                    placeholder={t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}
@@ -606,7 +605,6 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                   <DatePicker
                     id="tax-component-end-date-field"
                     label={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
-                    placeholder={t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     disabled={isSubmitting}

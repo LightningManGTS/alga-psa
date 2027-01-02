@@ -15,6 +15,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { AlertCircle, Pencil, Percent, Power, Unlink } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -236,28 +238,30 @@ export function ContractDiscounts({ contractId, clientContractId, currencyCode, 
                     </td>
                     {!isReadOnly && (
                       <td className="py-list-row text-right whitespace-nowrap">
-                        <Button
-                          id={`edit-contract-discount-${discount.discount_id}`}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => { setEditing(discount); setDialogOpen(true); }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          id={`toggle-contract-discount-${discount.discount_id}`}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
-                          aria-label={discount.assignment_id
-                            ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })
-                            : t('contractDiscounts.actions.toggleActive', { defaultValue: 'Change discount status' })}
-                          onClick={() => discount.assignment_id ? handleDetach(discount) : handleToggleActive(discount)}
-                        >
-                          {discount.assignment_id ? <Unlink className="h-4 w-4" /> : <Power className="h-4 w-4" />}
-                        </Button>
+                        <div className="flex flex-wrap items-center justify-end gap-toolbar">
+                          <Button
+                            id={`edit-contract-discount-${discount.discount_id}`}
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { setEditing(discount); setDialogOpen(true); }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            id={`toggle-contract-discount-${discount.discount_id}`}
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            disabled={busyId === (discount.assignment_id ?? discount.discount_id)}
+                            aria-label={discount.assignment_id
+                              ? t('contractDiscounts.actions.detach', { defaultValue: 'Detach from this contract' })
+                              : t('contractDiscounts.actions.toggleActive', { defaultValue: 'Change discount status' })}
+                            onClick={() => discount.assignment_id ? handleDetach(discount) : handleToggleActive(discount)}
+                          >
+                            {discount.assignment_id ? <Unlink className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+                          </Button>
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -467,11 +471,11 @@ function ContractDiscountDialog({
               <Label htmlFor="contract-discount-start-date">
                 {t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
               </Label>
-              <Input
+              <DatePicker
                 id="contract-discount-start-date"
-                type="date"
-                value={form.start_date}
-                onChange={(e) => update('start_date', e.target.value)}
+                clearable
+                value={dateFromString(form.start_date)}
+                onChange={(date) => update('start_date', dateToString(date))}
                 required
               />
             </div>
@@ -479,11 +483,11 @@ function ContractDiscountDialog({
               <Label htmlFor="contract-discount-end-date">
                 {t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
               </Label>
-              <Input
+              <DatePicker
                 id="contract-discount-end-date"
-                type="date"
-                value={form.end_date}
-                onChange={(e) => update('end_date', e.target.value)}
+                clearable
+                value={dateFromString(form.end_date)}
+                onChange={(date) => update('end_date', dateToString(date))}
               />
             </div>
           </div>

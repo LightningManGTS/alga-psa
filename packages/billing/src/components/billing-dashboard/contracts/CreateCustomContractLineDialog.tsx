@@ -17,6 +17,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { Package, Clock, Activity, X, Coins, Layers } from 'lucide-react';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
 import { ServiceCatalogPicker } from './ServiceCatalogPicker';
@@ -543,9 +545,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 id={`remove-fixed-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveFixedService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -771,9 +773,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 id={`remove-hourly-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveHourlyService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -967,9 +969,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 id={`remove-usage-service-${index}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => handleRemoveUsageService(index)}
-                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -1187,22 +1189,22 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   <Label htmlFor="line-start-date">
                     {t('createCustomLine.startDateLabel', { defaultValue: 'Line start date' })}
                   </Label>
-                  <Input
+                  <DatePicker
                     id="line-start-date"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    clearable
+                    value={dateFromString(startDate)}
+                    onChange={(date) => setStartDate(dateToString(date))}
                   />
                 </div>
                 <div>
                   <Label htmlFor="line-end-date">
                     {t('createCustomLine.endDateLabel', { defaultValue: 'Line end date' })}
                   </Label>
-                  <Input
+                  <DatePicker
                     id="line-end-date"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    clearable
+                    value={dateFromString(endDate)}
+                    onChange={(date) => setEndDate(dateToString(date))}
                   />
                 </div>
               </div>
@@ -1275,7 +1277,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   }`}
                 >
                   <div className="flex items-start gap-toolbar">
-                    <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
+                    <Icon className={`h-8 w-8 mt-title flex-shrink-0 ${accent}`} />
                     <div>
                       <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
                       <p className="text-sm text-muted-foreground">{description}</p>

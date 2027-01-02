@@ -34,7 +34,6 @@ import {
 
 export interface FormRendererLabels {
   selectPlaceholder: string;
-  datePlaceholder: string;
   /** Shown instead of an input for a question whose type this build does not support. */
   unsupportedField?: string;
   /** Appended to a label to mark it required, e.g. "Full name *". */
@@ -193,7 +192,7 @@ export function FormRenderer({
           <AlertDescription>
             <span className="font-medium">{renderLabel(element)}</span>
             {element.helpText ? (
-              <span className="mt-0.5 block text-sm">{element.helpText}</span>
+              <span className="mt-title block text-sm">{element.helpText}</span>
             ) : null}
           </AlertDescription>
         </Alert>
@@ -246,7 +245,6 @@ export function FormRenderer({
           describedBy={describedBy}
           labels={{
             selectPlaceholder: labels.selectPlaceholder,
-            datePlaceholder: labels.datePlaceholder,
           }}
         />
         {errorText ? (
@@ -257,7 +255,7 @@ export function FormRenderer({
         {element.helpText && definition?.supportsHelpText !== false ? (
           <p
             id={`${elementId}-help`}
-            className={`text-xs text-[rgb(var(--color-text-600))] ${isCheckbox ? 'ml-6' : ''}`.trim()}
+            className={`text-xs text-[rgb(var(--color-text-600))] ${isCheckbox ? 'ml-indent' : ''}`.trim()}
           >
             {element.helpText}
           </p>
