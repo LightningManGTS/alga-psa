@@ -33,8 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.20.0` for a package in which a contract line anchors its cadence on its own start, or in which a prepaid block's
-price was chosen by hand or follows the catalog, else
+(`2.20.0` for a package in which a contract line anchors its cadence on its own start, an hour block draw names the
+prepaid contract line that funded it, or a prepaid block's price was chosen by hand or follows the catalog, else
 `2.19.0` for a package in which a time sheet holds the audit of a reversal, else `2.18.0` for a package in which a quote decision holds signed content, else `2.17.0` for one in which a quote
 line's description was edited for its quote, else `2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
 document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
@@ -181,6 +181,12 @@ AMP 2.20 adds the optional column `contract_lines.cadence_anchor`: what a contra
 holds `line` declares `2.20.0`; a package in which every line anchors on `assignment` is written without the column.
 An older destination refuses such a package, because it would bill the line on the assignment's dates. A package
 without the column restores every line with `assignment`.
+
+AMP 2.20 also adds the optional column `hour_block_allocations.prepaid_contract_line_package_record_id`: the prepaid
+contract line a standalone hour block's draw was billed against. A package in which a draw names such a line
+declares `2.20.0`; every other package is written without the column. An older destination refuses such a package,
+because it would lose which line the draw was billed against. A package without the column restores every draw
+without one.
 
 AMP 2.20 also adds the optional column `price_provenance` to `prepaid_block_terms`, `contract_template_prepaid_blocks`
 and `contract_line_preset_prepaid_blocks` (`custom`, `inherited` or `unreviewed`), and makes their `price_minor`

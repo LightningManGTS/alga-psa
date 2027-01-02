@@ -258,4 +258,27 @@ describe('format version after the marketplace pricing addition', () => {
     expect(isSupportedFormatVersion('2.21.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
+
+  it('stamps 2.20 only on a package in which a draw names its prepaid funding line', () => {
+    expect(AMP_220_COLUMNS).toMatchObject({ hour_block_allocations: ['prepaid_contract_line_package_record_id'] });
+    expect(packageFormatVersion({ hour_block_allocations: [{ prepaid_contract_line_package_record_id: null }, {}] })).toBe('2.13.0');
+    expect(packageFormatVersion({ hour_block_allocations: [{}, { prepaid_contract_line_package_record_id: 'line-1' }] })).toBe('2.20.0');
+    expect(packageFormatVersion({ hour_block_allocations: [{ prepaid_contract_line_package_record_id: 'line-1' }], quote_items: [{ catalog_description_edited: 1 }] })).toBe('2.20.0');
+    expect(packageFormatVersion({ hour_block_allocations: [{ prepaid_contract_line_package_record_id: 'line-1' }], time_sheets: [{ reversal_reason: 'Wrong week' }] })).toBe('2.20.0');
+  });
+
+  it('refuses a draw that names its funding line in an older package and drops the empty column', () => {
+    const draw = (line: string | null) => ({ hour_block_allocations: [{ package_record_id: 'draw-1', source_record_id: 'draw-1', external_identifier_namespace: 'fixture',
+      block_package_record_id: 'block-1', time_package_record_id: 'time-1', minutes: 30, prepaid_contract_line_package_record_id: line }] }) as unknown as AmpPackageRows;
+    const build = (rows: AmpPackageRows) => {
+      const directory = mkdtempSync(join(tmpdir(), 'amp-funding-line-'));
+      try {
+        new AmpPackageBuilder(join(directory, 'package.amp')).write({ ...sampleManifest(), format_version: '2.19.0' }, { ...sampleEntityRows(), ...rows });
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    };
+    expect(() => build(draw('line-1'))).toThrow('Column "hour_block_allocations.prepaid_contract_line_package_record_id" requires AMP 2.20.0 or later.');
+    expect(() => build(draw(null))).not.toThrow();
+  });
 });

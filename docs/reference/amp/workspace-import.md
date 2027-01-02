@@ -363,6 +363,12 @@ older than 2.17 refuses a package that holds an edited line.
 one without the column, restores every line with `assignment`, the destination's default, never `NULL`. A value other
 than `assignment` or `line` fails the line. A destination older than 2.20 refuses a package that holds a line anchored
 on its own start.
+
+**Prepaid funding lines.** An hour block draw keeps the prepaid contract line it was billed against
+(`hour_block_allocations.prepaid_contract_line_package_record_id`, AMP 2.20), mapped to the restored contract line. A
+package older than 2.20, or one without the column, restores every draw without one. A destination older than 2.20
+refuses a package in which a draw names such a line.
+
 **Prepaid block prices.** A prepaid block of a contract line, a contract template line or a line preset keeps where
 its price came from (`price_provenance`, AMP 2.20): chosen by hand, following the catalog without a price of its own,
 or unreviewed. A package older than 2.20, or one without the column, restores every block without a provenance, so it

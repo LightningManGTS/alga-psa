@@ -577,6 +577,7 @@ Further fields on entities described above:
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
 | `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
+| `hour_block_allocations` | `prepaid_contract_line_package_record_id` (2.20) |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -1083,23 +1084,27 @@ rewrites; the hash of the restored content differs from `snapshot_hash`.
 | `reversed_at` | When it was reversed |
 | `reversed_by_package_record_id` | The person who reversed it; a reference to `people` |
 
-### Contract line cadence anchor and prepaid block price provenance (AMP 2.20)
+### Contract line cadence anchor, prepaid funding line and prepaid block price provenance (AMP 2.20)
 
 | Entity | Field | Type | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `contract_lines` | `cadence_anchor` | text | `assignment` | What a contract-owned cadence counts from: `assignment` (the client's contract assignment start) or `line` (the line's own `starts_on`) |
+| `hour_block_allocations` | `prepaid_contract_line_package_record_id` | reference to `contract_lines` | `NULL` | The prepaid contract line a standalone block's draw was billed against; the block itself keeps its own owner |
 | `prepaid_block_terms`, `contract_template_prepaid_blocks`, `contract_line_preset_prepaid_blocks` | `price_provenance` | text | absent | Where the block's price came from: `custom` (chosen by hand), `inherited` (no price of its own: each issuance is priced from the catalog on its date) or `unreviewed` (a stored price from before provenance was recorded) |
 
 A package in which every line anchors on `assignment` is written without `cadence_anchor`, in the package and in the
 CSV bundle. A package without the column restores every line with `assignment`. Any other value than `assignment` or
 `line` fails the line.
 
+A package in which no draw names a funding line is written without `prepaid_contract_line_package_record_id`, in the
+package and in the CSV bundle. A package without the column restores every draw with `NULL`.
+
 `price_minor` is optional on the prepaid block entities from 2.20: it is absent exactly when `price_provenance` is
 `inherited`. A package in which every block has a price and is `unreviewed` or has no provenance is written without
 `price_provenance`, in the package and in the CSV bundle. A package without the column restores every block with no
 provenance, which bills its stored price as `unreviewed`.
 
-A package that needs neither column declares an earlier version.
+A package that needs none of these columns declares an earlier version.
 
 ### Price book, cadence and work item fields
 

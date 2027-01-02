@@ -39,6 +39,8 @@ export const AMP_TIME_SHEET_REVERSAL_VERSION = '2.19.0';
 export const AMP_PREPAID_BLOCK_PRICE_PROVENANCE_VERSION = '2.20.0';
 /** Stamped on a package in which a contract line anchors its cadence on its own start, and on no other. */
 export const AMP_CONTRACT_LINE_CADENCE_ANCHOR_VERSION = '2.20.0';
+/** Stamped on a package in which an hour block draw names the prepaid contract line that funded it, and on no other. */
+export const AMP_PREPAID_FUNDING_LINE_VERSION = '2.20.0';
 
 /** Columns 2.1 to 2.7 added to tables of an earlier minor. */
 const EARLIER_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
@@ -164,9 +166,13 @@ export const AMP_218_COLUMNS: Readonly<Record<string, readonly string[]>> = {
 export const AMP_219_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   time_sheets: ['reversal_reason', 'reversed_at', 'reversed_by_package_record_id'],
 };
-/** Columns 2.20 added to tables of an earlier minor: what a contract line's cadence is anchored on, and where a prepaid block's price came from. */
+/**
+ * Columns 2.20 added to tables of an earlier minor: what a contract line's cadence is anchored on, the prepaid
+ * contract line that funded an hour block draw, and where a prepaid block's price came from.
+ */
 export const AMP_220_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   contract_lines: ['cadence_anchor'],
+  hour_block_allocations: ['prepaid_contract_line_package_record_id'],
   prepaid_block_terms: ['price_provenance'],
   contract_template_prepaid_blocks: ['price_provenance'],
   contract_line_preset_prepaid_blocks: ['price_provenance'],
@@ -321,8 +327,8 @@ const PREPAID_BLOCK_TABLES = Object.keys(AMP_220_COLUMNS).filter(table => AMP_22
 /** The version a producer stamps on these rows. */
 export function packageFormatVersion(rows: { protected_files?: readonly unknown[]; documents?: readonly object[]; document_folders?: readonly object[];
   workspaces?: readonly object[]; services?: readonly object[]; client_tax_settings?: readonly object[]; invoices?: readonly object[]; quote_items?: readonly object[];
-  quote_decisions?: readonly object[]; time_sheets?: readonly object[]; contract_lines?: readonly object[]; prepaid_block_terms?: readonly object[];
-  contract_template_prepaid_blocks?: readonly object[]; contract_line_preset_prepaid_blocks?: readonly object[] }): string {
+  quote_decisions?: readonly object[]; time_sheets?: readonly object[]; contract_lines?: readonly object[]; hour_block_allocations?: readonly object[];
+  prepaid_block_terms?: readonly object[]; contract_template_prepaid_blocks?: readonly object[]; contract_line_preset_prepaid_blocks?: readonly object[] }): string {
   const tables = rows as Readonly<Record<string, readonly object[] | undefined>>;
   const holdsValue = (additions: Readonly<Record<string, readonly string[]>>) => Object.entries(additions).some(([table, columns]) =>
     tables[table]?.some(row => columns.some(column => (row as Record<string, unknown>)[column] != null)));
@@ -331,6 +337,9 @@ export function packageFormatVersion(rows: { protected_files?: readonly unknown[
   // own start needs a destination that carries it: an older one would bill the line on the assignment's dates.
   const anchorsOnLine = (row: { cadence_anchor?: unknown }) => row.cadence_anchor != null && row.cadence_anchor !== 'assignment';
   if (rows.contract_lines?.some(row => anchorsOnLine(row as { cadence_anchor?: unknown }))) return AMP_CONTRACT_LINE_CADENCE_ANCHOR_VERSION;
+  // An older destination would bill the draw against whichever line it resolves today, so it has to refuse the package.
+  const fundedByLine = (row: { prepaid_contract_line_package_record_id?: unknown }) => row.prepaid_contract_line_package_record_id != null;
+  if (rows.hour_block_allocations?.some(row => fundedByLine(row as { prepaid_contract_line_package_record_id?: unknown }))) return AMP_PREPAID_FUNDING_LINE_VERSION;
   // An older destination would bill a catalog-priced block at no price, so it has to refuse the package.
   if (PREPAID_BLOCK_TABLES.some(table => tables[table]?.some(row => prepaidBlockNeedsProvenance(row as Record<string, unknown>)))) {
     return AMP_PREPAID_BLOCK_PRICE_PROVENANCE_VERSION;
