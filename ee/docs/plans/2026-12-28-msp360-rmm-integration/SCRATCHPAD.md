@@ -487,8 +487,9 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
   No RMM locale string failed the new sentence-case check, and the helper
   reuse audit after the merge found nothing else on the RMM branches to
   replace with a main helper.
-- **Open PR #5365 — strong-key asset matching (head `e7360cda2c`).** Merged
-  into this branch ahead of main; re-merge or drop the merge once it lands.
+- **PR #5365 — strong-key asset matching (head `e7360cda2c`).** Merged
+  into this branch ahead of main; it landed on main unchanged as
+  `e3fa8fd4ab`, and the branch now merges main through the connector branch.
   Its plan keeps unattended RMM sync off `@alga-psa/assets` and its MAC and
   hostname resolvers. A device with no identity mapping attaches only to one
   eligible asset in the mapped client with the same serial or physical tag.
