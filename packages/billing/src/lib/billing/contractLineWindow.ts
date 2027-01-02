@@ -6,7 +6,12 @@ import { normalizeContractLineDate } from './contractLineCoverage';
 
 export { isValidDateOnly } from './dateOnly';
 
-export { normalizeContractLineDate, resolveContractLineBillingWindow } from './contractLineCoverage';
+export {
+  normalizeCadenceAnchor,
+  normalizeContractLineDate,
+  resolveContractCadenceAnchorStart,
+  resolveContractLineBillingWindow,
+} from './contractLineCoverage';
 export type { ContractLineBillingWindow } from './contractLineCoverage';
 
 export interface ContractLineWindowInput {

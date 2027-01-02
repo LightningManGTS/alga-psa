@@ -59,6 +59,7 @@ export {
   AMP_220_COLUMNS,
   AMP_PREPAID_BLOCK_PRICE_PROVENANCE_VERSION,
   prepaidBlockNeedsProvenance,
+  AMP_CONTRACT_LINE_CADENCE_ANCHOR_VERSION,
   parseFormatVersion,
   tablesRequiringAmp23,
   tablesRequiringAmp27,

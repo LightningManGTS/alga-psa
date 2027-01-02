@@ -25,13 +25,13 @@ function build(rows: AmpPackageRows, version: string) {
 }
 
 describe('the prepaid block price provenance', () => {
-  it('is the one column of 2.20, on every kind of prepaid block', () => {
-    expect(AMP_220_COLUMNS).toEqual({
+  it('is the prepaid block column of 2.20, on every kind of prepaid block', () => {
+    expect(AMP_220_COLUMNS).toMatchObject({
       prepaid_block_terms: ['price_provenance'],
       contract_template_prepaid_blocks: ['price_provenance'],
       contract_line_preset_prepaid_blocks: ['price_provenance'],
     });
-    for (const entity of Object.keys(AMP_220_COLUMNS) as Array<'prepaid_block_terms'>) {
+    for (const entity of ['prepaid_block_terms', 'contract_template_prepaid_blocks', 'contract_line_preset_prepaid_blocks'] as const) {
       // A block that follows the catalog has no price of its own.
       expect(workspaceFields(entity).price_minor.required, entity).toBeFalsy();
     }

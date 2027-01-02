@@ -3,6 +3,7 @@ import knex from 'knex';
 import { materializeContractCadenceServicePeriods } from '@shared/billingClients/materializeContractCadenceServicePeriods';
 import { contractLineOwnStream } from '@shared/billingClients/contractLineTimingRule';
 import { fetchPrepaidBlockIssuanceDueWorkRows } from '../../../../../packages/billing/src/lib/prepaidBlockDueWork';
+import { resolveContractCadenceAnchorStart } from '../../../../../packages/billing/src/lib/billing/contractLineWindow';
 
 const mocks = vi.hoisted(() => ({
   table: vi.fn(),
@@ -47,12 +48,12 @@ function queryBuilder() {
   };
 }
 
-function arrangePeriod(billingCycle: 'monthly' | 'annually') {
+function arrangePeriod(billingCycle: 'monthly' | 'annually', anchorDate = '2026-03-15T00:00:00Z') {
   const stream = contractLineOwnStream({ contract_line_type: 'Hourly', billing_timing: 'arrears' });
   const plan = materializeContractCadenceServicePeriods({
     asOf: '2026-03-15T00:00:00Z',
     materializedAt: '2026-03-15T00:00:00Z',
-    anchorDate: '2026-03-15T00:00:00Z',
+    anchorDate,
     billingCycle,
     sourceObligation: { tenant: 'tenant-1', obligationId: 'block-line', chargeFamily: stream.family },
     duePosition: stream.duePosition,
@@ -72,6 +73,18 @@ function arrangePeriod(billingCycle: 'monthly' | 'annually') {
     if (table === 'contract_line_block_issuances as iss') return issuances;
     if (table === 'recurring_service_periods as rsp') return periods;
     if (table === 'client_billing_profiles') { const profiles = queryBuilder(); profiles.select.mockResolvedValue([]); return profiles; }
+    if (table === 'contract_line_prepaid_blocks') {
+      const blocks = queryBuilder();
+      blocks.select.mockResolvedValue([{
+        contract_line_id: 'block-line',
+        block_minutes: 600,
+        block_price: issuance.block_price,
+        block_price_provenance: 'custom',
+        sold_as_service_id: null,
+      }]);
+      return blocks;
+    }
+    if (table === 'contract_pricing_schedules') { const schedules = queryBuilder(); schedules.select.mockResolvedValue([]); return schedules; }
     throw new Error(`Unexpected table: ${table}`);
   });
   return { period, periods, issuances };
@@ -114,6 +127,26 @@ describe('consumption prepaid block due-work windows', () => {
     const { periods } = arrangePeriod('monthly');
     await list();
     expect(periods.where).toHaveBeenCalledWith('rsp.obligation_id', 'block-line');
+  });
+
+  it.each(['monthly', 'annually'] as const)('invoices a %s line-anchored block at its later line start, not the contract anniversary', async (cycle) => {
+    const anchor = resolveContractCadenceAnchorStart({
+      assignmentStart: '2026-03-01',
+      lineStart: '2026-03-15',
+      cadenceAnchor: 'line',
+    });
+    if (!anchor) throw new Error('Expected the authored line start to resolve a cadence anchor');
+    const { period, periods } = arrangePeriod(cycle, anchor);
+    expect(await list()).toMatchObject([{
+      invoiceWindowStart: '2026-03-15',
+      invoiceWindowEnd: cycle === 'annually' ? '2027-03-15' : '2026-04-15',
+      blockDueDate: '2026-03-15',
+      canGenerate: true,
+      isEarly: false,
+    }]);
+    expect(periods.where).toHaveBeenCalledWith('rsp.obligation_id', 'block-line');
+    expect(period.duePosition).toBe('arrears');
+    expect(period.invoiceWindow.start).toBe(period.servicePeriod.end);
   });
 
   it('keeps a future issuance early until its actual due date', async () => {

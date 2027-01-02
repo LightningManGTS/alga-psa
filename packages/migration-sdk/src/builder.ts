@@ -148,9 +148,17 @@ export class AmpPackageBuilder {
         }
         db.exec(`UPDATE ${table} SET "${column}" = NULL`);
       }
-      // A prepaid block still `unreviewed` bills its stored price, as one without a provenance does; only the others need 2.20.
+      // A prepaid block still `unreviewed` bills its stored price, as one without a provenance does, and an anchor is never null:
+      // `assignment` is what an older minor means by leaving it out. Those are cleared now; any other value needs 2.20.
       for (const { name: table } of flagged) for (const column of columnsRequiringAmp220(this.manifest!.format_version, table)) {
-        db.exec(`UPDATE ${table} SET "${column}" = NULL WHERE "${column}" = 'unreviewed'`);
+        if (column === 'cadence_anchor') {
+          if (db.prepare(`SELECT 1 FROM ${table} WHERE "${column}" IS NOT NULL AND "${column}" <> 'assignment' LIMIT 1`).get()) {
+            throw new Error(`Column "${table}.${column}" requires AMP 2.20.0 or later.`);
+          }
+          db.exec(`UPDATE ${table} SET "${column}" = NULL`);
+        } else if (column === 'price_provenance') {
+          db.exec(`UPDATE ${table} SET "${column}" = NULL WHERE "${column}" = 'unreviewed'`);
+        }
       }
       // Ordinary attachments and protected files share the blob store, so one index covers both.
       const attachmentRows = db.prepare(`SELECT sha256, MIN(size) AS size, MAX(size) AS max_size FROM (

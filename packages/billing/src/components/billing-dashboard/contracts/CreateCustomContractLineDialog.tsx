@@ -91,8 +91,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const clientBillingCycle = clientSchedule?.billingCycle ?? null;
   // The dialog has always created lines that invoice on the client's schedule.
   // Choosing the contract's own schedule is what unlocks a frequency choice.
-  const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
-  const followsClientSchedule = cadenceOwner === 'client';
+  const [cadenceSchedule, setCadenceSchedule] = useState<'client' | 'contract' | 'contract_line'>('client');
+  const followsClientSchedule = cadenceSchedule === 'client';
   const isClientCycleUnknown = followsClientSchedule && (isClientScheduleLoading || !clientBillingCycle);
   const clientPeriodRateLabel = useClientCadencePeriodRateLabel(clientBillingCycle);
   useEffect(() => {
@@ -357,7 +357,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
         contract_line_name: planName,
         contract_line_type: planType === 'PrepaidBlock' ? 'Hourly' : planType!,
         billing_frequency: followsClientSchedule ? clientBillingCycle! : billingFrequency,
-        cadence_owner: cadenceOwner,
+        cadence_owner: followsClientSchedule ? 'client' : 'contract',
+        cadence_anchor: cadenceSchedule === 'contract_line' ? 'line' : 'assignment',
         billing_timing: planType === 'Fixed' ? billingTiming : 'arrears',
         invoice_line_description: invoiceLineDescription.trim() || null,
         start_date: startDate || null,
@@ -402,7 +403,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     // back to the client's schedule with everything else: a retained
     // 'contract' owner would put the next line on contract anniversary with
     // the reset 'monthly' frequency, which nobody asked for.
-    setCadenceOwner('client');
+    setCadenceSchedule('client');
     setBillingFrequency('monthly');
     setBillingTiming('arrears');
     setInvoiceLineDescription('');
@@ -1091,10 +1092,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 </Label>
                 <CustomSelect
                   id="custom-line-cadence-owner"
-                  value={cadenceOwner}
+                  value={cadenceSchedule}
                   onValueChange={(value) => {
-                    setCadenceOwner(value as 'client' | 'contract');
-                    if (value === 'contract' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+                    if (value !== 'client' && value !== 'contract' && value !== 'contract_line') {
+                      throw new Error(`Unknown contract line cadence schedule: ${value}`);
+                    }
+                    setCadenceSchedule(value);
+                    if (value !== 'client' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
                       setBillingFrequency('monthly');
                     }
                     clearErrorIfSubmitted();
@@ -1107,6 +1111,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     {
                       value: 'contract',
                       label: t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' }),
+                    },
+                    {
+                      value: 'contract_line',
+                      label: t('billing.cadenceOwner.contractLine', { defaultValue: 'Contract line schedule' }),
                     },
                   ]}
                 />

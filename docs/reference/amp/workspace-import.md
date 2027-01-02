@@ -358,6 +358,11 @@ clients, or private to the workspace. An unknown audience makes the package inva
 every line as not edited: the column is left to the destination's default, `false`, never `NULL`. A destination
 older than 2.17 refuses a package that holds an edited line.
 
+**Contract line cadence anchors.** A contract line keeps what its contract cadence counts from
+(`contract_lines.cadence_anchor`, AMP 2.20): the assignment's start or the line's own. A package older than 2.20, or
+one without the column, restores every line with `assignment`, the destination's default, never `NULL`. A value other
+than `assignment` or `line` fails the line. A destination older than 2.20 refuses a package that holds a line anchored
+on its own start.
 **Prepaid block prices.** A prepaid block of a contract line, a contract template line or a line preset keeps where
 its price came from (`price_provenance`, AMP 2.20): chosen by hand, following the catalog without a price of its own,
 or unreviewed. A package older than 2.20, or one without the column, restores every block without a provenance, so it
