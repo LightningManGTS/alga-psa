@@ -469,32 +469,21 @@
     "continueEditing": "Kontynuuj edycję",
     "uploadFile": "Prześlij plik",
     "documentNamePlaceholder": "Nazwa dokumentu",
-    "fileAttachment": "To jest załącznik pliku",
     "noDocumentsAttached": "Brak dołączonych dokumentów",
     "loginToCreateError": "Aby utworzyć dokumenty, zaloguj się",
     "documentNameRequired": "Nazwa dokumentu jest wymagana",
     "loginToSaveError": "Proszę zalogować się aby zapisać dokumenty",
     "createdSuccess": "Dokument został utworzony pomyślnie",
-    "updatedSuccess": "Dokument został pomyślnie zaktualizowany",
     "loginToUploadError": "Zaloguj się, aby przesłać dokumenty",
     "uploadedSuccess": "Dokument został przesłany pomyślnie",
     "removedSuccess": "Dokument usunięty",
     "removedFromTaskSuccess": "Dokument został usunięty z zadania",
     "loadFailed": "Nie udało się załadować dokumentów",
-    "loadContentFailed": "Nie udało się załadować zawartości dokumentu",
     "createFailed": "Nie udało się utworzyć dokumentu",
-    "saveFailed": "Nie udało się zapisać dokumentu",
     "removeFailed": "Nie udało się usunąć dokumentu",
     "downloadFailed": "Nie udało się pobrać dokumentu",
-    "downloadFailedGeneric": "Pobieranie nie powiodło się",
-    "exportPdfFailed": "Nie udało się wyeksportować PDF",
-    "documentFallbackName": "dokument",
     "downloadFallbackName": "pobierz",
     "newDocumentTitle": "Nowy dokument",
-    "editDocumentTitle": "Edytuj dokument",
-    "viewDocumentTitle": "Zobacz dokument",
-    "pdfLabel": "PDF",
-    "downloadFile": "Pobierz plik",
     "selectFolderTitle": "Wybierz folder dla nowego dokumentu",
     "selectFolderDescription": "Wybierz, gdzie zapisać ten nowy dokument"
   },
@@ -611,9 +600,12 @@
     "availableByLocation": "Wolny zapas według lokalizacji",
     "freeOfOnHand": "{{free}} wolnych z {{onHand}}",
     "stockHeld": "Dostępne tylko {{free}}. {{held}} sztuk na stanie jest twardo zablokowanych dla zamówień sprzedaży lub projektów i nie można ich tu użyć.",
+    "stockHeldRedacted": "Brak wystarczającego wolnego zapasu. Zapas jest twardo zablokowany dla zamówień sprzedaży lub projektów i nie można go tu użyć.",
     "stockInsufficient": "Na stanie tylko {{onHand}}, żądano {{requested}}.",
+    "stockInsufficientRedacted": "Brak wystarczającego zapasu.",
     "reservedStockTitle": "Zapas jest zarezerwowany dla zamówienia sprzedaży lub projektu",
     "reservedStockMessage": "Tylko {{free}} sztuk tego produktu jest wolnych. {{reserved}} sztuk na stanie jest zarezerwowanych dla zamówień sprzedaży lub projektów, a żądano {{requested}}. Dodanie ich mimo to zabiera zapas, na który liczy zamówienie sprzedaży lub projekt, i może spowodować braki.",
+    "reservedStockMessageRedacted": "Brak wystarczającego wolnego zapasu, ponieważ zapas jest zarezerwowany dla zamówień sprzedaży lub projektów. Dodanie go mimo to zabiera zapas, na który liczy zamówienie sprzedaży lub projekt, i może spowodować braki.",
     "reservedStockConfirm": "Dodaj mimo to",
     "fromStaging": "Z przygotowania"
   },
@@ -925,7 +917,8 @@
         "projectNumbering": "Numerowanie projektu",
         "projectStatuses": "Statusy projektu",
         "taskStatuses": "Statusy zadań",
-        "taskPriorities": "Priorytety zadań"
+        "taskPriorities": "Priorytety zadań",
+        "externalSystems": "Systemy zewnętrzne"
       }
     },
     "statuses": {
@@ -1516,7 +1509,9 @@
     "saveAsTemplate": "Zapisz jako szablon",
     "materials": "Materiały",
     "shareTooltip": "Drukuj, importuj i eksportuj",
-    "staging": "Przygotowanie"
+    "staging": "Przygotowanie",
+    "externalLinks": "Łącza zewnętrzne",
+    "externalLinksLabel": "Łącza zewnętrzne:"
   },
   "projectPhases": {
     "addTask": "Dodaj zadanie",
@@ -2201,7 +2196,9 @@
       "quantityMin": "Liczba musi być co najmniej 1.",
       "failed": "Nie udało się zarezerwować zapasu.",
       "conflictOnHand": "Dostępnych jest tylko {{onHand}}, żądano {{requested}}. Nic nie zarezerwowano.",
+      "conflictOnHandRedacted": "Brak wystarczającego zapasu. Nic nie zostało zarezerwowane.",
       "conflictFree": "Wolnych jest tylko {{free}}: {{reserved}} zarezerwowano, a {{held}} jest twardo zablokowanych dla zamówień sprzedaży lub projektów. Żądano {{requested}}. Nic nie zarezerwowano.",
+      "conflictFreeRedacted": "Brak wystarczającego wolnego zapasu, ponieważ zapas jest zarezerwowany lub twardo zablokowany. Nic nie zostało zarezerwowane.",
       "title": "Zarezerwuj zapas",
       "intro": "Rezerwacja wstrzymuje zapas dla tego projektu bez jego zużywania. Zapas jest zużywany i rozliczany tylko wtedy, gdy go zainstalujesz.",
       "product": "Produkt",
@@ -2223,6 +2220,7 @@
       "submit": "Zarezerwuj"
     },
     "clientItems": {
+      "clientItemNote": "Pozycje opisane dowolnym tekstem są śledzone tylko w tym projekcie. Nie są zasobami, więc nie trafiają do przechowania sprzętu i nie pojawiają się w kolejce przechowania. Aby je śledzić, wybierz zamiast tego zasób klienta.",
       "chooseAsset": "Wybierz zasób.",
       "describeItem": "Opisz element.",
       "failed": "Nie udało się dodać elementu.",
@@ -2284,6 +2282,14 @@
     "releaseAll": "Zwolnij wszystkie zarezerwowane i przygotowane",
     "keepClaims": "Zachowaj je",
     "packAction": "Zapakuj",
+    "custody": {
+      "inCustody": "W przechowaniu: {{place}}",
+      "inOffice": "W przechowaniu w biurze",
+      "withVendor": "W przechowaniu: u dostawcy",
+      "notInCustody": "Nie jest w przechowaniu",
+      "viewAsset": "Otwórz zasób, aby zobaczyć historię przechowania"
+    },
+    "clientItemNote": "Pozycje opisane dowolnym tekstem są śledzone tylko w tym projekcie. Nie są zasobami, więc nie trafiają do przechowania sprzętu i nie pojawiają się w kolejce przechowania. Aby je śledzić, wybierz zamiast tego zasób klienta.",
     "errors": {
       "notFound": "Projektu nie znaleziono",
       "permission": {
@@ -2292,6 +2298,7 @@
         "inventory": "Potrzebujesz dostępu do magazynu, aby wybierać jednostki zapasu.",
         "billing": "Potrzebujesz dostępu do rozliczeń, aby zainstalować pozycje w projekcie.",
         "asset": "Potrzebujesz dostępu do zasobów, aby powiązać zasoby klienta.",
+        "assetUpdate": "Potrzebujesz uprawnienia do aktualizacji zasobów, aby obsługiwać przechowanie sprzętu klienta.",
         "inventoryStock": "Potrzebujesz dostępu do magazynu, aby zobaczyć stany zapasów."
       }
     }
@@ -2302,5 +2309,25 @@
     "hiddenName": "Nazwa zadania jest ukryta",
     "clickToEdit": "Kliknij, aby edytować"
   },
-  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie"
+  "taskCompletionHelp": "Pokazuje procent ukończonych zadań w całym projekcie",
+  "externalLinks": {
+    "task": {
+      "relationshipDescription": {
+        "origin": "Skąd pochodzi to zadanie. Każde zadanie może mieć jedno łącze źródłowe.",
+        "mirror": "Inny rekord śledzący tę samą pracę co to zadanie.",
+        "reference": "Informacje pomocnicze dotyczące tego zadania."
+      },
+      "originExistsHint": "To zadanie ma już łącze źródłowe.",
+      "removeMessage": "Usunąć to łącze zewnętrzne z zadania?"
+    },
+    "project": {
+      "relationshipDescription": {
+        "origin": "Skąd pochodzi ten projekt. Każdy projekt może mieć jedno łącze źródłowe.",
+        "mirror": "Inny rekord śledzący tę samą pracę co ten projekt.",
+        "reference": "Informacje pomocnicze dotyczące tego projektu."
+      },
+      "originExistsHint": "Ten projekt ma już łącze źródłowe.",
+      "removeMessage": "Usunąć to łącze zewnętrzne z projektu?"
+    }
+  }
 }

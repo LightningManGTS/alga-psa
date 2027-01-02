@@ -1,6 +1,6 @@
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { AppError } from '@alga-psa/core';
+import { AppError, sanitizeLogString } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
 import type {
   AccountingChangeSet,
@@ -34,7 +34,7 @@ import { AccountingExportService, type AccountingExportExecutionResult } from '.
 import { drainApplyCreditOps } from './creditApplicationApplier';
 import { drainVoidInvoiceOps } from './invoiceVoidApplier';
 import { drainRecordPaymentOps } from './paymentPushApplier';
-import { filterAdjustmentEchoes, planAdjustmentSync } from './algapayAccounting';
+import { filterAdjustmentEchoes, planAdjustmentSync, reconcileAdjustmentSync } from './algapayAccounting';
 import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
 import { enqueueEligibleTaxPendingDraftExports } from './syncProducers';
 import { ADAPTER_EXPORT_CAPABILITIES } from '../../adapters/accounting/registry';
@@ -210,7 +210,7 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     stats.truncated = changeSet.truncated;
 
     try {
-      const changes = await filterAdjustmentEchoes({ knex, tenantId, adapterType, targetRealm }, changeSet.changes);
+      const changes = await filterAdjustmentEchoes({ knex, tenantId, adapterType, targetRealm }, changeSet.changes, params.adapter);
       const byType = (entityType: AccountingExternalChange['entityType']) =>
         changes.filter((change) => change.entityType === entityType);
 
@@ -366,6 +366,12 @@ export async function runAccountingSyncCycle(params: RunCycleParams): Promise<Ru
     }
   }
 
+  try {
+    await reconcileAdjustmentSync(scope, params.adapter);
+  } catch (error) {
+    logger.error('[accountingSync] Adjustment reconciliation failed', { tenantId, targetRealm, error });
+  }
+
   if (stats.exceptionsCreated > 0) {
     try {
       await notifications.notifyNewExceptions(targetRealm, stats.exceptionsCreated);
@@ -476,7 +482,7 @@ async function drainExportInvoiceOps(deps: DrainDeps): Promise<void> {
       await cancelScheduledBatchIfBlocking(deps, batch.batch_id, rejectionReason(failures));
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'scheduled export failed';
+    const message = formatSyncExportErrorMessage(error, 'scheduled export failed');
 
     if (error instanceof AppError && error.code === 'ACCOUNTING_EXPORT_EMPTY_BATCH') {
       // Everything queued was already exported — the ops are satisfied.
@@ -698,7 +704,7 @@ async function drainExportVendorBillOps(deps: DrainDeps): Promise<void> {
       await cancelScheduledBatchIfBlocking(deps, batch.batch_id, rejectionReason(failures));
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'scheduled vendor bill export failed';
+    const message = formatSyncExportErrorMessage(error, 'scheduled vendor bill export failed');
 
     if (error instanceof AppError && error.code === 'ACCOUNTING_EXPORT_EMPTY_BATCH') {
       await cancelScheduledBatchIfBlocking(deps, batchId);
@@ -864,6 +870,19 @@ async function createScheduledVendorBillBatch(deps: DrainDeps, billIds: string[]
   });
 
   return batch;
+}
+
+const MAX_SYNC_ERROR_MESSAGE_LENGTH = 500;
+
+function formatSyncExportErrorMessage(error: unknown, fallback: string): string {
+  const raw = error instanceof Error && error.message.trim().length > 0
+    ? error.message.trim()
+    : fallback;
+  const scrubbed = sanitizeLogString(raw);
+  if (scrubbed.length <= MAX_SYNC_ERROR_MESSAGE_LENGTH) {
+    return scrubbed;
+  }
+  return `${scrubbed.slice(0, MAX_SYNC_ERROR_MESSAGE_LENGTH - 1).trimEnd()}…`;
 }
 
 /**

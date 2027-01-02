@@ -230,7 +230,7 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" className="w-full justify-between gap-2 px-3" title={text ? `${name}: ${text}` : undefined}>
+        <Button id={id} variant="outline" className="w-full justify-between" title={text ? `${name}: ${text}` : undefined}>
           <span className="min-w-0 truncate">{text || name}</span>
           <CalendarRange className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
         </Button>
@@ -254,12 +254,12 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
             ))}
           </div>
         )}
-        {/* The placeholder of a field with a time is the shape of a date, so its name stands above it. */}
+        {/* With a time the name stands above the field, which then shows the shape of a date. */}
         {time && <Label htmlFor={`${id}-from`}>{fromLabel}</Label>}
         <Picker
           id={`${id}-from`}
           label={fromLabel}
-          placeholder={fromLabel}
+          placeholder={time ? undefined : fromLabel}
           clearable
           value={toDate(value.from)}
           maxDate={toDate(value.to)}
@@ -269,7 +269,7 @@ function DateRangeFilterControl({ id, name, value, onChange, time, presets }: Li
         <Picker
           id={`${id}-to`}
           label={toLabel}
-          placeholder={toLabel}
+          placeholder={time ? undefined : toLabel}
           clearable
           value={toDate(value.to)}
           minDate={toDate(value.from)}
@@ -433,7 +433,7 @@ export function multiSelectFilter<const K extends string>({ key, name, options, 
     render: ({ id, value, onChange }) => (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button id={id} variant="outline" className="w-full justify-between gap-2 px-3">
+          <Button id={id} variant="outline" className="w-full justify-between">
             <span className="min-w-0 truncate">{value.length > 0 ? `${name} (${value.length})` : name}</span>
             <ChevronDown className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-500))]" />
           </Button>

@@ -41,9 +41,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => ({ locale: mocks.locale }),
   useTranslation: () => ({
     i18n: { language: mocks.locale },
-    t: (key: string, options?: Record<string, unknown>) => {
+    t: (key: string, options?: string | Record<string, unknown>) => {
+      if (typeof options === 'string') return options;
       const value = key.split('.').reduce<any>((current, part) => current?.[part], mocks.translations[mocks.locale]);
       const text = typeof value === 'string' ? value : (options?.defaultValue as string | undefined) ?? key;
       return text.replace(/\{\{(\w+)\}\}/g, (_match, name) => String(options?.[name] ?? ''));
@@ -69,10 +71,11 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, checked, onChange, label, disabled }: any) => (
+  Checkbox: ({ id, checked, onChange, label, help, disabled }: any) => (
     <label htmlFor={id}>
       <input id={id} type="checkbox" disabled={disabled} checked={Boolean(checked)} onChange={onChange} />
       {label}
+      {help && <span id={`${id}-help`}>{help}</span>}
     </label>
   ),
 }));
@@ -372,7 +375,7 @@ describe('the review step and the job page', () => {
   it('locks dependencies, restores tickets when needed and submits the preset', async () => {
     const filters = { since: '2026-06-01T12:30:00Z', excludeBoards: ['board-1'] };
     await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes, sourceType: 'connectwise-psa-csv', pullOptions: filters }));
-    expect(document.getElementById('amp-pull-since')).toHaveValue('2026-06-01');
+    expect(document.getElementById('amp-pull-since')).toHaveValue('06/01/2026');
     expect(document.getElementById('amp-record-type-ticket_comments-help')).toHaveTextContent(/ticket descriptions/);
     const box = (type: string) => document.getElementById(`amp-record-type-${type}`)!;
     expect(box('organizations')).toBeDisabled();
@@ -511,7 +514,9 @@ describe('the review step and the job page', () => {
   it('asks the API to recount when the operator changes the options', async () => {
     await renderPanel(jobDetails());
     await act(async () => {
-      fireEvent.change(screen.getByLabelText('Only records changed on or after'), { target: { value: '2026-06-01' } });
+      const since = screen.getByLabelText('Only records changed on or after');
+      fireEvent.change(since, { target: { value: '06/01/2026' } });
+      fireEvent.blur(since);
     });
     await act(async () => { fireEvent.click(screen.getByText('Update counts')); });
 

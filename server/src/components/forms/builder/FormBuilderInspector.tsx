@@ -14,6 +14,9 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormBuilderTranslation } from './i18n';
 import {
   FieldInputControl,
@@ -117,7 +120,7 @@ function InspectorGroup({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-2 border-t border-[rgb(var(--color-border-200))] px-tile-x py-tile-y first:border-t-0">
+    <section className="space-y-head border-t border-[rgb(var(--color-border-200))] p-tile first:border-t-0">
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
           {title}
@@ -233,11 +236,11 @@ export function FormBuilderInspector({
                 >
                   {t(`formBuilder.inspector.formSettings.appearanceColors.${key}`)}
                 </label>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-toolbar">
                   <input
                     id={`service-request-form-settings-appearance-${key}`}
                     type="color"
-                    className="h-7 w-10 cursor-pointer rounded border border-[rgb(var(--color-border-300))] bg-transparent p-0.5"
+                    className="h-control w-10 cursor-pointer rounded border border-[rgb(var(--color-border-300))] bg-transparent p-title"
                     // A form with nothing set must stay unstyled, so the picker
                     // opens on a neutral and only writes when the author acts.
                     value={settings.appearance?.[key] ?? '#ffffff'}
@@ -352,12 +355,12 @@ export function FormBuilderInspector({
         <span className="truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {typeLabel}
         </span>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-toolbar">
           {constraints.canDuplicate ? (
             <Button
               id="service-request-form-builder-duplicate"
               variant="ghost"
-              size="icon"
+              size="icon-bare"
               tooltipText={t('formBuilder.toolbar.duplicate')}
               onClick={onDuplicate}
             >
@@ -368,7 +371,7 @@ export function FormBuilderInspector({
             <Button
               id="service-request-form-builder-delete"
               variant="ghost"
-              size="icon"
+              size="icon-bare"
               tooltipText={t('formBuilder.toolbar.delete')}
               onClick={onDelete}
             >
@@ -476,7 +479,7 @@ export function FormBuilderInspector({
               onChange({ lookup: { entity, scope: defaultLookupScope(entity) } });
             }}
           />
-          <div className="space-y-0.5">
+          <div className="space-y-title">
             <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('formBuilder.inspector.lookup.scope')}
             </p>
@@ -595,7 +598,7 @@ export function FormBuilderInspector({
         >
           <ul className="space-y-fact">
             {(element.options ?? []).map((option, index) => (
-              <li key={`${option.value}-${index}`} className="flex items-center gap-1.5">
+              <li key={`${option.value}-${index}`} className="flex items-center gap-toolbar">
                 <Input
                   id={`service-request-form-builder-option-label-${index}`}
                   containerClassName="mb-0 flex-1"
@@ -606,7 +609,7 @@ export function FormBuilderInspector({
                 <Button
                   id={`service-request-form-builder-option-remove-${index}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   tooltipText={t('formBuilder.inspector.removeChoice')}
                   onClick={() =>
                     onChange({
@@ -711,11 +714,24 @@ export function FormBuilderInspector({
                 value={validation[rule] as number | undefined}
                 onChange={(value) => setValidation({ [rule]: value }, `rule.${element.key}.${rule}`)}
               />
+            ) : rule === 'minDate' || rule === 'maxDate' ? (
+              <FormField
+                key={rule}
+                label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
+                  defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
+                })}
+              >
+                <DatePicker
+                  id={`service-request-form-builder-rule-${rule}`}
+                  clearable
+                  value={dateFromString(validation[rule] as string | undefined)}
+                  onChange={(date) => setValidation({ [rule]: dateToString(date) }, `rule.${element.key}.${rule}`)}
+                />
+              </FormField>
             ) : (
               <Input
                 key={rule}
                 id={`service-request-form-builder-rule-${rule}`}
-                type={rule === 'minDate' || rule === 'maxDate' ? 'date' : 'text'}
                 label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
                   defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
                 })}

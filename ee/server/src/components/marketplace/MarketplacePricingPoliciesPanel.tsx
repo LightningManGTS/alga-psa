@@ -24,6 +24,8 @@ import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import {
@@ -402,7 +404,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         keep: 2,
         id: 'policy-status',
         render: (_: unknown, row) => (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
               {policyStatusLabel(t, row.policy.status)}
             </Badge>
@@ -438,7 +440,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 id={`marketplace-policy-archive-${row.policy.policyKey}`}
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setArchiveTarget(row)}
               >
                 <Archive className="h-3.5 w-3.5" />
@@ -493,7 +495,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
           onClick={() => void loadPolicies()}
           disabled={loading}
         >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5" />
           {t('common:actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       )}
@@ -723,11 +725,11 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 <Label htmlFor="marketplace-policy-effective-start">
                   {t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })}
                 </Label>
-                <Input
+                <DatePicker
                   id="marketplace-policy-effective-start"
-                  type="date"
-                  value={draft.effectiveStart}
-                  onChange={(e) => setDraft({ ...draft, effectiveStart: e.target.value })}
+                  clearable
+                  value={dateFromString(draft.effectiveStart)}
+                  onChange={(date) => setDraft({ ...draft, effectiveStart: dateToString(date) })}
                   required
                 />
               </div>

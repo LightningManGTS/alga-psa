@@ -12,7 +12,11 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { addTaxRateAsync, getActiveTaxRegionsAsync } from '../../lib/billingHelpers';
 import { ITaxRegion } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+
+const isReturnedActionError = (value: unknown) =>
+    isActionMessageError(value) || isActionPermissionError(value);
 
 interface TaxRateCreateFormProps {
     onSuccess: () => Promise<void>; // Callback on successful creation
@@ -152,13 +156,17 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
         try {
             const percentageValue = parseFloat(percentage); // Already validated
             
-            await addTaxRateAsync({
+            const result = await addTaxRateAsync({
                 region_code: regionCode,
                 tax_percentage: percentageValue,
                 description: description.trim() || undefined,
                 start_date: startDate,
                 end_date: endDate || null
             });
+            if (isReturnedActionError(result)) {
+                onError(new Error(getErrorMessage(result)));
+                return;
+            }
             await onSuccess(); // Call parent success handler
         } catch (error) {
             onError(error instanceof Error ? error : new Error(t('taxRateCreateForm.unknownError', { defaultValue: 'An unknown error occurred' })));
@@ -226,7 +234,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <DatePicker
                     id="tax-rate-start-date"
                     label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
-                    placeholder={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
+                    required
                     clearable
                     value={dateFromString(startDate)}
                     onChange={(date) => {
@@ -242,7 +250,6 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <DatePicker
                     id="tax-rate-end-date"
                     label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
-                    placeholder={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate)}
