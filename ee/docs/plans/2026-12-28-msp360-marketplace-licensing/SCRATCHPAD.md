@@ -4,6 +4,22 @@ Implementation notes for [the PRD](./PRD.md). The examples below are synthetic
 design inputs, not tenant captures, vendor price quotes or completed tests.
 Use [features.json](./features.json) and [tests.json](./tests.json) to track work.
 
+## Manual supplier pricing
+
+The Managed Backup license inventory, computer MCP projection, license history
+export and storage billing export did not establish an MSP-specific supplier
+rate card. Taken, available, expired and trial sets differ. Billing details
+cannot establish negotiated unit costs, purchases or tier thresholds.
+Use operator-confirmed terms only. The Alga MCP operations expose the same
+pricing model as the card; MSP360 MCP is not a runtime dependency.
+
+Use synthetic quotes to verify tier boundaries, manual overrides, concurrent
+edits, monthly normalization, quote picker results and invoice privacy.
+Keep the original release adjustment and finalized customer totals unchanged
+when a discount changes. The EE registry override marks the write for approval:
+the OpenAPI generator nests the route extensions, whereas the registry
+generator reads top-level approval metadata.
+
 ## Evidence and working baseline
 
 - Reviewed through `47d9d106b8`. Core contract `1.0`.
@@ -742,6 +758,24 @@ Users ones, so matching uses `AccountID` only.
   `UserDetailList`, including rows on accounts that Accounts does not list.
   Details are keyed by month; a month with no fixture rows returns an empty
   list. Reset restores the table above.
+
+## Consumption verification
+
+`ee/tests/integration/msp360Marketplace.integration.test.ts` runs the core
+reader and temporal conformance functions against PostgreSQL at page size
+two, using synthetic account scopes. It also exercises the real four-source
+sync, a mapped company with RMM off, stale coverage saves, a 2 GB monthly
+share alongside an unclassified 5 GB account, and a manual Assigned binding.
+The 20-to-19 release produces -1600 cents once and a 60400 cent December
+invoice. The finalized projection is tested with an authorized customer,
+a different client and an internal reviewer.
+
+The consumption suite is not an all-mode CLI pass. Packages and company
+reports have separate diagnostic decoders and HTTP tests; neither adds a
+procurement stream. The vendor model does not establish statement currency,
+finality, wholesale price or purchased capacity. `DateExpired` with an
+explicit offset excludes expired seats, not a renewal date. Free or inactive
+classification beyond the documented REST flags still needs vendor evidence.
 
 ## Verification sequence
 

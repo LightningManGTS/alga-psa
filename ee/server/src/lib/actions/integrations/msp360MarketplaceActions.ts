@@ -35,10 +35,8 @@ const FORBIDDEN = { success: false as const, error: 'Forbidden' };
  */
 export const testMsp360MarketplaceConnectionAction = withAuth(
   async (user, { tenant }): Promise<Result<{ companies: number }>> => {
-    const marketplace = msp360ConnectionConsumer('marketplace');
-    if (!marketplace) return { success: false, error: 'Unknown MSP360 integration.' };
-    await assertTierAccess(marketplace.tier);
-    if (!await hasPermission(user, 'system_settings', 'update')) return FORBIDDEN;
+    const denied = await marketplaceAccess(user, tenant, 'update');
+    if (denied) return denied;
     try {
       const { backup } = await buildMsp360BackupClient(tenant);
       return { success: true, data: { companies: (await backup.listCompanies()).length } };
@@ -75,7 +73,7 @@ function marketplaceErrorMessage(error: unknown): string {
     return error.message;
   }
   if (error instanceof Msp360Error) return msp360ErrorMessage(error);
-  console.error('[MSP360 Marketplace] Action failed', error);
+  console.error('[MSP360 Marketplace] Action failed', error instanceof Error ? error.name : 'Unknown error');
   return 'An unexpected error occurred. Check the server log for details.';
 }
 
@@ -111,7 +109,7 @@ export const saveMsp360MarketplaceCoverageAction = withAuth(
   async (
     user,
     { tenant },
-    input: { coverage: Msp360Coverage; expectedUpdatedAt: string },
+    input: { coverage: Msp360Coverage; expectedUpdatedAt: string; expectedVersion: string },
   ): Promise<Result<{ updatedAt: string; coverage: Msp360Coverage }>> => {
     const denied = await marketplaceAccess(user, tenant, 'update');
     if (denied) return denied;

@@ -12,6 +12,7 @@ import {
 import { testMsp360MarketplaceConnectionAction } from '../../../lib/actions/integrations/msp360MarketplaceActions';
 import type { Msp360ConnectionStatus } from '../../../lib/integrations/msp360/credentials';
 import Msp360CoverageTable from './Msp360CoverageTable';
+import Msp360Pricing from './msp360/Msp360Pricing';
 import {
   Msp360ConnectionFields, emptyMsp360ConnectionDraft, hasUnsavedMsp360Credentials, msp360ConnectionInput,
   type Msp360ConnectionDraft,
@@ -22,7 +23,7 @@ type Result<R> = { success: true; data: R } | { success: false; error: string };
 /**
  * The MSP360 card for the Marketplace integrations list, laid out like the RMM
  * card: a Connection section, the per-company Coverage section with Sync now,
- * then whatever the list adds below it.
+ * supplier pricing, then whatever the list adds below it.
  *
  * The Marketplace core owns the list, the connection records and Disconnect.
  * It slots in by rendering this card with its own sources panel as `children`.
@@ -39,6 +40,7 @@ export default function Msp360MarketplaceSettings({
   const [stored, setStored] = useState<Msp360ConnectionStatus | null>(null);
   const [connection, setConnection] = useState<Msp360ConnectionDraft>(() => emptyMsp360ConnectionDraft());
   const [busy, setBusy] = useState(false);
+  const [syncRevision, setSyncRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -129,7 +131,8 @@ export default function Msp360MarketplaceSettings({
         </Button>
       </SettingsRow>
     </SettingsSection>
-    <Msp360CoverageTable credentialsReady={credentialsSaved} />
+    <Msp360CoverageTable credentialsReady={credentialsSaved} onSync={() => setSyncRevision(n => n + 1)} />
+    <Msp360Pricing credentialsReady={credentialsSaved} syncRevision={syncRevision} />
     {children}
   </SettingsSections>;
 }

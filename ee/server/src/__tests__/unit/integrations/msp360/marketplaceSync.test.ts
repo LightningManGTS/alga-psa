@@ -92,11 +92,15 @@ interface Harness {
 function harness(options: {
   snapshots?: Msp360MarketplaceSnapshot[];
   runStatuses?: string[];
+  truncated?: boolean;
+  restarted?: boolean;
+  rejected?: number;
+  changedCoverage?: boolean;
   coverage?: Msp360Coverage;
   companyClients?: Map<string, string> | null;
   mappings?: { subjectMappingId: string; externalId: string }[];
   shares?: Record<string, unknown[]>;
-  bindings?: Record<string, { binding_id: string; client_id: string; quantity_authority: string }[]>;
+  bindings?: Record<string, { binding_id: string; client_id: string; quantity_authority: string; measure?: string; unit_of_measure?: string }[]>;
 } = {}): Harness {
   const snapshots = options.snapshots ?? [snapshot()];
   const config: Record<string, unknown> = { msp360Coverage: options.coverage ?? coverageAllOn() };
@@ -106,7 +110,10 @@ function harness(options: {
   const applyResolver = vi.fn(async (_knex: unknown, _tenant: string, input: Record<string, any>) => {
     const outcomes = await input.resolver.resolvePartition({ subjects: input.subjects });
     resolverCalls.push({ poolSubjectMappingId: input.poolSubjectMappingId, subjects: input.subjects, outcomes, input });
-    return { createdCount: input.subjects.length, transitionedCount: 0, unchangedCount: 0, heldConflictCount: 0, shares: [], closedShares: [] };
+    const shares = outcomes.map((outcome: { status: string; clientId: string | null }) => ({
+      allocation_status: outcome.status, client_id: outcome.clientId,
+    }));
+    return { createdCount: input.subjects.length, transitionedCount: 0, unchangedCount: 0, heldConflictCount: 0, shares, closedShares: [] };
   });
   const applyQuantity = vi.fn(async () => ({ status: 'applied', totalAdjustmentCents: 1250 }));
   const updateConfig = vi.fn(async (_knex: unknown, _tenant: string, input: { update: (c: Record<string, unknown>) => Record<string, unknown> }) => {
@@ -117,29 +124,33 @@ function harness(options: {
     options.shares?.[`${poolId}:${'asOf' in window ? 'open' : window.periodStart.slice(0, 7)}`] ?? []);
   const signIn = vi.fn(async () => [{ id: A, name: 'Alpha' }]);
   const ensureConnection = vi.fn(async () => ({
-    connection: { connection_id: 'conn-1' } as never,
+    connection: { connection_id: 'conn-1', config: { ...config } } as never,
     sources: Object.fromEntries(['balances', 'assignments', 'usage', 'storage_pools'].map((key) => [key, { source_id: `src-${key}` }])) as never,
     created: false,
   }));
   const deps: Msp360MarketplaceSyncDeps = {
+    refreshPricing: vi.fn(),
     loadSession: async () => ({ accountScope: 'login-1', backup: { listCompanies: signIn } }) as never,
     registerDefault: vi.fn(),
-    createRegistry: (callback) => {
+    findConnection: async () => runIndex === 0 ? null : { connection_id: 'conn-1', status: 'active', config } as never,
+    createRegistry: (callback, restart) => {
       onSnapshot = callback;
+      if (options.restarted) restart();
       return {} as never;
     },
     ensureConnection: ensureConnection as never,
     updateConfig: updateConfig as never,
     runReader: (async () => {
       const index = runIndex++;
+      if (options.changedCoverage) config.msp360Coverage = emptyMsp360Coverage();
       onSnapshot(snapshots[Math.min(index, snapshots.length - 1)]);
       const status = options.runStatuses?.[index] ?? 'completed';
       return {
         runId: `run-${index}`,
         status,
         recordsAccepted: 1,
-        recordsRejected: 0,
-        truncatedByMaxPages: false,
+        recordsRejected: options.rejected ?? 0,
+        truncatedByMaxPages: options.truncated ?? false,
         failureCode: status === 'completed' ? null : 'provider_error',
         failureMessage: status === 'completed' ? null : 'MSP360 is unavailable.',
       };
@@ -157,7 +168,8 @@ function harness(options: {
 const run = (h: Harness) => syncMsp360Marketplace({ knex: {} as Knex, tenant: 'tenant-1', actorUserId: 'user-1', deps: h.deps });
 
 const licenseTotals = (byCompany: [string, number][], extra: Record<string, unknown> = {}) => ({
-  licenseType: LICENSE, held: false, paidTaken: 0, available: 0, trial: 0, byCompany: new Map(byCompany), unattributed: 0, ...extra,
+  licenseType: LICENSE, held: false, paidTaken: 0, available: 0, trial: 0, byCompany: new Map(byCompany),
+  listedRefs: new Set<string>(), paidRefs: new Set<string>(), assignedRefs: new Map<string, string[]>(), unattributed: 0, ...extra,
 });
 
 afterEach(() => vi.clearAllMocks());
@@ -231,6 +243,53 @@ describe('MSP360 partition resolver', () => {
 });
 
 describe('MSP360 Marketplace sync', () => {
+  it.each([
+    [{ restarted: true }, 'incomplete_evidence'],
+    [{ rejected: 1 }, 'incomplete_evidence'],
+    [{ changedCoverage: true }, 'coverage_conflict'],
+  ] as const)('rejects a changed or incomplete run: %j', async (options, code) => {
+    const h = harness(options);
+    await expect(run(h)).rejects.toMatchObject({ code });
+    expect(h.deps.refreshPricing).not.toHaveBeenCalled();
+    expect(h.applyResolver).not.toHaveBeenCalled();
+  });
+
+  it('reports a supplier cost failure without dropping the base allocation', async () => {
+    const h = harness({
+      snapshots: [snapshot({ licenses: [licenseTotals([[A, 2]])] })],
+      mappings: [{ subjectMappingId: 's', externalId: msp360LicensePoolExternalId(LICENSE) }],
+    });
+    h.deps.refreshPricing = vi.fn().mockRejectedValue(new Error('private pricing diagnostic'));
+    const result = await run(h);
+    expect(result.warnings.map(w => w.code)).toContain('pricing_refresh_failed');
+    expect(JSON.stringify(result)).not.toContain('private pricing diagnostic');
+    expect(h.applyResolver).toHaveBeenCalledOnce();
+  });
+
+  it('holds a shared client when a second company has unreadable usage', async () => {
+    const h = harness({
+      snapshots: [snapshot({ storage: [{
+        storageType: CLOUD, measure: 'storage_current', period: OBSERVED.slice(0, 10),
+        byCompany: new Map([[A, gb(2)], [B, HELD]]), unattributed: null, total: HELD,
+      }] })],
+      companyClients: new Map([[A, 'shared'], [B, 'shared']]),
+      mappings: [{ subjectMappingId: 's', externalId: msp360StoragePoolExternalId(CLOUD, 'storage_current') }],
+      bindings: { s: [{ binding_id: 'one', client_id: 'shared', quantity_authority: 'assigned', measure: 'storage_current', unit_of_measure: 'GB' }] },
+    });
+    expect((await run(h)).pools[0].status).toBe('held');
+    expect(h.applyQuantity).not.toHaveBeenCalled();
+  });
+
+  it('holds an apparent release when a previously assigned license disappeared from the list', async () => {
+    const h = harness({
+      snapshots: [snapshot({ licenses: [licenseTotals([[A, 1]], { listedRefs: new Set(['present']) })] })],
+      mappings: [{ subjectMappingId: 'pool', externalId: msp360LicensePoolExternalId(LICENSE) }],
+      shares: { 'pool:open': [{ allocation_subject_key: `company:${A}`, quantity: '2', metadata: { assignedRefs: ['present', 'missing'] } }] },
+    });
+    expect((await run(h)).pools[0].status).toBe('held');
+    expect(h.applyResolver).not.toHaveBeenCalled();
+  });
+
   it('creates no marketplace record when the shared Backup login is refused', async () => {
     const h = harness();
     h.signIn.mockRejectedValueOnce(new Error('MSP360 rejected the Backup API username or password.'));
@@ -248,9 +307,25 @@ describe('MSP360 Marketplace sync', () => {
     expect(h.applyResolver).not.toHaveBeenCalled();
   });
 
-  it('records discovery, allocates seats, zeroes stale shares and applies only assigned lines', async () => {
+  it.each(['truncated', 'changed'] as const)('does not allocate or apply a %s snapshot', async (reason) => {
+    const h = harness({
+      truncated: reason === 'truncated',
+      snapshots: reason === 'changed' ? [snapshot(), snapshot()] : [snapshot()],
+      mappings: [{ subjectMappingId: 'pool-l', externalId: msp360LicensePoolExternalId(LICENSE) }],
+      bindings: { 'pool-l': [{ binding_id: 'bind', client_id: 'client-a', quantity_authority: 'assigned' }] },
+    });
+    const summary = await run(h);
+    expect(summary.completed).toBe(false);
+    expect(summary.warnings.map(w => w.code)).toContain(reason === 'truncated' ? 'run_truncated' : 'snapshot_changed_between_streams');
+    expect(h.deps.refreshPricing).not.toHaveBeenCalled();
+    expect(h.updateConfig).not.toHaveBeenCalled();
+    expect(h.applyResolver).not.toHaveBeenCalled();
+    expect(h.applyQuantity).not.toHaveBeenCalled();
+  });
+
+  it('records discovery, allocates seats, honors explicit zero and applies only assigned lines', async () => {
     const snap = snapshot({
-      licenses: [licenseTotals([[A, 3], [C, 1]])],
+      licenses: [licenseTotals([[A, 3], [B, 0], [C, 1]])],
       companies: [{ companyId: A, companyName: 'Alpha', licenseTypes: [LICENSE], storageTypes: [] }],
     });
     const h = harness({
@@ -319,10 +394,58 @@ describe('MSP360 Marketplace sync', () => {
       shares: { 'pool-s:open': [share(A, '7.000000'), share(B, '5.000000'), share(C, '3.000000'), share('company-d', '2.000000')] },
     });
     const summary = await run(h);
-    expect(h.resolverCalls[0].subjects.map((s) => [s.allocationSubjectKey, s.quantity])).toEqual([
-      [`company:${A}`, '0'], ['company:company-d', '0'],
-    ]);
+    expect(h.resolverCalls[0].subjects.map((s) => [s.allocationSubjectKey, s.quantity])).toEqual([[`company:${A}`, '0']]);
     expect(summary.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['storage_company_held', 'storage_unclassified']));
+  });
+
+  it('does not convert an absent type or unresolved license owner into a release', async () => {
+    const h = harness({
+      snapshots: [snapshot({ licenses: [licenseTotals([[A, 0]], { unattributed: 1 })] })],
+      mappings: [
+        { subjectMappingId: 'present', externalId: msp360LicensePoolExternalId(LICENSE) },
+        { subjectMappingId: 'missing', externalId: msp360LicensePoolExternalId('Server') },
+      ],
+      shares: { 'present:open': [share(A, '1')], 'missing:open': [share(B, '3')] },
+    });
+    const result = await run(h);
+    expect(result.pools.map(p => p.status)).toEqual(['held', 'held']);
+    expect(h.applyResolver).not.toHaveBeenCalled();
+  });
+
+  it('allocates classified monthly storage alongside an unlisted account and reports revisions to zero', async () => {
+    const snap = snapshot({
+      storage: [{
+        storageType: CLOUD, measure: 'storage_monthly', period: '2027-01',
+        byCompany: new Map([[A, gb(2)], [B, gb(0)]]), unattributed: null, total: gb(2),
+      }],
+      unclassifiedStorage: [{ companyId: A, accountId: 'x', measure: 'storage_monthly', period: '2027-01', amount: gb(5) }],
+    });
+    const h = harness({
+      snapshots: [snap],
+      mappings: [{ subjectMappingId: 'pool-m', externalId: msp360StoragePoolExternalId(CLOUD, 'storage_monthly') }],
+      shares: { 'pool-m:2027-01': [share(B, '1.000000')] },
+    });
+    const result = await run(h);
+    expect(h.resolverCalls[0]?.subjects).toMatchObject([{ allocationSubjectKey: `company:${A}`, quantity: '2' }]);
+    expect(result.warnings.map(w => w.code)).toEqual(['storage_unclassified', 'monthly_storage_recorded']);
+  });
+
+  it('replays a saved monthly share without allocating it twice or summing a second measure on that item', async () => {
+    const h = harness({
+      snapshots: [snapshot({ storage: [{
+        storageType: CLOUD, measure: 'storage_monthly', period: '2027-01',
+        byCompany: new Map([[A, gb(2)]]), unattributed: null, total: gb(2),
+      }] })],
+      mappings: [{ subjectMappingId: 'm', externalId: msp360StoragePoolExternalId(CLOUD, 'storage_monthly') }],
+      shares: { 'm:2027-01': [{ allocation_subject_key: `company:${A}`, quantity: '2', allocation_status: 'unique', client_id: 'client-a' }] },
+    });
+    const binding = { binding_id: 'm', client_id: 'client-a', measure: 'storage_monthly', quantity_authority: 'assigned', unit_of_measure: 'GB' };
+    h.deps.listBindings = vi.fn().mockResolvedValueOnce([binding]).mockResolvedValueOnce([
+      binding, { ...binding, binding_id: 'c', measure: 'storage_current' },
+    ]);
+    expect((await run(h)).quantities[0].status).toBe('conflict');
+    expect(h.applyResolver).not.toHaveBeenCalled();
+    expect(h.applyQuantity).not.toHaveBeenCalled();
   });
 
   it('records a closed month once, bounded to the month, and only reports a later different reading', async () => {
@@ -336,7 +459,7 @@ describe('MSP360 Marketplace sync', () => {
       snapshots: [snap],
       mappings: [{ subjectMappingId: 'pool-m', externalId: msp360StoragePoolExternalId(CLOUD, 'storage_monthly') }],
       shares: { 'pool-m:2027-01': [share(B, '8.000000')] },
-      bindings: { 'pool-m': [{ binding_id: 'bind-m', client_id: 'client-a', quantity_authority: 'assigned' }] },
+      bindings: { 'pool-m': [{ binding_id: 'bind-m', client_id: 'client-a', quantity_authority: 'assigned', measure: 'storage_monthly', unit_of_measure: 'GB' }] },
     });
     const summary = await run(h);
     expect(h.listShares).toHaveBeenCalledWith({}, 'tenant-1', 'pool-m', {
@@ -357,7 +480,10 @@ describe('MSP360 Marketplace sync', () => {
 
   it('keeps going past a failed pool or contract line and shows only safe messages', async () => {
     const snap = snapshot({ licenses: [licenseTotals([[A, 2]]), { ...licenseTotals([[A, 1]]), licenseType: 'Server' }] });
+    const coverage = coverageAllOn();
+    coverage.defaults.license.Server = true;
     const h = harness({
+      coverage,
       snapshots: [snap],
       mappings: [
         { subjectMappingId: 'pool-a', externalId: msp360LicensePoolExternalId(LICENSE) },
@@ -365,6 +491,7 @@ describe('MSP360 Marketplace sync', () => {
       ],
       bindings: { 'pool-b': [{ binding_id: 'bind-b', client_id: 'client-a', quantity_authority: 'assigned' }] },
     });
+
     h.applyResolver.mockImplementationOnce(async () => { throw new Error('secret connection string'); });
     h.applyQuantity.mockRejectedValueOnce(new MarketplaceQuantityApplicationError('invalid_period', 'The period is already invoiced.'));
     const summary = await run(h);
@@ -374,6 +501,21 @@ describe('MSP360 Marketplace sync', () => {
     ]);
     expect(summary.quantities).toEqual([expect.objectContaining({ bindingId: 'bind-b', status: 'failed', error: 'The period is already invoiced.' })]);
     expect(summary.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['pool_allocation_failed', 'quantity_application_failed']));
+  });
+
+  it('does not apply an implicit zero to an excluded client in a partly covered pool', async () => {
+    const coverage = coverageAllOn();
+    coverage.companies[B] = { license: {}, storage: {} };
+    const h = harness({
+      coverage, snapshots: [snapshot({ licenses: [licenseTotals([[A, 2], [B, 1]])] })],
+      mappings: [{ subjectMappingId: 'pool', externalId: msp360LicensePoolExternalId(LICENSE) }],
+      bindings: { pool: [
+        { binding_id: 'one', client_id: 'client-a', quantity_authority: 'assigned' },
+        { binding_id: 'two', client_id: 'client-b', quantity_authority: 'assigned' },
+      ] },
+    });
+    expect((await run(h)).quantities.map(q => q.status)).toEqual(['applied', 'held']);
+    expect(h.applyQuantity).toHaveBeenCalledTimes(1);
   });
 
   it('surfaces a core allocation error message as is', async () => {
@@ -397,8 +539,7 @@ describe('MSP360 Marketplace sync', () => {
     expect((h.resolverCalls[0].outcomes as { reasonCode?: string }[]).map((o) => o.reasonCode)).toEqual([MSP360_NO_CLIENT_MAPPING]);
   });
 
-  it('lists pools waiting for a product, flags unknown mappings and a snapshot that changed mid-sync', async () => {
-    const first = snapshot();
+  it('lists pools waiting for a product and flags unknown mappings', async () => {
     const second = snapshot({
       licenses: [licenseTotals([[A, 1]])],
       storage: [
@@ -406,14 +547,14 @@ describe('MSP360 Marketplace sync', () => {
         { storageType: CLOUD, measure: 'storage_monthly', period: '2027-01', byCompany: new Map(), unattributed: null, total: gb(0) },
       ],
     });
-    const h = harness({ snapshots: [first, first, second, second], mappings: [{ subjectMappingId: 'pool-x', externalId: 'pool:%zz' }] });
+    const h = harness({ snapshots: [second], mappings: [{ subjectMappingId: 'pool-x', externalId: 'pool:%zz' }] });
     const summary = await run(h);
     expect(summary.unmappedPools.map((p) => p.externalId)).toEqual([
       msp360LicensePoolExternalId(LICENSE),
       msp360StoragePoolExternalId(CLOUD, 'storage_current'),
       msp360StoragePoolExternalId(CLOUD, 'storage_monthly'),
     ]);
-    expect(summary.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['unknown_pool_mapping', 'snapshot_changed_between_streams']));
+    expect(summary.warnings.map((w) => w.code)).toEqual(['unknown_pool_mapping']);
     expect(summary.observedAt).toBe(OBSERVED);
   });
 });

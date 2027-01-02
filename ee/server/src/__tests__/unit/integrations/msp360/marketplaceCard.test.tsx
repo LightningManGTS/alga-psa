@@ -2,13 +2,20 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { Msp360PricingView } from 'server/src/lib/api/schemas/msp360Pricing';
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
   save: vi.fn(),
   test: vi.fn(),
+  prices: vi.fn(),
+  savePrice: vi.fn(),
 }));
 
+vi.mock('../../../../lib/actions/integrations/msp360PricingActions', () => ({
+  loadMsp360PricingAction: h.prices,
+  saveMsp360PricingAction: h.savePrice,
+}));
 vi.mock('../../../../lib/actions/integrations/msp360ConnectionActions', () => ({
   getMsp360ConnectionAction: h.get,
   saveMsp360ConnectionAction: h.save,
@@ -47,6 +54,7 @@ vi.mock('@alga-psa/ui/components/SettingsSection', () => ({
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => null,
+  useFormatters: () => ({ formatDate: (value: string) => value }),
   useTranslation: () => ({
     t: (key: string, options: any) => String(options?.defaultValue ?? key)
       .replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? '')),
@@ -54,6 +62,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 
 import Msp360MarketplaceSettings from '../../../../components/settings/integrations/Msp360MarketplaceSettings';
+import Msp360Pricing from '../../../../components/settings/integrations/msp360/Msp360Pricing';
 import { MSP360_MARKETPLACE_CARD } from '../../../../components/settings/integrations/msp360MarketplaceCard';
 
 const status = (overrides: Record<string, unknown> = {}) => ({
@@ -71,6 +80,7 @@ const status = (overrides: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  h.prices.mockResolvedValue({ success: false, status: 403, error: 'Forbidden' });
   h.get.mockResolvedValue(status());
   h.save.mockResolvedValue({ success: true, data: { status: status().data, credentialsChanged: true } });
   h.test.mockResolvedValue({ success: true, data: { companies: 3 } });
@@ -81,6 +91,72 @@ afterEach(() => {
 });
 
 describe('MSP360 Marketplace card', () => {
+  const view: Msp360PricingView = {
+    canUpdate: true, observedAt: null, serviceTypes: [{ id: 'type-1', name: 'Backup' }],
+    licenses: [{
+      licenseType: 'Desktop', version: 'v1', scope: 'customer', syncedQuantity: 6, estimate: null, productId: null,
+      active: null, history: [], supplierOfferId: null,
+    }],
+  };
+
+  it('previews the exact unit quote, submits a complete tier and preserves the draft on a stale save', async () => {
+    h.prices.mockResolvedValue({ success: true, data: view });
+    h.savePrice.mockResolvedValue({ success: false, status: 409, error: 'Conflict' });
+    const { container } = render(<Msp360MarketplaceSettings />);
+    await screen.findByText('Desktop');
+    const control = (id: string) => container.querySelector<HTMLInputElement>(`#msp360-price-${id}`)!;
+    const change = (id: string, value: string) => fireEvent.change(control(id), { target: { value } });
+    change('currency', 'EUR');
+    change('service-type', 'type-1');
+    change('list', '120');
+    fireEvent.click(control('add'));
+    change('tier-0-min', '5');
+    change('tier-0-discount', '25');
+    change('tier-0-cost', '89.99999');
+    expect(screen.getByText(/7\.499999 EUR/)).toBeTruthy();
+    fireEvent.click(control('save'));
+    await screen.findByText('integrations.marketplace.msp360.pricing.conflict');
+    expect(control('list').value).toBe('120');
+    expect(h.savePrice).toHaveBeenCalledWith({
+      licenseType: 'Desktop', expectedVersion: 'v1', serviceTypeId: 'type-1',
+      quote: {
+        currency: 'EUR', period: 'annual', effectiveFrom: expect.any(String), listUnitCost: '120',
+        tiers: [{ minimum: 5, discountPercent: 25, quotedUnitCost: '89.99999' }],
+      },
+    });
+    fireEvent.click(control('reload'));
+    await waitFor(() => expect(control('list').value).toBe(''));
+  });
+
+  it('refreshes quantities after a concurrent pricing save rather than replacing the newer snapshot', async () => {
+    const saved = { ...view, licenses: [{ ...view.licenses[0], version: 'v2', productId: 'created' }] };
+    const synced = { ...view, licenses: [{ ...saved.licenses[0], syncedQuantity: 12, version: 'v3' }] };
+    h.prices.mockResolvedValueOnce({ success: true, data: view }).mockResolvedValueOnce({ success: true, data: synced });
+    let finishSave!: () => void;
+    h.savePrice.mockReturnValueOnce(new Promise(resolve => {
+      finishSave = () => resolve({ success: true, data: saved });
+    }));
+    const { container, rerender } = render(<Msp360Pricing credentialsReady syncRevision={0} />);
+    await screen.findByText('Desktop');
+    fireEvent.change(container.querySelector('#msp360-price-currency')!, { target: { value: 'EUR' } });
+    fireEvent.change(container.querySelector('#msp360-price-list')!, { target: { value: '120' } });
+    fireEvent.click(container.querySelector('#msp360-price-save')!);
+    rerender(<Msp360Pricing credentialsReady syncRevision={1} />);
+    expect(h.prices).toHaveBeenCalledTimes(1);
+    finishSave();
+    expect(await screen.findByText(/pricing.synced: 12/)).toBeTruthy();
+    expect(screen.getByText(/pricing.linked: created/)).toBeTruthy();
+  });
+
+  it('does not offer pricing mutations to a read-only operator', async () => {
+    h.prices.mockResolvedValue({ success: true, data: { ...view, canUpdate: false } });
+    const { container } = render(<Msp360MarketplaceSettings />);
+    await screen.findByText('Desktop');
+    expect(container.querySelector<HTMLInputElement>('#msp360-price-list')?.disabled).toBe(true);
+    expect(container.querySelector('#msp360-price-save')).toBeNull();
+    expect(container.querySelector('#msp360-price-add')).toBeNull();
+  });
+
   it('shows only the Backup credentials, names the other integration using them and renders the core slot below', async () => {
     render(<Msp360MarketplaceSettings><p>Core sources panel</p></Msp360MarketplaceSettings>);
     await waitFor(() => expect(h.get).toHaveBeenCalledWith('marketplace'));

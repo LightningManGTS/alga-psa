@@ -131,6 +131,7 @@ describe('MSP360 marketplace records', () => {
       statementPeriodStart: '2026-12-01T00:00:00.000Z',
       isFinal: false,
     });
+
     expect(usage[`storage_usage:${A}:LocalFS:storage_monthly:2026-12`].valueStatus).toBe('explicit_zero');
     expect(usage[`storage_usage:${B}:AmazonS3:storage_monthly:2026-12`]).toMatchObject({ quantityValue: null, valueStatus: 'missing' });
 
@@ -144,6 +145,20 @@ describe('MSP360 marketplace records', () => {
       { companyId: C, companyName: 'Fixture C', licenseTypes: [], storageTypes: ['BackblazeB2'] },
     ]);
     expect(snapshot.storageTypes).toEqual(['AmazonS3', 'Azure', 'BackblazeB2', 'LocalFS']);
+  });
+
+  it('excludes expired and unused trial rows without inferring a renewal', () => {
+    const source = seed();
+    const row = source.licenses[0];
+    source.licenses = [
+      { ...row, id: 'expired', dateExpired: scope.observedAt },
+      { ...row, id: 'active', dateExpired: '2027-01-02T09:30:01Z' },
+      { ...row, id: 'trial', isTrial: true, isTaken: false },
+    ];
+    expect(buildMsp360MarketplaceSnapshot(source, scope).licenses[0])
+      .toMatchObject({ held: false, paidTaken: 1, available: 0, trial: 0 });
+    source.licenses = [{ ...row, dateExpired: '2027-01-02T09:30:00' }];
+    expect(buildMsp360MarketplaceSnapshot(source, scope).licenses[0].held).toBe(true);
   });
 
   it('keeps fingerprints on a same-day replay and starts a new evidence reference the next day', () => {

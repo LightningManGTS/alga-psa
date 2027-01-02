@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Msp360BackupApiClient } from '../../../../lib/integrations/msp360/backupApiClient';
 import {
-  listLicenses, listMarketplaceUsers, listStorageAccounts, readBillingDetails,
+  listLicenses, listMarketplaceUsers, listStorageAccounts, readBillingDetails, readMsp360CompanyReport,
 } from '../../../../lib/integrations/msp360/marketplace/client';
 
 function serving(body: unknown) {
@@ -12,6 +12,21 @@ function serving(body: unknown) {
 const drift = { name: 'Msp360Error', kind: 'invalid-response' };
 
 describe('MSP360 Marketplace decoders', () => {
+  it('requires both filters, verifies company membership and drops unverified money and contact fields', async () => {
+    const row = { CompanyName: 'Fixture', UserId: 'U1', Email: 'synthetic@example.invalid', TotalCost: 900 };
+    const { backup, read } = serving({ CurrentSpaceUsed: 220, AverageSpaceUsed: 200, TotalRestore: 5, StatisticBilling: [row] });
+    const scope = { month: '2026-12', companyName: 'Fixture', userIds: new Set(['u1']) };
+    await expect(readMsp360CompanyReport(backup, { ...scope, month: '' })).rejects.toMatchObject({ kind: 'configuration' });
+    await expect(readMsp360CompanyReport(backup, { ...scope, companyName: ' ' })).rejects.toMatchObject({ kind: 'configuration' });
+    expect(read).not.toHaveBeenCalled();
+    expect(await readMsp360CompanyReport(backup, scope)).toEqual({
+      requestedMonth: scope.month, reportedUsers: 1, currentBytes: 220, averageBytes: 200, restoredBytes: 5, supplierCostStatus: 'unverified',
+    });
+    expect(read).toHaveBeenCalledWith('/api/Billing', { method: 'PUT', json: { CompanyName: 'Fixture', Date: '2026-12-01T00:00:00' } });
+    await expect(readMsp360CompanyReport(backup, { ...scope, companyName: 'Other' })).rejects.toMatchObject(drift);
+    await expect(readMsp360CompanyReport(backup, { ...scope, userIds: new Set(['other']) })).rejects.toMatchObject(drift);
+  });
+
   it('treats a changed envelope or a missing join key as drift, not an empty list', async () => {
     await expect(listMarketplaceUsers(serving({ value: [] }).backup)).rejects.toMatchObject(drift);
     await expect(listMarketplaceUsers(serving([{ ID: 'u1', Company: 'A', DestinationList: null }]).backup))

@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "match": { "id": "get_msp360_license_pricing" },
+      "metadata": { "rbacResource": "billing" }
+    },
+    {
+      "match": { "id": "update_msp360_license_pricing" },
+      "metadata": { "rbacResource": "billing", "approvalRequired": true }
+    }
+  ]
+}

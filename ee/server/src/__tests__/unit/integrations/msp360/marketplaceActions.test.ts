@@ -74,6 +74,15 @@ describe('MSP360 Marketplace connection test', () => {
     expect(h.build).not.toHaveBeenCalled();
   });
 
+  it('blocks a connection test for a disabled workspace or portal user before vendor work', async () => {
+    h.flag.mockResolvedValue(false);
+    expect((await testMsp360MarketplaceConnectionAction()).success).toBe(false);
+    h.flag.mockResolvedValue(true);
+    h.user.user_type = 'client';
+    expect((await testMsp360MarketplaceConnectionAction()).success).toBe(false);
+    expect(h.build).not.toHaveBeenCalled();
+  });
+
   it('returns a sanitized message when the connection is not configured', async () => {
     h.build.mockRejectedValue(new Msp360Error('backup', 'configuration', 'Enter the MSP360 Backup API username and password.'));
     const result = await testMsp360MarketplaceConnectionAction();
@@ -117,14 +126,14 @@ describe('MSP360 Marketplace sync and coverage actions', () => {
     expect(loaded).toEqual({ success: true, data: expect.objectContaining({ canUpdate: false, connection: null }) });
     expect(h.load).toHaveBeenCalledWith({ tag: 'knex' }, 'tenant-1');
 
-    const saved = await saveMsp360MarketplaceCoverageAction({ coverage: emptyMsp360Coverage(), expectedUpdatedAt: 'x' });
+    const saved = await saveMsp360MarketplaceCoverageAction({ coverage: emptyMsp360Coverage(), expectedUpdatedAt: 'x', expectedVersion: 'v' });
     expect(saved).toEqual({ success: false, error: 'Forbidden' });
     expect(h.save).not.toHaveBeenCalled();
   });
 
   it('shows MSP360 recovery steps but hides unexpected errors', async () => {
     h.save.mockRejectedValueOnce(new Msp360MarketplaceError('coverage_conflict', 'The MSP360 coverage changed since this page loaded.'));
-    const input = { coverage: emptyMsp360Coverage(), expectedUpdatedAt: '2027-02-10T09:30:00.000Z' };
+    const input = { coverage: emptyMsp360Coverage(), expectedUpdatedAt: '2027-02-10T09:30:00.000Z', expectedVersion: 'v' };
     expect(await saveMsp360MarketplaceCoverageAction(input))
       .toEqual({ success: false, error: 'The MSP360 coverage changed since this page loaded.' });
     expect(h.save).toHaveBeenCalledWith({ tag: 'knex' }, 'tenant-1', input);
@@ -132,6 +141,7 @@ describe('MSP360 Marketplace sync and coverage actions', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     h.sync.mockRejectedValueOnce(new Error('password=hunter2'));
     expect(await syncMsp360MarketplaceNowAction()).toEqual({ success: false, error: expect.stringContaining('unexpected error') });
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('hunter2');
     consoleError.mockRestore();
   });
 });

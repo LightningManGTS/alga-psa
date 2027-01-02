@@ -39,6 +39,14 @@ const coverage: Msp360Coverage = {
 describe('MSP360 coverage columns', () => {
   const columns = msp360CoverageColumns(discovery, coverage);
 
+  it('does not add purchasable types or revive old administrative and tenant switches', () => {
+    const legacy = { ...coverage, defaults: { ...coverage.defaults, license: {
+      Desktop: true, 'RMM (per administrator)': true, 'Premium Support': true,
+    } } };
+    expect(msp360CoverageColumns(discovery, legacy)).toEqual(columns);
+    expect(columns.map(column => column.type)).not.toContain('VM Server');
+  });
+
   it('lists license types before storage, keeps saved-only types and gives colliding names their own id', () => {
     expect(columns.map(({ id, type, used }) => [id, type, used])).toEqual([
       ['license-desktop', 'Desktop', true],
@@ -126,13 +134,13 @@ describe('MSP360 coverage rows', () => {
 });
 
 describe('MSP360 sync counts', () => {
-  it('counts pools by outcome and contract line updates by error', () => {
+  it('does not count held, replayed or skipped lines as updates', () => {
     const pool = (status: string) => ({ status }) as Msp360MarketplaceSyncSummary['pools'][number];
-    const quantity = (error: string | null) => ({ error }) as Msp360MarketplaceSyncSummary['quantities'][number];
+    const quantity = (status: string) => ({ status, error: null }) as Msp360MarketplaceSyncSummary['quantities'][number];
     const summary = {
       pools: [pool('allocated'), pool('allocated'), pool('held'), pool('failed')],
       unmappedPools: [{ externalId: 'x', kind: 'license', type: 'Server', measure: 'seats' }],
-      quantities: [quantity(null), quantity(null), quantity('boom')],
+      quantities: ['applied', 'held', 'already_applied', 'skipped_contracted', 'conflict', 'failed'].map(quantity),
     } as unknown as Msp360MarketplaceSyncSummary;
 
     expect(msp360SyncCounts(summary)).toEqual({
@@ -141,8 +149,8 @@ describe('MSP360 sync counts', () => {
       skipped: 0,
       failed: 1,
       unmappedPools: 1,
-      quantitiesApplied: 2,
-      quantitiesFailed: 1,
+      quantitiesApplied: 1,
+      quantitiesFailed: 2,
     });
   });
 });

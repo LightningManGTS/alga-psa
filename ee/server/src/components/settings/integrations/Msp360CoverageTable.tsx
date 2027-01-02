@@ -50,7 +50,10 @@ type View = Msp360MarketplaceSettingsView & { canUpdate: boolean };
  * company, one switch column per license or storage type, a master switch in
  * each column heading for companies found later, and Sync now.
  */
-export default function Msp360CoverageTable({ credentialsReady }: { credentialsReady: boolean }): React.JSX.Element {
+export default function Msp360CoverageTable({ credentialsReady, onSync }: {
+  credentialsReady: boolean;
+  onSync?: () => void;
+}): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const { formatDate } = useFormatters();
   const [view, setView] = useState<View | null>(null);
@@ -224,6 +227,7 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
       disabled={busy || syncBlocked}
       onClick={() => void perform(syncMsp360MarketplaceNowAction, (data) => {
         setSummary(data);
+        if (data.completed) onSync?.();
         return null;
       })}
     >
@@ -302,7 +306,9 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
             onClick={() => {
               if (!draft) return;
               void perform(
-                () => saveMsp360MarketplaceCoverageAction({ coverage: draft, expectedUpdatedAt: connection.updatedAt }),
+                () => saveMsp360MarketplaceCoverageAction({
+                  coverage: draft, expectedUpdatedAt: connection.updatedAt, expectedVersion: connection.version,
+                }),
                 () => t('integrations.marketplace.msp360.coverage.saved', { defaultValue: 'Coverage saved.' }),
               );
             }}
@@ -327,7 +333,9 @@ export default function Msp360CoverageTable({ credentialsReady }: { credentialsR
       )}
       {summary && counts && (
         <SettingsPart title={t('integrations.marketplace.msp360.coverage.summary.title', { defaultValue: 'Last sync result' })}>
-          <Alert variant={summary.completed && runFailures.length === 0 ? 'success' : 'warning'} role="status">
+          <Alert variant={summary.completed && !counts.held && !counts.failed && !counts.quantitiesFailed
+            && !summary.quantities.some(q => q.status === 'held' || q.status === 'protected_period')
+            && !warnings.length && !runFailures.length ? 'success' : 'warning'} role="status">
             <AlertDescription>
               {summary.completed
                 ? t('integrations.marketplace.msp360.coverage.summary.complete', { defaultValue: 'Sync finished.' })

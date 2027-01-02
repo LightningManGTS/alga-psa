@@ -34,6 +34,7 @@ const licenseSchema = z.object({
   LicenseType: z.unknown().optional(),
   IsTaken: z.unknown().optional(),
   IsTrial: z.unknown().optional(),
+  DateExpired: z.unknown().optional(),
   UserID: optionalIdSchema,
 });
 
@@ -62,6 +63,7 @@ export type Msp360License = {
   licenseType: unknown;
   isTaken: unknown;
   isTrial: unknown;
+  dateExpired?: unknown;
   userId: string | null;
 };
 
@@ -114,10 +116,60 @@ export async function listLicenses(backup: Msp360BackupReader): Promise<Msp360Li
       licenseType: license.LicenseType,
       isTaken: license.IsTaken,
       isTrial: license.IsTrial,
+      dateExpired: license.DateExpired,
       userId: license.UserID,
     }));
   assertUnique(licenses.map(({ id }) => id), 'license');
   return licenses;
+}
+
+function reportDate(month: string): string {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    throw new Msp360Error('backup', 'configuration', 'Billing month must be YYYY-MM.');
+  }
+  return `${month}-01T00:00:00`;
+}
+
+// Diagnostic reads only: neither package quotas nor customer costs establish
+// provider funding, currency or statement finality. Keep them out of sync.
+export async function listMsp360PackageEvidence(backup: Msp360BackupReader) {
+  const packages = decodeList(await backup.read('/api/Packages'), z.object({
+    ID: z.number().int().safe(), Enabled: z.boolean(),
+    StorageLimit: z.number().finite().nonnegative().nullish(),
+  }), 'package list');
+  assertUnique(packages.map(row => String(row.ID)), 'package');
+  return packages.map(row => ({
+    packageId: String(row.ID), enabled: row.Enabled, configuredLimit: row.StorageLimit ?? null,
+    fundingStatus: 'unverified' as const,
+  }));
+}
+
+export async function readMsp360CompanyReport(
+  backup: Msp360BackupReader,
+  input: { companyName: string; userIds: ReadonlySet<string>; month: string },
+) {
+  const company = input.companyName.trim();
+  if (!company || !input.userIds.size) {
+    throw new Msp360Error('backup', 'configuration', 'A resolved company and its users are required for a billing report.');
+  }
+  const date = reportDate(input.month);
+  const body = await backup.read('/api/Billing', { method: 'PUT', json: { Date: date, CompanyName: company } });
+  const bytes = z.number().int().safe().nonnegative();
+  const report = z.object({
+    CurrentSpaceUsed: bytes, AverageSpaceUsed: bytes, TotalRestore: bytes,
+    StatisticBilling: z.array(z.object({ UserId: idSchema, CompanyName: z.string().trim() })),
+  }).safeParse(body);
+  if (!report.success) drift('company billing report');
+  const rows = report.data.StatisticBilling;
+  assertUnique(rows.map(row => row.UserId), 'billing user');
+  if (rows.some(row => row.CompanyName !== company || !input.userIds.has(row.UserId))) {
+    throw new Msp360Error('backup', 'invalid-response', 'MSP360 returned billing data outside the requested company.');
+  }
+  return {
+    requestedMonth: input.month, reportedUsers: rows.length, currentBytes: report.data.CurrentSpaceUsed,
+    averageBytes: report.data.AverageSpaceUsed, restoredBytes: report.data.TotalRestore,
+    supplierCostStatus: 'unverified' as const,
+  };
 }
 
 /** One user's storage for one `YYYY-MM`. The report is a filtered read sent as PUT; it changes nothing. */
@@ -126,12 +178,12 @@ export async function readBillingDetails(
   userId: string,
   month: string,
 ): Promise<Msp360BillingDetails> {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-    throw new Msp360Error('backup', 'configuration', `Billing month must be YYYY-MM, got ${month}.`);
+  if (!userId.trim()) {
+    throw new Msp360Error('backup', 'configuration', 'A user is required for billing details.');
   }
   const body = await backup.read('/api/Billing/Details', {
     method: 'PUT',
-    json: { Date: `${month}-01T00:00:00`, UserID: userId },
+    json: { Date: reportDate(month), UserID: userId },
   });
   const parsed = billingDetailsSchema.safeParse(body);
   if (!parsed.success) drift('billing details report');

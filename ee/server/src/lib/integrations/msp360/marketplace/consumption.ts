@@ -17,7 +17,7 @@ import {
   type Msp360BillingDetails,
 } from './client';
 import { msp360CompanyHasStorageCoverage, readMsp360Coverage, type Msp360Coverage } from './coverage';
-import { MSP360_MARKETPLACE_NAMESPACE, msp360MarketplaceAccountScope } from './identity';
+import { hasMsp360SecretRefs, MSP360_MARKETPLACE_NAMESPACE, msp360MarketplaceAccountScope } from './identity';
 import {
   attributeMsp360Users,
   buildMsp360MarketplaceSnapshot,
@@ -55,6 +55,7 @@ export interface Msp360ConsumptionReaderDeps {
   assertAccess?: (tenant: string) => Promise<void>;
   /** Sees the snapshot each page was cut from, so Sync now allocates exactly what the runs ingested. */
   onSnapshot?: (snapshot: Msp360MarketplaceSnapshot, context: Msp360SnapshotContext) => void;
+  onRestart?: () => void;
 }
 
 export const MSP360_SNAPSHOT_CACHE_TTL_MS = 5 * 60_000;
@@ -76,11 +77,15 @@ export async function loadMsp360MarketplaceSession(tenant: string): Promise<Msp3
   return { accountScope: msp360MarketplaceAccountScope(stored.backupUsername ?? ''), connectionVersion: version, backup };
 }
 
-async function assertMarketplaceTier(tenant: string): Promise<void> {
-  const [{ assertTenantTierAccess }, { msp360ConnectionConsumer }] = await Promise.all([
+export async function assertMsp360MarketplaceAccess(tenant: string): Promise<void> {
+  const [{ assertTenantTierAccess }, { msp360ConnectionConsumer }, bridge] = await Promise.all([
     import('server/src/lib/tier-gating/assertTierAccess'),
     import('../connectionConsumers'),
+    import('@alga-psa/billing/services/enterpriseMarketplaceBridge'),
   ]);
+  if (!bridge.isEnterpriseMarketplaceBuild() || !await bridge.isMarketplaceCoreFlagEnabled({ tenantId: tenant })) {
+    throw new Error('Marketplace is not enabled for this workspace.');
+  }
   await assertTenantTierAccess(tenant, msp360ConnectionConsumer('marketplace')!.tier);
 }
 
@@ -158,7 +163,7 @@ export function createMsp360ConsumptionReader(deps: Msp360ConsumptionReaderDeps 
   const now = deps.now ?? (() => new Date());
   const ttlMs = deps.cacheTtlMs ?? MSP360_SNAPSHOT_CACHE_TTL_MS;
   const loadSession = deps.loadSession ?? loadMsp360MarketplaceSession;
-  const assertAccess = deps.assertAccess ?? assertMarketplaceTier;
+  const assertAccess = deps.assertAccess ?? assertMsp360MarketplaceAccess;
   const cache = new Map<string, { expiresAt: number; snapshot: Promise<Msp360MarketplaceSnapshot> }>();
 
   const cachedSnapshot = (key: string, read: () => Promise<Msp360MarketplaceSnapshot>) => {
@@ -186,8 +191,9 @@ export function createMsp360ConsumptionReader(deps: Msp360ConsumptionReaderDeps 
     if (request.providerNamespace !== MSP360_MARKETPLACE_NAMESPACE) {
       throw new Error(`MSP360 Marketplace sources must use namespace ${MSP360_MARKETPLACE_NAMESPACE}.`);
     }
-    // Secret refs are not resolved here: the session reads only the shared MSP360
-    // connection secrets, so a ref pointing anywhere else can never widen access.
+    if (!hasMsp360SecretRefs(request.connection.credentialSecretRefs)) {
+      throw new MarketplaceReaderError({ code: 'invalid_credentials', message: 'MSP360 requires the shared Backup connection references.' });
+    }
     await assertAccess(request.tenant);
     const coverage = readMsp360Coverage(request.connection.config);
 
@@ -234,6 +240,7 @@ export function createMsp360ConsumptionReader(deps: Msp360ConsumptionReaderDeps 
         // Core has no checkpoint reset, so an index into a list that changed is never
         // applied; the walk starts over and this cycle stays non-authoritative.
         restarted = true;
+        deps.onRestart?.();
         logger.warn('[MSP360 Marketplace] Snapshot changed during a paged walk; restarting the stream from the beginning.', {
           tenant: request.tenant,
           connectionId: request.connection.connectionId,
