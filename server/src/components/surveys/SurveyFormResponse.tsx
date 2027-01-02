@@ -222,7 +222,7 @@ export function SurveyFormResponse({
     const mark = getRatingMark(prefilledRating, ratingConfig.type ?? 'emojis', ratingScale);
     const label = ratingConfig.labels?.[String(prefilledRating)] ?? String(prefilledRating);
     return (
-      <div className="space-y-2">
+      <div className="space-y-head">
         <div ref={ratingNoticeRef}>
           <Alert id="survey-response-prefill-notice" variant="info">
             <AlertDescription>
@@ -258,7 +258,6 @@ export function SurveyFormResponse({
         renderElement={renderElement}
         labels={{
           selectPlaceholder: t('response.selectPlaceholder', { defaultValue: 'Select an option' }),
-          datePlaceholder: t('response.datePlaceholder', { defaultValue: 'Pick a date' }),
         }}
       >
         <div className="space-y-block">

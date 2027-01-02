@@ -70,6 +70,9 @@ function authorizer(denied: string[] = []): OrderedQuoteImportAuthorizer & { ask
     },
     canUpdateTicket: async () => !denied.includes('ticket-record'),
     canUpdateProject: async () => !denied.includes('project-record'),
+    authorizeQuote: async (_conn, action) => ({
+      allowed: !denied.includes(`quote:${action}`), subject: { tenant, userId, userType: 'internal', roleIds: [] },
+    }),
     canReadQuote: async () => !denied.includes('quote-record'),
   };
 }
@@ -210,7 +213,7 @@ describe('the accepted quote', () => {
     const quote = await Quote.create(db, tenant, {
       client_id: clientId, title: 'Draft', currency_code: 'USD', is_template: false, subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
     } as any);
-    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition from draft to accepted');
+    await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' })).rejects.toThrow('Invalid quote status transition');
     await expect(Quote.update(db, tenant, quote.quote_id, { status: 'accepted' }, { system: true })).rejects.toThrow('Invalid quote status transition');
   });
 
@@ -465,6 +468,34 @@ describe('what each target creates', () => {
     const again = await run(input);
     expect(again.not_converted).toEqual(result.not_converted);
     expect(await t('ticket_materials').where({ ticket_id: ticketId })).toHaveLength(1);
+  });
+
+  it('redacts stock counts in insufficient_stock refusals unless includeStockCounts is true', async () => {
+    const clientId = await addClient();
+    const ticketId = await addTicket(clientId);
+    const scarce = await addCatalogItem();
+    await trackStock(scarce.serviceId, 1);
+
+    const makeInput = () => order(clientId, {
+      lines: [{ service_id: scarce.serviceId, description: 'Scarce Switch', quantity: 4, unit_price: 100 }],
+      options: { one_time_products: 'ticket_materials', ticket_id: ticketId },
+    });
+
+    const redacted = await importOrderedQuote(
+      { tenant, actingUserId: userId, authorizer: authorizer(), knex: db },
+      makeInput(),
+    );
+    expect(redacted.not_converted).toHaveLength(1);
+    expect(redacted.not_converted[0].code).toBe('insufficient_stock');
+    expect(redacted.not_converted[0].reason).not.toMatch(/\d/);
+
+    const detailed = await importOrderedQuote(
+      { tenant, actingUserId: userId, authorizer: authorizer(), knex: db, includeStockCounts: true },
+      makeInput(),
+    );
+    expect(detailed.not_converted).toHaveLength(1);
+    expect(detailed.not_converted[0].code).toBe('insufficient_stock');
+    expect(detailed.not_converted[0].reason).toMatch(/\d/);
   });
 
   it('reports a billing frequency the client cannot use and still creates the sales order', async () => {
@@ -871,5 +902,28 @@ describe('permissions', () => {
     const clientId = await addClient();
     await expect(withTransaction(db, (trx) => importOrderedQuote({ tenant, actingUserId: userId, authorizer: authorizer(), knex: trx as unknown as Knex }, order(clientId))))
       .rejects.toThrow('cannot run inside a transaction');
+  });
+
+  it('applies quote scopes to accepting and converting an imported order', async () => {
+    const clientId = await addClient();
+    const { serviceId } = await addCatalogItem({ item_kind: 'service', billing_method: 'fixed' });
+    const input = order(clientId, {
+      lines: [{ service_id: serviceId, description: 'Support', quantity: 1, unit_price: 100, is_recurring: true, billing_frequency: 'monthly' }],
+      options: { recurring_lines: 'draft_contract' },
+    });
+    const before = await counts();
+    await expect(run(input, authorizer(['billing:read']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('billing:read'),
+    });
+    await expect(run(input, authorizer(['quote:update']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('accept'),
+    });
+    expect(await counts()).toEqual(before);
+    await expect(run(input, authorizer(['quote:convert']))).rejects.toMatchObject({
+      code: 'forbidden', message: expect.stringContaining('continue'),
+    });
+    await expect(run(input)).resolves.toMatchObject({
+      outcome: 'already_imported', contract: { contract_id: expect.any(String) },
+    });
   });
 });

@@ -487,6 +487,28 @@ Reviewed through `47d9d106b8`. Recheck these dependencies before implementation:
   No RMM locale string failed the new sentence-case check, and the helper
   reuse audit after the merge found nothing else on the RMM branches to
   replace with a main helper.
+- **Open PR #5365 — strong-key asset matching (head `e7360cda2c`).** Merged
+  into this branch ahead of main; re-merge or drop the merge once it lands.
+  Its plan keeps unattended RMM sync off `@alga-psa/assets` and its MAC and
+  hostname resolvers. A device with no identity mapping attaches only to one
+  eligible asset in the mapped client with the same serial or physical tag.
+  MSP360 needs no call-site change: it already passes `resolvedClientId` and
+  `integrationId`, and the mapper sends the serial and never an asset tag.
+  The pipeline now takes `rmm_integrations FOR UPDATE` after MSP360's
+  company-mapping row lock. No MSP360 or generic RMM action takes those locks
+  in the reverse order. MSP360 identity reads now skip tombstoned mappings
+  (`deleted_at`), matching the pipeline, so the incremental skip and the
+  console links never act on an unlinked computer.
+- **Backup branch on #5365.** The Backup-only fallback no longer uses
+  `assetMatchResolver` (MAC and tenant-wide keys, outside the client
+  boundary). `shared/rmm/backupAssetMatcher.ts` keeps the host-name fallback
+  Backup-only computers need, because the Backup listing has no serial, but
+  filters by the mapped client in SQL. An attach is link-only and recorded
+  as `backupMatch` on the mapping; the pipeline releases it on an RMM report
+  or a deleted lifecycle, and `linkMsp360Backup` keeps one `backup_*` holder
+  per HID. Existing `resolverMatch: true` mappings need
+  `(metadata - 'resolverMatch') || '{"backupMatch":"hostname"}'` on any
+  environment that ran the earlier branch.
 
 ## Decisions
 

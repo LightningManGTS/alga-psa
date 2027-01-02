@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import { handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   useFormatArticleAudience,
@@ -63,7 +63,7 @@ export default function KBPublishingControls({
     setIsPublishing(true);
     try {
       const result = await publishArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
         toast.error(t('publishing.feedback.publishError', { defaultValue: 'Failed to publish article' }));
         return;
       }
@@ -81,7 +81,7 @@ export default function KBPublishingControls({
     setIsArchiving(true);
     try {
       const result = await archiveArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
         toast.error(t('publishing.feedback.archiveError', { defaultValue: 'Failed to archive article' }));
         return;
       }
@@ -99,7 +99,7 @@ export default function KBPublishingControls({
     setIsDeleting(true);
     try {
       const result = await deleteArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isActionPermissionError(result) || isActionMessageError(result)) {
         toast.error(t('publishing.feedback.deleteError', { defaultValue: 'Failed to delete article' }));
         return;
       }
@@ -134,7 +134,7 @@ export default function KBPublishingControls({
           transitions.push({
             action: 'submit_review',
             label: t('publishing.actions.submitForReview', { defaultValue: 'Submit for review' }),
-            icon: <Send className="w-4 h-4 mr-2" />,
+            icon: <Send className="w-4 h-4 mr-toolbar" />,
             variant: 'outline',
             targetStatus: 'review',
           });
@@ -142,7 +142,7 @@ export default function KBPublishingControls({
         transitions.push({
           action: 'publish',
           label: t('publishing.actions.publish', { defaultValue: 'Publish' }),
-          icon: <CheckCircle className="w-4 h-4 mr-2" />,
+          icon: <CheckCircle className="w-4 h-4 mr-toolbar" />,
           variant: 'default',
           targetStatus: 'published',
         });
@@ -151,7 +151,7 @@ export default function KBPublishingControls({
         transitions.push({
           action: 'publish',
           label: t('publishing.actions.approveAndPublish', { defaultValue: 'Approve & publish' }),
-          icon: <CheckCircle className="w-4 h-4 mr-2" />,
+          icon: <CheckCircle className="w-4 h-4 mr-toolbar" />,
           variant: 'default',
           targetStatus: 'published',
         });
@@ -160,7 +160,7 @@ export default function KBPublishingControls({
         transitions.push({
           action: 'archive',
           label: t('publishing.actions.archive', { defaultValue: 'Archive' }),
-          icon: <Archive className="w-4 h-4 mr-2" />,
+          icon: <Archive className="w-4 h-4 mr-toolbar" />,
           variant: 'destructive',
           targetStatus: 'archived',
         });
@@ -170,7 +170,7 @@ export default function KBPublishingControls({
         transitions.push({
           action: 'publish',
           label: t('publishing.actions.republish', { defaultValue: 'Republish' }),
-          icon: <CheckCircle className="w-4 h-4 mr-2" />,
+          icon: <CheckCircle className="w-4 h-4 mr-toolbar" />,
           variant: 'default',
           targetStatus: 'published',
         });
@@ -182,7 +182,7 @@ export default function KBPublishingControls({
       transitions.push({
         action: 'archive',
         label: t('publishing.actions.archive', { defaultValue: 'Archive' }),
-        icon: <Archive className="w-4 h-4 mr-2" />,
+        icon: <Archive className="w-4 h-4 mr-toolbar" />,
         variant: 'destructive',
         targetStatus: 'archived',
       });
@@ -193,7 +193,7 @@ export default function KBPublishingControls({
       transitions.push({
         action: 'delete',
         label: t('publishing.actions.delete', { defaultValue: 'Delete permanently' }),
-        icon: <Trash2 className="w-4 h-4 mr-2" />,
+        icon: <Trash2 className="w-4 h-4 mr-toolbar" />,
         variant: 'destructive',
         targetStatus: null,
       });
@@ -223,7 +223,7 @@ export default function KBPublishingControls({
 
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader>
         <CardTitle className="text-sm font-medium">{t('publishing.title', { defaultValue: 'Publishing' })}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-block">
@@ -236,7 +236,7 @@ export default function KBPublishingControls({
         </div>
 
         {/* Status Flow Visualization */}
-        <div className="flex items-center justify-center gap-1 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center justify-center gap-toolbar py-list-row text-xs text-muted-foreground">
           <span className={article.status === 'draft' ? 'font-bold text-gray-700' : ''}>
             {t('publishing.flow.draft', { defaultValue: 'Draft' })}
           </span>
@@ -251,7 +251,7 @@ export default function KBPublishingControls({
         </div>
 
         {/* Transition Buttons */}
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {transitions.map((transition) => (
             <Button
               id={`kb-publish-${transition.action}`}

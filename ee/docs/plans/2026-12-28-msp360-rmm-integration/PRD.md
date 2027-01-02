@@ -326,6 +326,14 @@ fits; there is no device browser.
   the mapped client. Keep its identity, inventory and RMM ownership intact.
 - Each company ingests in its own transaction, re-checking under lock that the
   mapping's client has not changed.
+- A computer with no identity mapping goes through the shared strong-key
+  matcher (`shared/rmm/strongKeyAssetMatcher.ts`, from #5365) inside that
+  transaction. The mapping's client is the only scope searched. MSP360 sends a
+  serial number and no asset tag, so only the serial can match. MSP360 is not
+  added to the matcher's `KNOWN_RMM_PROVIDERS`: every asset MSP360 syncs carries
+  `rmm_provider`/`rmm_device_id`, which already makes it ineligible. Identity
+  reads skip unlinked (tombstoned) mappings, as the shared pipeline does, so an
+  unlinked computer is re-ingested rather than skipped as unchanged.
 
 #### Endpoint mapping
 
@@ -460,12 +468,22 @@ branch still ships alone if this change is declined.
   - type parsing and `isSafeRemoteSessionUrl`.
 
   The Remote Access button also shows when only the backup link is set.
-- **Backup-only fallback.** Without a device mapping or Backup ID, use
-  `assetMatchResolver` with its default keys and available Backup data only.
-  Reuse only a unique match within the mapped client. Recheck the target
-  under lock and preserve its inventory. Create a new asset if matching is
-  unavailable, ambiguous or the target is already taken. Never use this
-  fallback for RMM reports.
+- **Backup-only fallback.** Without a device mapping or Backup ID,
+  `shared/rmm/backupAssetMatcher.ts` tries serial, asset tag, then host
+  name (asset name, `attributes.hostname`, or the reported
+  `system_info.hostname`) against assets in the mapped client only; the
+  client is a SQL predicate. Retired, archived, already backup-linked and
+  MSP360-mapped assets are ineligible; an asset another RMM manages stays
+  eligible. An ambiguous key stops the search and creates a new asset. A
+  match is a link-only attach: the mapping records `backupMatch: <key>` and
+  no asset field, extension, contact or `rmm_*` column is written. The
+  pipeline releases the attach (`deleted_at`, `unlinked`) when the RMM API
+  reports the computer or its lifecycle is deleted, and MSP360 moves the
+  `backup_*` link to the asset that then holds the HID. Unattended sync
+  never imports `@alga-psa/assets` (PR #5365). `msp360` stays out of
+  `KNOWN_RMM_PROVIDERS`, so a Backup attach does not stop another RMM's
+  strong-key match on the same asset. Never use this fallback for RMM
+  reports.
 - **Unchanged.** The following stay RMM-only:
   - refresh, reboot and scripts;
   - the RMM vitals panel;

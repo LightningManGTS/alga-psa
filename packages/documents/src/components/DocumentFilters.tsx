@@ -170,7 +170,7 @@ export default function DocumentFilters({
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-label">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-toolbar">
               <Eye className="w-3.5 h-3.5" />
               {t('documents.filters.clientVisibilityLabel', 'Client visibility')}
             </span>
@@ -202,7 +202,7 @@ export default function DocumentFilters({
                 updated_at_start: date ? date.toISOString().split('T')[0] : ''
               })
             }
-            placeholder={t('documents.filters.startDatePlaceholder', 'Select start date')}
+            label={t('documents.filters.updatedStartLabel', 'Updated date start')}
             className="w-full"
           />
         </div>
@@ -219,7 +219,7 @@ export default function DocumentFilters({
                 updated_at_end: date ? date.toISOString().split('T')[0] : ''
               })
             }
-            placeholder={t('documents.filters.endDatePlaceholder', 'Select end date')}
+            label={t('documents.filters.updatedEndLabel', 'Updated date end')}
             className="w-full"
           />
         </div>
@@ -244,7 +244,8 @@ export default function DocumentFilters({
               }}
               className="flex-1"
             />
-            <button
+            <Button
+              id="document-filters-sort-order"
               onClick={() => {
                 const newOrder = filters.sortOrder === 'asc' ? 'desc' : 'asc';
                 onFiltersChange({
@@ -252,7 +253,8 @@ export default function DocumentFilters({
                   sortOrder: newOrder
                 });
               }}
-              className="p-2 border border-gray-300 rounded-md hover:bg-gray-50"
+              variant="outline"
+              size="icon"
               title={sortTooltip(filters.sortBy, filters.sortOrder)}
             >
               {filters.sortOrder === 'asc' ? (
@@ -260,7 +262,7 @@ export default function DocumentFilters({
               ) : (
                 <ArrowDown className="h-4 w-4" />
               )}
-            </button>
+            </Button>
           </div>
         </div>
 
