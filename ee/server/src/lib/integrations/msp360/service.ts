@@ -510,7 +510,7 @@ export async function refreshMsp360Host(
           alga_entity_type: 'asset',
           alga_entity_id: assetId,
           external_entity_id: hid,
-        }).first('id', 'metadata');
+        }).whereNull('deleted_at').first('id', 'metadata');
         if (!externalMapping) return;
         const metadata = externalMapping.metadata && typeof externalMapping.metadata === 'object'
           ? externalMapping.metadata as Record<string, unknown>
@@ -572,7 +572,7 @@ async function retireMsp360Backup(
   const identity = await db.table('tenant_external_entity_mappings').where({
     integration_type: MSP360_PROVIDER, alga_entity_type: 'asset', alga_entity_id: assetId,
     external_entity_id: hid, external_realm_id: mapping.external_organization_id,
-  }).forUpdate().first('id', 'metadata');
+  }).whereNull('deleted_at').forUpdate().first('id', 'metadata');
   if (identity?.metadata?.isBackupAgent !== true) return false;
   await db.table('tenant_external_entity_mappings').where({ id: identity.id }).update({
     metadata: { ...identity.metadata, isBackupAgent: false },
@@ -591,6 +591,8 @@ async function loadMsp360DeviceState(
       alga_entity_type: 'asset',
       ...(externalEntityId ? { external_entity_id: externalEntityId } : {}),
     })
+    // An unlinked (tombstoned) identity is not a previous state; the shared pipeline re-links it.
+    .whereNull('deleted_at')
     .select('alga_entity_id', 'external_entity_id', 'metadata');
   return new Map(rows.map((row) => {
     const metadata = row.metadata && typeof row.metadata === 'object'
@@ -668,7 +670,7 @@ async function syncMsp360SoftwareRotation(input: {
           alga_entity_type: 'asset',
           alga_entity_id: candidate.assetId,
           external_entity_id: candidate.report.hid,
-        }).first('id', 'metadata');
+        }).whereNull('deleted_at').first('id', 'metadata');
         if (!mapping) return;
         const metadata = mapping.metadata && typeof mapping.metadata === 'object'
           ? mapping.metadata as Record<string, unknown>

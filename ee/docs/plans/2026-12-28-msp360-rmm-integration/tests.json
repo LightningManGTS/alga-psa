@@ -246,7 +246,7 @@
   {
     "id": "T028",
     "slice": "S1",
-    "description": "Backup-only mode and console links: sync without an RMM token imports Backup computers with no Agent API call; a Backup-only computer imports alongside RMM hosts with agent flags; refresh works for a Backup-only computer and refuses one neither API describes; alerts return no events without an RMM client; the settings test is enabled without a token. Each console link appears only for the agent sync detected and uses the HID as MSP360 published it.",
+    "description": "Backup-only mode and console links: sync without an RMM token imports Backup computers with no Agent API call; a Backup-only computer imports alongside RMM hosts with agent flags; refresh works for a Backup-only computer and refuses one neither API describes; alerts return no events without an RMM client; the settings test is enabled without a token. Each console link appears only for the agent sync detected and uses the HID as MSP360 published it. An unlinked identity mapping offers no console link, refuses refresh, and is re-ingested rather than skipped as unchanged.",
     "implemented": true,
     "featureIds": ["F029", "F015", "F016"]
   }
