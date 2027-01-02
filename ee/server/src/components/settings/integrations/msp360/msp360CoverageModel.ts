@@ -1,3 +1,4 @@
+import type { ListColumnCatalog } from '@alga-psa/types';
 import type {
   Msp360CompanyCoverage,
   Msp360Coverage,
@@ -125,17 +126,40 @@ export function msp360CoverageColumns(
   return columns;
 }
 
-/** A user's choice wins; otherwise a column is visible when its type was used. */
-export function msp360CoverageColumnVisibility(
+/**
+ * The columns for `ListViewMenu`. The company stays first; a type nobody used on the last sync
+ * starts hidden. The order is the table's own: licenses, then storage, each by name.
+ */
+export function msp360CoverageColumnCatalog(
   columns: readonly Msp360CoverageColumn[],
-  overrides: Readonly<Record<string, boolean>>,
+  labelOf: (column: Msp360CoverageColumn) => string,
+): ListColumnCatalog {
+  return {
+    namespace: 'msp/integrations',
+    fixedOrder: true,
+    columns: [
+      { id: MSP360_COVERAGE_COMPANY_COLUMN_ID, labelKey: '', label: '', fixed: 'first' },
+      ...columns.map((column) => ({ id: column.id, labelKey: '', label: labelOf(column), hiddenByDefault: !column.used })),
+    ],
+  };
+}
+
+/**
+ * What to store of a column choice: only the columns set apart from their default, so a type
+ * that comes into use later still shows. Choices for types not listed now are kept.
+ */
+export function msp360CoverageColumnOverrides(
+  catalog: ListColumnCatalog,
+  previous: Readonly<Record<string, boolean>>,
+  visibility: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
-  const visibility: Record<string, boolean> = { [MSP360_COVERAGE_COMPANY_COLUMN_ID]: true };
-  for (const column of columns) {
-    const override = overrides[column.id];
-    visibility[column.id] = typeof override === 'boolean' ? override : column.used;
+  const listed = new Set(catalog.columns.map((column) => column.id));
+  const overrides = Object.fromEntries(Object.entries(previous).filter(([id]) => !listed.has(id)));
+  for (const column of catalog.columns) {
+    const shown = visibility[column.id];
+    if (!column.fixed && typeof shown === 'boolean' && shown === Boolean(column.hiddenByDefault)) overrides[column.id] = shown;
   }
-  return visibility;
+  return overrides;
 }
 
 export function msp360CoverageRows(

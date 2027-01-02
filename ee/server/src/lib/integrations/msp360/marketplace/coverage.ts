@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { canonicalJsonStringify } from '../../marketplace/fingerprint';
 import { isMsp360CustomerLicense } from './licenseCatalog';
 
 /**
@@ -83,17 +84,9 @@ export function mergeMsp360DiscoveredCoverage(
   return { coverage: { ...coverage, companies }, addedCompanyIds };
 }
 
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical((value as Record<string, unknown>)[key])]));
-  }
-  return value;
-}
-
 /** Recorded on each allocation so an invoice explanation can name the toggles it used. */
 export function msp360CoverageVersion(coverage: Msp360Coverage): string {
-  return createHash('sha256').update(JSON.stringify(canonical(coverage))).digest('hex').slice(0, 16);
+  return createHash('sha256').update(canonicalJsonStringify(coverage)).digest('hex').slice(0, 16);
 }
 
 /**

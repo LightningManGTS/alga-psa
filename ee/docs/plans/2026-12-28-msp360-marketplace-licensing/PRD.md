@@ -16,7 +16,7 @@
   Recheck the core and AMP version on integration. This is not a live provider
   announcement.
 - **Revision (coverage and storage):** per-company coverage toggles with master
-  defaults, usage-driven columns with a Columns picker, storage split by
+  defaults, usage-driven columns with a column picker, storage split by
   storage type with current and monthly measures in whole decimal GB rounded
   up, and an optional auto-bind branch. Rechecked against core `027f754f0c`.
   See [Per-company coverage card](#per-company-coverage-card),
@@ -153,17 +153,23 @@ as a component and stays unreachable until the card is mounted.
   default only when at least one company uses that type: it holds a license
   row of that `LicenseType`, or it has a destination on that storage type,
   even at zero bytes. Unused columns are hidden, but their toggles and
-  masters are kept. A "Columns" dropdown follows
-  the Bucket hours report in
-  `packages/billing/src/components/billing-dashboard/reports/ContractReports.tsx`:
-  - one checkbox per column, with "Reset to default columns";
-  - user choices override the usage defaults and are saved per user through
+  masters are kept. Column choice uses the shared list **View** menu
+  (`ListViewMenu` from `@alga-psa/list-views`, columns only, as on the
+  Projects list), which replaced the hand-built Columns dropdown modelled on
+  the Bucket hours report once main's `ui-list-view-control` lint rule
+  landed:
+  - the catalog has the company column fixed first and one column per type,
+    with `hiddenByDefault` for unused types and `fixedOrder`, so there are no
+    move handles; an unused type's label adds "not in use";
+  - per user, only the columns set apart from their default are saved through
     `useUserPreference` (`@alga-psa/user-composition/hooks`) with a
-    `localStorageKey` and a 300 ms debounce;
-  - the table uses the DataTable `columnVisibility` prop;
-  - ids: `msp360-marketplace-columns-trigger`,
-    `msp360-marketplace-column-toggle-<column>` and
-    `msp360-marketplace-columns-reset`.
+    `localStorageKey` and a 300 ms debounce, so a type that comes into use
+    later still shows by default;
+  - going back to the default means switching the column back; there is no
+    separate reset action;
+  - the table uses the DataTable `columnVisibility` and `columnOrder` props;
+  - ids: `msp360-marketplace-coverage-view-picker` (trigger
+    `…-trigger`, checkboxes `…-column-<column>`).
 - **Storage of toggle state.** Keep it in the core marketplace connection
   `config` JSON under one provider key, such as `msp360Coverage` with
   `version`, `defaults`, per-company `license` and `storage` maps and
@@ -203,7 +209,7 @@ it unwired or guessing at core behaviour.
 | Product card (Backup credentials, Save, Test) | shipped — `Msp360MarketplaceSettings.tsx` | — |
 | List entry (id, title, mark, lazy load, Enterprise gate) | shipped — `MSP360_MARKETPLACE_CARD` | nothing imports it yet |
 | Space under the card | shipped — optional `children` slot | core passes its sources panel there |
-| Coverage table (toggles, masters, Columns picker) | shipped inside the card | reachable only once the card is mounted |
+| Coverage table (toggles, masters, column picker) | shipped inside the card | reachable only once the card is mounted |
 | Sync now (readers, allocation, quantity apply) | shipped inside the card | — |
 | Connection and source setup | shipped — the first Sync now provisions them through core `createMarketplaceConnectionAndSources` after its own sign-in check | core panels pause, retry and disconnect them |
 | Provider registration so `msp360` is selectable | shipped — idempotent `registerMsp360MarketplaceProvider(registry)`, called by Sync now | core bootstrap calls it once in the settings and job processes |
@@ -250,7 +256,7 @@ responsibilities, not one mandatory file per row.
 | `.../marketplace/coverage.ts` | Read, validate and save the `msp360Coverage` connection config; give newly discovered companies the masters; keep the last discovery under `msp360Discovery` | Only through core `updateMarketplaceConnectionConfig`; no table, no direct config SQL |
 | `.../marketplace/partitionResolver.ts` | MSP360 `MarketplaceIdentityPartitionResolver`: per company and type allocations gated by coverage, storage rounded up to whole GB | Implements the core seam; writes through `recordPoolAllocationOutcomes`, never contract tables |
 | `.../marketplace/sync.ts`, `settings.ts`, `syncStrategy.ts` | Sync now orchestration (runs, discovery, allocation, quantity apply), the card's coverage load/save, and the unregistered scheduler entry point | Every core call is injectable for unit tests; quantities only through core `applyMarketplaceContractItemQuantity` |
-| `ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx` | Coverage toggles, masters and Columns picker inside the MSP360 card | Reuses DataTable, `useUserPreference` and the Bucket hours picker pattern |
+| `ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx` | Coverage toggles, masters and column picker inside the MSP360 card | Reuses DataTable, `useUserPreference` and the shared `ListViewMenu` |
 | `ee/server/src/lib/integrations/marketplace/` | Existing registry, operations, runner, evidence repository, coverage and downstream services | Use public exports; keep vendor logic out of core |
 | `packages/emulators/msp360/` | Extend RMM emulator with deterministic reports and controls | No provider runtime dependency on emulator code |
 | `ee/server/src/__tests__/integration/` | Adapter factory harness, wire and migrated-DB proof | Test-only injected dependencies; never enabled by tenant config |
@@ -853,7 +859,7 @@ fixture work before readers. S0 blocks live claims, not offline development.
 | S5b | S2, S3 | Conformance mode map, real migrated PostgreSQL, lifecycle and failure injection in existing CI lanes. No live credentials |
 | S6 | S5b | Real operations → runner → subject mappings → funding → binding → reconciliation → invoice/portal proof, including blocked paths, correction and tenant transfer. Ships Sync now and the unregistered `msp360MarketplaceSyncStrategy` |
 | S7 | S6, S0 for each enabled capability | Operator runbook, guide, parity ledger, rollback drill and status of any unverified behavior. No live label for emulator-only work |
-| S8 | S1, S3 | Coverage card: per-company license and storage type toggles, masters for new companies and new columns, usage-driven column defaults, Columns picker with per-user preference, config stored through core `updateMarketplaceConnectionConfig`. Ships inside the unmounted card |
+| S8 | S1, S3 | Coverage card: per-company license and storage type toggles, masters for new companies and new columns, usage-driven column defaults, column picker with per-user preference, config stored through core `updateMarketplaceConnectionConfig`. Ships inside the unmounted card |
 | S9 | S3, S4, S8 | Storage by type: Users destinations + Accounts classification for current, gated Billing/Details fan-out for monthly, MSP360 partition resolver allocating whole GB rounded up for covered companies. S6 depends on S9 for storage |
 | S10 | S6, S8 — **separate optional branch** | Auto-bind: switch off by default, single-candidate binding through core `createContractItemBinding`, never overrides a manual binding. Vetoable without affecting S1–S9 |
 
@@ -886,7 +892,7 @@ change RMM credentials, health, company membership or alert outcomes.
 | License reconciliation | 40 paid = 20 A + 16 B + 4 available; 5 additional trials never enter capacity. Unmapped variant retains a separate unallocated share | MF02, MF03 |
 | Release and replay | One dated change A 20→19; B stays 16; available 4→5; paid stays 40. No duplicate change or backdated first observation | MF07, MF10 |
 | Reporting | Daily and monthly usage never added. Company totals reconcile to the control, unrelated report excluded. Verified compatible storage proof or explicit hold | MF04–MF06, MF10 |
-| Coverage and columns | Only covered, mapped companies are allocated; excluded shares stay visible once. A new company takes the masters; an existing one does not change. Unused types are hidden by default, a user's Columns choice wins and survives reload, reset restores usage defaults | MF15 |
+| Coverage and columns | Only covered, mapped companies are allocated; excluded shares stay visible once. A new company takes the masters; an existing one does not change. Unused types are hidden by default, a user's column choice wins and survives reload, and switching a column back to its default stores nothing for it | MF15 |
 | Storage by type and whole GB | Per-type current and monthly allocations round up once (1 byte → 1 GB, explicit 0 → 0, missing → held). Rows on accounts missing from `GET /api/Accounts` stay unclassified and are never allocated. A binding bills only its chosen measure; a `TB` service is held as `unit_mismatch`. Billing/Details calls only for covered companies | MF15, MF16 |
 | Auto-bind branch | Off: no binding is created. On: exactly one candidate line is bound once; zero or several are listed; a manual binding or unbind is never overridden; storage binds monthly, or current when monthly is unavailable | MF16 |
 | Interrupted walk | Last successful page retained; resume on identical data or controlled reset on drift. No inferred removal or billing from partial evidence | MF07, MF08 |

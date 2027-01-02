@@ -2477,13 +2477,16 @@
         "callbackUri": "URI de rappel de la boîte aux lettres",
         "complete": {
           "consentDone": "Votre administrateur Microsoft 365 a donné son approbation. Vous pouvez maintenant connecter une boîte aux lettres.",
+          "consentDoneCalendar": "Approuvé par votre administrateur Microsoft 365. Vous pouvez maintenant connecter une boîte aux lettres ou un calendrier.",
           "consentPending": "Un administrateur Microsoft 365 de votre organisation doit approuver l'accès avant que les boîtes aux lettres puissent se connecter.",
+          "consentPendingCalendar": "Un administrateur Microsoft 365 de votre organisation doit approuver l'accès avant que les boîtes aux lettres et les calendriers puissent se connecter.",
           "profileCreated": "Microsoft email profile created and bound",
           "ready": "Microsoft est prêt",
           "waiting": "En attente de l'approbation de l'administrateur"
         },
         "consent": {
           "confirmedDescription": "L'application Microsoft est prête pour l'autorisation de la boîte aux lettres.",
+          "confirmedDescriptionCalendar": "L'application Microsoft est prête pour l'autorisation des boîtes aux lettres et des calendriers.",
           "confirmedTitle": "Consentement administrateur confirmé",
           "url": "URL de consentement administrateur",
           "urlLabel": "URL de consentement",
@@ -2491,6 +2494,7 @@
         },
         "copied": "{{label}} copié",
         "description": "Choisissez comment AlgaPSA se connecte à Microsoft. Vous connecterez les boîtes aux lettres séparément.",
+        "descriptionCalendar": "Choisissez comment AlgaPSA se connecte à Microsoft. Vous connecterez les boîtes aux lettres et les calendriers séparément.",
         "errors": {
           "automated": "Impossible de démarrer la création automatisée de l'application Microsoft.",
           "generic": "La configuration de l'e-mail Microsoft n'a pas abouti.",
@@ -2551,6 +2555,11 @@
           "description": "Connectez Microsoft 365 avec l'application fournie par AlgaPSA. Aucun enregistrement d'application Entra n'est requis.",
           "readyDescription": "L'application Microsoft est approuvée et prête pour la connexion à la boîte aux lettres.",
           "connectAction": "Connecter une boîte aux lettres →",
+          "suppliedTitle": "Microsoft est prêt à être connecté",
+          "suppliedReadyDescriptionCalendar": "L'application Microsoft fournie par AlgaPSA est approuvée. Vous pouvez l'utiliser pour connecter des boîtes aux lettres et des calendriers Outlook.",
+          "connectCalendarAction": "Connecter un calendrier →",
+          "approveCalendarAction": "Approuver l'accès au calendrier",
+          "approveCalendarHint": "Utilisez « Approuver l'accès au calendrier » si votre administrateur Microsoft a approuvé cette application avant l'ajout du calendrier.",
           "unavailableTitle": "Les identifiants Microsoft de la plateforme ne sont pas disponibles",
           "unavailableDescription": "Ce déploiement nécessite une application gérée par votre organisation. Utilisez la configuration avancée ci-dessous pour en ajouter une."
         },
@@ -5134,7 +5143,54 @@
           "title": "Le package d'application Teams est obsolète",
           "warning": "Votre package d'application Teams est obsolète — régénérez-le et téléversez-le à nouveau.",
           "regenerate": "Régénérer le package",
-          "regenerating": "Régénération..."
+          "regenerating": "Régénération...",
+          "brandingWarning": "L'image de marque de l'application a changé après la génération du dernier package. Régénérez le package et téléversez-le à nouveau dans Teams, sinon Teams continue d'afficher l'ancien nom, l'ancienne icône et l'ancienne couleur."
+        },
+        "branding": {
+          "title": "Image de marque de l'application",
+          "description": "Affichez l'application Teams sous votre propre nom, avec votre icône et votre couleur. L'éditeur et les liens vers la confidentialité et les conditions restent ceux d'AlgaPSA.",
+          "enabled": {
+            "label": "Utiliser mon image de marque",
+            "help": "Si cette option est désactivée, Teams affiche AlgaPSA. Vos valeurs sont conservées.",
+            "notConfigured": "Enregistrez d'abord la configuration Teams ci-dessus."
+          },
+          "name": {
+            "label": "Nom de l'application",
+            "help": "{{used}} caractères sur {{max}}. Utilisé pour l'application, son onglet et les textes du bot."
+          },
+          "color": {
+            "label": "Couleur d'accentuation",
+            "help": "Teams peut l'afficher derrière l'icône."
+          },
+          "icon": {
+            "label": "Icône",
+            "help": "Une image carrée d'au moins 192 x 192 pixels convient le mieux. PNG, JPEG, GIF, WebP ou SVG, 5 Mo maximum.",
+            "tenantLogo": "Logo du tenant",
+            "upload": "Image téléversée",
+            "default": "Icône AlgaPSA",
+            "choose": "Choisir une image",
+            "unavailable": "L'icône enregistrée est illisible, le package utilise donc l'icône AlgaPSA. Choisissez à nouveau l'icône.",
+            "outlineFallback": "Teams a aussi besoin d'une petite icône blanche sur fond transparent. Elle ne peut pas être créée à partir de cette image, une simple bulle est donc utilisée à cet endroit. Un logo à fond transparent évite ce problème."
+          },
+          "preview": {
+            "label": "Aperçu",
+            "icon": "Icône de l'application",
+            "outline": "Petite icône de l'application"
+          },
+          "reset": "Rétablir l'image de marque du tenant",
+          "save": "Enregistrer l'image de marque",
+          "saved": "Image de marque Teams enregistrée.",
+          "errors": {
+            "load": "Échec du chargement de l'image de marque Teams",
+            "save": "Échec de l'enregistrement de l'image de marque Teams",
+            "icon": "Échec de la lecture de l'image",
+            "nameRequired": "Saisissez un nom.",
+            "nameTooLong": "Teams accepte {{max}} caractères au maximum. Raccourcissez le nom.",
+            "color": "Saisissez une couleur au format #RRGGBB.",
+            "iconTooLarge": "L'image est trop volumineuse. Utilisez une image de 5 Mo maximum.",
+            "iconUnsupported": "Ce fichier ne peut pas être utilisé. Choisissez une image PNG, JPEG, GIF, WebP ou SVG.",
+            "iconMissing": "L'image de marque de votre tenant ne contient plus de logo. Choisissez une autre icône."
+          }
         }
       },
       "unavailable": {
@@ -6221,7 +6277,7 @@
           "loading": "Chargement de la couverture…",
           "loadError": "Impossible de charger la couverture MSP360.",
           "syncCredentials": "Enregistrez les identifiants de l’API de sauvegarde ci-dessus avant de synchroniser.",
-          "notSetUp": "Rien n’a encore été synchronisé. Sélectionnez Synchroniser maintenant pour trouver les entreprises, types de licence et stockages MSP360. Tous les interrupteurs sont désactivés au départ.",
+          "notSetUp": "Rien n’a encore été synchronisé. Sélectionnez « Synchroniser maintenant » pour trouver les entreprises, types de licence et stockages MSP360. Tous les interrupteurs sont désactivés au départ.",
           "noRmm": "MSP360 RMM n’est pas configuré : aucune entreprise MSP360 n’est donc liée à un client. Rien n’est facturé tant que chaque entreprise n’est pas mappée dans l’intégration MSP360 RMM.",
           "readOnly": "Vous pouvez consulter la couverture, mais pas la modifier.",
           "noCompanies": "La dernière synchronisation n’a trouvé aucune entreprise MSP360.",
@@ -6238,10 +6294,8 @@
           "masterLabel": "Activer {{type}} pour les entreprises trouvées plus tard",
           "cellLabel": "Facturer {{type}} pour {{company}}",
           "columns": {
-            "trigger": "Colonnes",
-            "title": "Colonnes",
-            "reset": "Rétablir les colonnes par défaut",
-            "unused": "non utilisé"
+            "label": "{{type}} ({{kind}})",
+            "unusedLabel": "{{type}} ({{kind}}, non utilisé)"
           },
           "syncNow": "Synchroniser maintenant",
           "save": "Enregistrer la couverture",
@@ -6269,7 +6323,7 @@
             "allocated": "Pools appliqués",
             "held": "Pools conservant leur dernière valeur",
             "failed": "Pools en échec",
-            "unmappedPools": "Pools sans produit Marketplace",
+            "unmappedPools": "Pools sans produit marketplace",
             "quantities": "Lignes de contrat mises à jour",
             "warnings": "Avertissements",
             "runFailed": "{{stream}} : {{message}}"
@@ -6277,8 +6331,8 @@
           "warnings": {
             "no_rmm_integration": "MSP360 RMM n’est pas configuré : aucune utilisation n’a pu être attribuée à un client.",
             "run_truncated": "{{streamKey}} s’est arrêté à la limite de pages : certains enregistrements n’ont pas été lus.",
-            "snapshot_changed_between_streams": "Les données MSP360 ont changé pendant la lecture ({{snapshots}} versions). Sélectionnez à nouveau Synchroniser maintenant.",
-            "unknown_pool_mapping": "Un mappage de produit Marketplace pointe vers un pool que MSP360 ne signale plus : {{externalId}}.",
+            "snapshot_changed_between_streams": "Les données MSP360 ont changé pendant la lecture ({{snapshots}} versions). Sélectionnez à nouveau « Synchroniser maintenant ».",
+            "unknown_pool_mapping": "Un mappage de produit marketplace pointe vers un pool que MSP360 ne signale plus : {{externalId}}.",
             "license_pool_held": "{{licenseType}} conserve ses nombres de postes précédents, car MSP360 ne l’a pas signalé entièrement.",
             "license_types_incomplete": "{{licenseType}} conserve ses nombres de postes précédents, car MSP360 n’a pas listé tous les types de licence.",
             "license_seats_unattributed": "Postes {{licenseType}} attribués à aucune entreprise : {{seats}}. Ils n’ont pas été facturés.",

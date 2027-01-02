@@ -129,7 +129,7 @@ export function Msp360ConnectionFields({
         defaultValue: 'A token is saved. Leave blank to keep it.',
       }) : undefined}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Input
           id="msp360-rmm-token"
           type={showSecrets ? 'text' : 'password'}
@@ -137,7 +137,7 @@ export function Msp360ConnectionFields({
           autoCapitalize="none"
           spellCheck={false}
           containerClassName="flex-1"
-          className="font-mono"
+          className="font-code"
           value={draft.rmmToken}
           onChange={event => update({ rmmToken: event.target.value })}
           disabled={disabled}
@@ -170,7 +170,7 @@ export function Msp360ConnectionFields({
           defaultValue: 'A password is saved. Leave blank to keep it.',
         }) : undefined}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Input
             id="msp360-backup-password"
             type={showSecrets ? 'text' : 'password'}

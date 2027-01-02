@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { normalizeListColumns } from '@alga-psa/list-views/lib/listColumns';
 import type { Msp360Coverage, Msp360Discovery } from '../../../../lib/integrations/msp360/marketplace/coverage';
 import type { Msp360MarketplaceSyncSummary } from '../../../../lib/integrations/msp360/marketplace/sync';
 import {
   msp360CoverageCell,
-  msp360CoverageColumnVisibility,
+  msp360CoverageColumnCatalog,
+  msp360CoverageColumnOverrides,
   msp360CoverageColumns,
   msp360CoverageEqual,
   msp360CoverageMaster,
@@ -58,15 +60,32 @@ describe('MSP360 coverage columns', () => {
     ]);
   });
 
-  it('shows used types by default, hides unused ones, and lets the user override either', () => {
-    expect(msp360CoverageColumnVisibility(columns, {})).toMatchObject({
+  it('starts unused types hidden, keeps the company first and lets the user override either', () => {
+    const catalog = msp360CoverageColumnCatalog(columns, (column) => `${column.type}/${column.kind}`);
+    expect(catalog).toMatchObject({ namespace: 'msp/integrations', fixedOrder: true });
+    expect(catalog.columns[0]).toMatchObject({ id: 'company', fixed: 'first' });
+    expect(catalog.columns.find((column) => column.id === 'license-desktop'))
+      .toMatchObject({ label: 'Desktop/license', hiddenByDefault: false });
+
+    expect(normalizeListColumns(catalog.columns).columnVisibility).toMatchObject({
       company: true,
       'license-desktop': true,
       'license-sql-server': false,
       'storage-wasabi': false,
     });
-    expect(msp360CoverageColumnVisibility(columns, { 'storage-wasabi': true, 'license-desktop': false, company: false }))
+    const overrides = { 'storage-wasabi': true, 'license-desktop': false, company: false };
+    expect(normalizeListColumns(catalog.columns, { columnVisibility: overrides }).columnVisibility)
       .toMatchObject({ company: true, 'storage-wasabi': true, 'license-desktop': false });
+  });
+
+  it('stores only columns set apart from their default and keeps choices for types not listed now', () => {
+    const catalog = msp360CoverageColumnCatalog(columns, (column) => column.type);
+    expect(msp360CoverageColumnOverrides(catalog, { 'license-gone': true, 'license-desktop': false }, {
+      company: true,
+      'license-desktop': true,
+      'license-sql-server': false,
+      'storage-wasabi': true,
+    })).toEqual({ 'license-gone': true, 'storage-wasabi': true });
   });
 });
 

@@ -219,7 +219,7 @@
   {
     "id": "T032",
     "slice": "S8",
-    "description": "MF15: default columns are FixtureSeat, BackblazeB2, AmazonS3 and LocalFS, with Azure and FixtureServer hidden. A user's Columns choice survives reload, does not affect another user, and Reset restores usage defaults. New Azure usage makes it visible by default; hidden columns keep their toggles. Check the picker ids.",
+    "description": "MF15: default columns are FixtureSeat, BackblazeB2, AmazonS3 and LocalFS, with Azure and FixtureServer hidden. A user's View menu column choice survives reload, does not affect another user, and switching it back restores the usage default. New Azure usage makes it visible by default; hidden columns keep their toggles. Check the picker ids.",
     "implemented": false,
     "featureIds": ["F029"]
   },

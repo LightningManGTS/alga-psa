@@ -93,9 +93,10 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Left to the core, anticipated only.** The supported-marketplace list and
   selector, the page that hosts the card, the connection and source records,
   Disconnect, and provider registration are upstream work that has not landed.
-  This slice writes no code for them and wires nothing up: no production file
-  imports `MSP360_MARKETPLACE_CARD`, so the card is deliberately unreachable in
-  the shipped UI until the core list exists. The seams it does rely on are the
+  This slice writes no code for them. The only production import of
+  `MSP360_MARKETPLACE_CARD` is the flagged developer door (see the 2027-01-03
+  notes), so the card stays unreachable in the shipped UI until the core list
+  exists. The seams it does rely on are the
   `children` slot, the lazy card entry, and the shared connection consumer, so
   the core should need one registration plus its sources panel as `children`.
   If adoption needs more, that is a core seam gap to raise in review, not a
@@ -103,21 +104,20 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
   such as a Backup-only product, slots in the same way: add a consumer to
   `connectionConsumers.ts`, a card and a list entry.
 - **No core UI edits.** `MarketplaceIntegrationSettings.tsx`, its "Add
-  connection" dialog and the generic connection routes are untouched; the flat
-  connection list still behaves as before. No test asserts the card is
-  reachable from a page, because that page does not exist yet.
+  connection" dialog and the generic connection routes are untouched apart
+  from the developer door wrapper on its default export; the flat connection
+  list still behaves as before. No test asserts the card is reachable from a
+  page other than through the door, because that page does not exist yet.
 - **Locale.** Card labels live under `integrations.marketplace.msp360.*` in all
   ten locales; the shared form's labels stay under
   `integrations.msp360.connection.*`.
 - **Coverage table (S8).** It renders inside the card under the Connection
   section and above `children`, so it stays unreachable with the card. Rows
   are companies, columns are license types and storage types, cells and
-  column masters are toggles, and the Columns dropdown copies the Bucket hours
-  report: `ContractReports.tsx` lines ~104–105 (preference key), ~385–445
-  (options with `defaultVisible`, user overrides win) and ~978–1048
-  (DropdownMenu, `Checkbox` with `skipRegistration`, `Settings2` and
-  `RotateCcw` icons, reset, `DataTable columnVisibility`). State is saved to
-  the core connection `config.msp360Coverage`; column visibility is a
+  column masters are toggles. The column picker first copied the Bucket hours
+  report (`ContractReports.tsx` DropdownMenu with checkboxes and a reset); it
+  now uses the shared list View menu, see the 2027-01-02 notes. State is
+  saved to the core connection `config.msp360Coverage`; column visibility is a
   per-user preference, not connection config.
 
 ## Implementation Notes (2026-12-30) — coverage and Sync now (S8 backend)
@@ -181,11 +181,10 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
 - **Columns.** License types come first, then storage types, taken from the
   last discovery plus any type that exists only in saved coverage. A
   license and a storage type with the same name get separate ids. Types in
-  use show by default. The Columns menu keeps per-user overrides through
+  use show by default. The View menu keeps per-user overrides through
   `useUserPreference` under
-  `integrations.marketplace.msp360.coverage.columnVisibility`, as in the
-  Bucket hours report. A hidden column keeps its switches and master, and
-  Reset clears the overrides.
+  `integrations.marketplace.msp360.coverage.columnVisibility`. A hidden
+  column keeps its switches and master.
 - **Switches.** Cells are read-only for unmapped companies and for users
   without system settings update. A master changes only the defaults. A
   company with no saved entry gets a copy of the masters when one of its
@@ -205,6 +204,82 @@ billing, package catalog or raw Agent stats. No vendor changes are required.
   every warning code, stream key and measure label in each locale. All run in
   `ee/server/vitest.unit.config.ts`. T031 and T032 stay open until the MF15
   run on a migrated database covers two users, reloads and real allocations.
+
+## Implementation Notes (2027-01-02) — main merge, lint and helper reuse
+
+- **Why.** Main added the `ui-list-view-control`, `ui-settings-spacing` and
+  DataTable column-kind lint rules plus the sentence-case locale check. After
+  merging main through `feature/msp360-emulator-connector`, the coverage
+  table had 6 lint errors, the card 1, and 8 locales failed the
+  sentence-case check on 4 strings each (`af` on 2).
+- **Column picker.** The hand-built DropdownMenu with checkboxes and a reset
+  is replaced by the shared `ListViewMenu` (columns only, `fixedOrder`, as
+  `ProjectViewMenu.tsx` does). `msp360CoverageColumnCatalog` builds the
+  `ListColumnCatalog` (company fixed first, unused types `hiddenByDefault`);
+  `normalizeListColumns` resolves visibility; and
+  `msp360CoverageColumnOverrides` stores only the columns that differ from
+  their default, keeping saved choices for types not listed now. The
+  preference key and its `Record<string, boolean>` shape are unchanged, so
+  saved choices carry over. The reset action is gone; switching a column back
+  to its default removes its override. Locale keys
+  `coverage.columns.{trigger,title,reset,unused}` became
+  `coverage.columns.{label,unusedLabel}`.
+- **Column kinds and spacing.** The switch column is `kind: 'status'` and the
+  company column `kind: 'name'`, with no hand-set widths. Raw `gap-2`, `mr-2`
+  and `space-y-1` in the settings tree became the named `toolbar` and `fact`
+  steps; the warnings list follows `list-inside list-disc space-y-fact`.
+- **Non-null assertions.** The Save row reads `view.connection` into a local
+  and returns early without a draft.
+- **Core helper.** `msp360CoverageVersion` now hashes core
+  `canonicalJsonStringify` (`lib/integrations/marketplace/fingerprint.ts`)
+  instead of a private copy. The version string changes once; it is only
+  compared with itself within a load and save, so no stored data depends on
+  the old value.
+- **Locales.** Button names in prose are quoted per locale ("Sync now" → “Sync
+  now”, «…», „…”, ‘…’), and "marketplace" is lowercase mid-sentence. Pseudo
+  locales were regenerated for `msp/integrations` only.
+
+## Implementation Notes (2027-01-03) — flagged developer door
+
+- **Why.** The card cannot be reached until the core Marketplace list exists,
+  which blocks manual checks of the card against the emulator. A developer
+  door opens it at the address the list is expected to use:
+  `/msp/settings/integrations?category=marketplace&marketplaceProvider=msp360`.
+- **Flag.** `msp360-marketplace-dev-door`, off by default. It is not in
+  `DEFAULT_BOOLEAN_FLAGS`; unknown flags already evaluate to false, so core
+  flag code is unchanged.
+- **Mount.** `Msp360MarketplaceDevDoor.tsx` wraps the default export of the
+  EE `MarketplaceIntegrationSettings.tsx`. Without
+  `marketplaceProvider=msp360` it returns the panel and never evaluates the
+  flag. With the param and the flag on (and resolved), it lazy-loads the card
+  through `MSP360_MARKETPLACE_CARD.load` and passes the core panel as
+  `children`, which is how the list is expected to mount it. With the flag off
+  or still loading, the panel renders alone. Core `IntegrationsSettingsPage`
+  is unchanged, so the Marketplace category still needs an Enterprise build
+  and `marketplace-core`.
+- **Not an auth bypass.** The flag is UI only and no server action reads it.
+  `marketplaceAccess()` keeps its gate order (above), and Test and the shared
+  connection actions keep the tier and `system_settings` checks.
+- **Enabling it.** On the rolling release the operator bootstrap
+  (`rootFeatureFlagBootstrap.ts`) evaluates extra keys listed in
+  `FEATURE_FLAG_BOOTSTRAP_KEYS`; the key matches its
+  `^[a-z0-9][a-z0-9_.-]*$` pattern. Set
+  `FEATURE_FLAG_BOOTSTRAP_KEYS=msp360-marketplace-dev-door`,
+  `FEATURE_FLAG_TENANTS__MSP360_MARKETPLACE_DEV_DOOR=<tenant-uuid>` and
+  `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE=<tenant-uuid>` (`marketplace-core`
+  is a built-in bootstrap key). Elsewhere use PostHog, or locally
+  `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true,msp360-marketplace-dev-door:true`.
+  `NEXT_PUBLIC_DISABLE_FEATURE_FLAGS=true` turns every client flag on, so it
+  opens the door too, as it already does for `marketplace-core`.
+- **Removal.** When the core list mounts the card, delete
+  `Msp360MarketplaceDevDoor.tsx`, the wrapper in
+  `MarketplaceIntegrationSettings.tsx` and the flag.
+- **Tests.** `marketplaceDevDoor.test.tsx`: no param or another provider
+  leaves the panel's markup unchanged and never reads the flag; flag off or
+  loading leaves the panel alone; flag on renders the card around the panel;
+  the Marketplace settings default export mounts the door. The existing
+  server Marketplace UI suites (S16, S17, hardcoded text) render the default
+  export without the param and pass unchanged.
 
 ## Fixture ledger
 
@@ -619,9 +694,9 @@ holds.
    are unchanged, and the share shows once as "excluded by coverage".
 5. **Columns.** Visible by default: `FixtureSeat`, `BackblazeB2`, `AmazonS3`,
    `LocalFS`. Hidden: `Azure` (account but no destination volume) and
-   `FixtureServer`. User 1 shows `Azure` through the Columns dropdown. It is
-   still shown after a reload, user 2 still sees the defaults, and Reset
-   hides it again. When `Azure` gets volume on a later sync it becomes visible
+   `FixtureServer`. User 1 shows `Azure` through the View menu. It is
+   still shown after a reload, user 2 still sees the defaults, and switching
+   it off again stores nothing for it. When `Azure` gets volume on a later sync it becomes visible
    by default. A hidden column keeps its toggles and master.
 6. **Saving.** Two admins load the same config; the second save is refused
    because `updated_at` changed, and nothing is merged silently. A user with

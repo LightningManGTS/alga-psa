@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, RotateCcw, Save, Settings2 } from 'lucide-react';
+import { RefreshCw, Save } from 'lucide-react';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import type { ListColumnsController } from '@alga-psa/list-views/hooks';
+import { normalizeListColumns } from '@alga-psa/list-views/lib/listColumns';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { SettingsFact, SettingsFacts, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -28,7 +29,8 @@ import {
   isMsp360StorageMeasure,
   isMsp360StreamKey,
   msp360CoverageCell,
-  msp360CoverageColumnVisibility,
+  msp360CoverageColumnCatalog,
+  msp360CoverageColumnOverrides,
   msp360CoverageColumns,
   msp360CoverageEqual,
   msp360CoverageMaster,
@@ -103,9 +105,8 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
 
   const columns = useMemo(() => (view && draft ? msp360CoverageColumns(view.discovery, draft) : []), [view, draft]);
   const rows = useMemo(() => (view ? msp360CoverageRows(view.discovery, view.companyClients) : []), [view]);
-  const visibility = useMemo(() => msp360CoverageColumnVisibility(columns, columnOverrides), [columns, columnOverrides]);
-  const hasColumnOverrides = Object.keys(columnOverrides).length > 0;
   const dirty = Boolean(view && draft && !msp360CoverageEqual(draft, view.coverage));
+  const connection = view?.connection ?? null;
   const editable = Boolean(view?.canUpdate && view.connection && (!draft?.autoBind || view.canAutoBind)) && !busy;
   const companyNames = useMemo(
     () => new Map((view?.discovery?.companies ?? []).map((company) => [company.companyId, company.companyName || company.companyId])),
@@ -133,16 +134,29 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
     return t(`integrations.marketplace.msp360.coverage.warnings.${warning.code}`, { defaultValue: warning.code, ...params });
   };
 
-  const setColumnVisible = (columnId: string, visible: boolean) =>
-    setColumnOverrides((current) => ({ ...current, [columnId]: visible }));
+  const catalog = msp360CoverageColumnCatalog(columns, (column) => (column.used
+    ? t('integrations.marketplace.msp360.coverage.columns.label', {
+      defaultValue: '{{type}} ({{kind}})', type: column.type, kind: kindLabel(column.kind),
+    })
+    : t('integrations.marketplace.msp360.coverage.columns.unusedLabel', {
+      defaultValue: '{{type}} ({{kind}}, not in use)', type: column.type, kind: kindLabel(column.kind),
+    })));
+  const columnState = normalizeListColumns(catalog.columns, { columnVisibility: columnOverrides });
+  const columnsController: ListColumnsController = {
+    catalog,
+    value: columnState,
+    onChange: (next) => setColumnOverrides((current) => (next?.columnVisibility
+      ? msp360CoverageColumnOverrides(catalog, current, next.columnVisibility)
+      : {})),
+  };
 
   const toggleColumn = (column: Msp360CoverageColumn): ColumnDefinition<Msp360CoverageRow> => ({
     id: column.id,
     dataIndex: 'id',
+    kind: 'status',
     sortable: false,
-    minWidth: '120px',
     title: (
-      <span className="inline-flex items-center gap-2">
+      <span className="inline-flex items-center gap-toolbar">
         <span>{column.type}</span>
         <span className="text-xs font-normal text-muted-foreground">{kindLabel(column.kind)}</span>
         <Switch
@@ -179,8 +193,8 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
       id: MSP360_COVERAGE_COMPANY_COLUMN_ID,
       title: t('integrations.marketplace.msp360.coverage.companyColumn', { defaultValue: 'MSP360 company' }),
       dataIndex: 'companyName',
+      kind: 'name',
       keep: 'always',
-      minWidth: '200px',
       render: (_value: unknown, row: Msp360CoverageRow) => (
         <div className="min-w-0">
           <div className="text-sm font-medium">{row.companyName}</div>
@@ -207,56 +221,6 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
   const runFailures = summary?.runs.filter((run) => run.failureMessage) ?? [];
   const warnings = summary ? [...new Set(summary.warnings.map(warningText))] : [];
 
-  const columnsMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button id="msp360-marketplace-columns-trigger" variant="outline" className="flex items-center gap-1.5" disabled={columns.length === 0}>
-          <Settings2 className="h-4 w-4" aria-hidden="true" />
-          {t('integrations.marketplace.msp360.coverage.columns.trigger', { defaultValue: 'Columns' })}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72 p-0">
-        <div className="border-b border-[rgb(var(--color-border-200))] px-3 py-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))]">
-            {t('integrations.marketplace.msp360.coverage.columns.title', { defaultValue: 'Columns' })}
-          </div>
-        </div>
-        <div className="max-h-[260px] overflow-y-auto py-1">
-          {columns.map((column) => (
-            <div key={column.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-              <Checkbox
-                id={`msp360-marketplace-column-toggle-${column.id}`}
-                checked={visibility[column.id] !== false}
-                onChange={(event: React.ChangeEvent<HTMLInputElement>) => setColumnVisible(column.id, event.target.checked)}
-                className="m-0"
-                skipRegistration
-              />
-              <span className="truncate">{column.type}</span>
-              <span className="text-xs text-muted-foreground">{kindLabel(column.kind)}</span>
-              {!column.used && <span className="text-xs text-muted-foreground">
-                {t('integrations.marketplace.msp360.coverage.columns.unused', { defaultValue: 'not in use' })}
-              </span>}
-            </div>
-          ))}
-        </div>
-        {hasColumnOverrides && (
-          <div className="border-t border-[rgb(var(--color-border-200))] py-1">
-            <Button
-              type="button"
-              variant="ghost"
-              id="msp360-marketplace-columns-reset"
-              onClick={() => setColumnOverrides({})}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
-            >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {t('integrations.marketplace.msp360.coverage.columns.reset', { defaultValue: 'Reset to default columns' })}
-            </Button>
-          </div>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-
   const syncButton = (
     <Button
       id="msp360-marketplace-sync-now"
@@ -267,7 +231,7 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
         return null;
       })}
     >
-      <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+      <RefreshCw className="mr-toolbar h-4 w-4" aria-hidden="true" />
       {t('integrations.marketplace.msp360.coverage.syncNow', { defaultValue: 'Sync now' })}
     </Button>
   );
@@ -280,7 +244,10 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
       description={t('integrations.marketplace.msp360.coverage.description', {
         defaultValue: 'Choose which MSP360 license types and storage bill into each company\'s contract lines. A switch that is off bills nothing.',
       })}
-      actions={<>{columnsMenu}{syncButton}</>}
+      actions={<>
+        {columns.length > 0 && <ListViewMenu id="msp360-marketplace-coverage-view-picker" columns={columnsController} />}
+        {syncButton}
+      </>}
     >
       {shownError && <Alert variant="destructive"><AlertDescription>{shownError}</AlertDescription></Alert>}
       {message && <Alert variant="success" role="status"><AlertDescription>{message}</AlertDescription></Alert>}
@@ -294,7 +261,7 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
       </p>}
       {view && !view.connection && <Alert variant="info"><AlertDescription>
         {t('integrations.marketplace.msp360.coverage.notSetUp', {
-          defaultValue: 'Nothing has been synced yet. Select Sync now to find MSP360 companies, license types and storage. Every switch starts off.',
+          defaultValue: 'Nothing has been synced yet. Select “Sync now” to find MSP360 companies, license types and storage. Every switch starts off.',
         })}
       </AlertDescription></Alert>}
       {view && !view.rmmConfigured && <Alert variant="warning"><AlertDescription>
@@ -326,7 +293,8 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
             id="msp360-marketplace-coverage-table"
             data={rows}
             columns={tableColumns}
-            columnVisibility={visibility}
+            columnVisibility={columnState.columnVisibility}
+            columnOrder={columnState.columnOrder}
             pagination
           />
         </>)}
@@ -345,19 +313,22 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
           </label>
         </SettingsRow>
       )}
-      {view?.connection && view.canUpdate && (
+      {connection && view?.canUpdate && (
         <SettingsRow>
           <Button
             id="msp360-marketplace-coverage-save"
-            disabled={busy || !dirty}
-            onClick={() => void perform(
-              () => saveMsp360MarketplaceCoverageAction({
-                coverage: draft!, expectedUpdatedAt: view.connection!.updatedAt, expectedVersion: view.connection!.version,
-              }),
-              () => t('integrations.marketplace.msp360.coverage.saved', { defaultValue: 'Coverage saved.' }),
-            )}
+            disabled={busy || !dirty || !draft}
+            onClick={() => {
+              if (!draft) return;
+              void perform(
+                () => saveMsp360MarketplaceCoverageAction({
+                  coverage: draft, expectedUpdatedAt: connection.updatedAt, expectedVersion: connection.version,
+                }),
+                () => t('integrations.marketplace.msp360.coverage.saved', { defaultValue: 'Coverage saved.' }),
+              );
+            }}
           >
-            <Save className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Save className="mr-toolbar h-4 w-4" aria-hidden="true" />
             {t('integrations.marketplace.msp360.coverage.save', { defaultValue: 'Save coverage' })}
           </Button>
           <Button
@@ -407,7 +378,7 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
               {counts.failed}
             </SettingsFact>
             <SettingsFact label={t('integrations.marketplace.msp360.coverage.summary.unmappedPools', {
-              defaultValue: 'Pools without a Marketplace product',
+              defaultValue: 'Pools without a marketplace product',
             })}>
               {counts.unmappedPools}
             </SettingsFact>
@@ -421,7 +392,7 @@ export default function Msp360CoverageTable({ credentialsReady, onSync }: {
             )}
           </SettingsFacts>
           {(runFailures.length > 0 || warnings.length > 0) && (
-            <ul className="list-disc space-y-1 pl-5 text-sm" aria-label={t('integrations.marketplace.msp360.coverage.summary.warnings', {
+            <ul className="list-inside list-disc space-y-fact text-sm" aria-label={t('integrations.marketplace.msp360.coverage.summary.warnings', {
               defaultValue: 'Warnings',
             })}>
               {runFailures.map((run) => (
