@@ -275,7 +275,10 @@ against the console. Block inventory writes if the join cannot be established.
 - Discovery lists `GET /api/Companies` (`Id`, `Name`) into
   `rmm_organization_mappings` with `external_organization_id = Company.Id`.
   Rediscovery refreshes names and preserves mappings. Discovery never creates
-  clients and never enables sync. Selecting a client manually includes the
+  clients. By default, rows remain blank. Optional branch 5 adds **Automatically
+  map companies** (off by default): on discovery and scheduled runs, fill
+  unassigned rows only for one exact active client name, ignoring case.
+  Preserve manual clears and pauses. Selecting a client manually includes the
   company in the next run. Clearing the client or pausing **Sync assets**
   excludes it. Only the shared schedule switch enables unattended runs.
 - Each sync run builds a `normalized hid → company id` map from the Backup

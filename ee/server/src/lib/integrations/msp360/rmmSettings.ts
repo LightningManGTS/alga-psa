@@ -27,6 +27,7 @@ const DEFAULT_MSP360_ALERTS: Msp360AlertSettings = {
 
 /** RMM inventory settings. Credentials and the request budget are shared and live in `credentials.ts`. */
 export interface Msp360Settings {
+  autoMapCompanies: boolean;
   softwarePerRun: number;
   includePatchCounts: boolean;
 }
@@ -56,6 +57,7 @@ export function parseMsp360Settings(raw: unknown): Msp360Settings {
   const own = msp360OwnSettings(raw);
   const softwarePerRun = Number(own.softwarePerRun);
   return {
+    autoMapCompanies: own.autoMapCompanies === true,
     softwarePerRun: Number.isFinite(softwarePerRun)
       ? Math.min(MSP360_SOFTWARE_PER_RUN_MAX, Math.max(0, Math.round(softwarePerRun)))
       : MSP360_SOFTWARE_PER_RUN_DEFAULT,
