@@ -2,8 +2,22 @@ import { adoptLegacyAssetMapping } from '../inboundWebhooks/adoptLegacyAssetMapp
 import { inboundAssetMappingNamespace } from '../inboundWebhooks/assetMappingNamespace';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import { prepareAssetIdentity } from '../services/assetNumbering';
 import { applyRmmSignedInUserAssignment } from './autoAssignFromSignedInUser';
+import {
+  BACKUP_MATCH_METADATA_KEY,
+  backupMatchOf,
+  findBackupAssetMatch,
+  type BackupAssetMatchKey,
+} from './backupAssetMatcher';
+import {
+  findStrongKeyAssetMatch,
+  isPlaceholderAssetSerial,
+  normalizeStrongAssetSerial,
+  strongAssetTagFromSnapshot,
+  upsertRmmAssetExternalMapping,
+} from './strongKeyAssetMatcher';
 import type {
   NormalizedRmmDeviceType,
   NormalizedRmmExternalDeviceSnapshot,
@@ -27,8 +41,11 @@ export interface IngestNormalizedRmmDeviceSnapshotInput {
    * leave another RMM's inventory alone. Defaults to true.
    */
   writeRmmLink?: boolean;
-  /** A provider-resolved Backup target, subordinate to an established device identity. */
-  matchedBackupAssetId?: string;
+  /**
+   * The device's hostname. Used only when `writeRmmLink` is false, as the last key
+   * for attaching the device to one existing asset in the mapped client.
+   */
+  backupHostname?: string | null;
 }
 
 type ExternalMappingRow = {
@@ -42,10 +59,37 @@ type ExistingAssetRow = {
   asset_id: string;
   asset_type: SupportedAssetType;
   client_id?: string | null;
+  rmm_provider?: string | null;
   agent_status?: string | null;
   last_seen_at?: Date | string | null;
-  rmm_provider?: string | null;
+  name?: string | null;
+  location?: string | null;
+  serial_number?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
+  warranty_end_date?: Date | string | null;
+  status?: string | null;
 };
+
+const EXISTING_ASSET_COLUMNS = [
+  'asset_id',
+  'asset_type',
+  'client_id',
+  'rmm_provider',
+  'agent_status',
+  'last_seen_at',
+  'name',
+  'location',
+  'serial_number',
+  'manufacturer',
+  'model',
+  'warranty_end_date',
+  'status',
+] as const;
+
+function hasNonEmptyText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
 
 function parseIsoDate(value?: Date | string | null): Date | null {
   if (!value) return null;
@@ -71,6 +115,7 @@ function exactAssetMapping(
       external_entity_id: device.externalDeviceId,
       external_realm_id: device.externalScopeId,
     })
+    .whereNull('deleted_at')
     .modify(query => { if (forUpdate) query.forUpdate(); })
     .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
 }
@@ -273,6 +318,63 @@ function buildWarrantyPatch(
   return warrantyEndDate ? { warranty_end_date: warrantyEndDate } : {};
 }
 
+/**
+ * Non-destructive patch used when an unmapped manual asset is linked for the
+ * first time via strong-key auto-matching. Preserves technician-authored fields
+ * and custody/lifecycle metadata while attaching RMM identity, connectivity,
+ * and missing-only hardware backfill.
+ */
+function buildStrongKeyAttachPatch(
+  existingAsset: ExistingAssetRow,
+  snapshot: NormalizedRmmExternalDeviceSnapshot,
+  incomingAssetType: SupportedAssetType,
+  connectivityPatch: Record<string, unknown>,
+  inbound: boolean,
+  trx: Knex.Transaction,
+): Record<string, unknown> {
+  const patch: Record<string, unknown> = {
+    rmm_provider: snapshot.provider,
+    // Native integration operations use these columns as device identity.
+    rmm_device_id: inbound ? null : snapshot.externalDeviceId,
+    rmm_organization_id: inbound ? null : snapshot.externalScopeId,
+    ...connectivityPatch,
+    last_rmm_sync_at: trx.fn.now(),
+  };
+
+  if ((!existingAsset.asset_type || existingAsset.asset_type === 'unknown') && incomingAssetType !== 'unknown') {
+    patch.asset_type = incomingAssetType;
+  }
+
+  if (!hasNonEmptyText(existingAsset.name) && hasNonEmptyText(snapshot.displayName)) {
+    patch.name = snapshot.displayName;
+  }
+
+  if (!hasNonEmptyText(existingAsset.location) && hasNonEmptyText(snapshot.location)) {
+    patch.location = snapshot.location!.trim();
+  }
+
+  const existingSerialMissingOrPlaceholder =
+    !hasNonEmptyText(existingAsset.serial_number) || isPlaceholderAssetSerial(existingAsset.serial_number);
+  if (existingSerialMissingOrPlaceholder && normalizeStrongAssetSerial(snapshot.serialNumber)) {
+    patch.serial_number = snapshot.serialNumber!.trim();
+  }
+
+  const hardwarePatch = buildHardwareIdentityPatch(snapshot);
+  if (!hasNonEmptyText(existingAsset.manufacturer) && hardwarePatch.manufacturer) {
+    patch.manufacturer = hardwarePatch.manufacturer;
+  }
+  if (!hasNonEmptyText(existingAsset.model) && hardwarePatch.model) {
+    patch.model = hardwarePatch.model;
+  }
+
+  const warrantyPatch = buildWarrantyPatch(snapshot);
+  if (!existingAsset.warranty_end_date && warrantyPatch.warranty_end_date) {
+    patch.warranty_end_date = warrantyPatch.warranty_end_date;
+  }
+
+  return patch;
+}
+
 function pickExtensionTable(assetType: SupportedAssetType): ExtensionTable | null {
   if (assetType === 'server') return 'server_assets';
   if (assetType === 'network_device') return 'network_device_assets';
@@ -409,6 +511,17 @@ async function upsertAssetExtension(
     .merge(patch);
 }
 
+async function releaseBackupAttach(
+  db: ReturnType<typeof tenantDb>,
+  args: { mappingId: string; integrationType: string },
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db.table('tenant_external_entity_mappings')
+    .where({ id: args.mappingId, integration_type: args.integrationType })
+    .whereNull('deleted_at')
+    .update({ deleted_at: now, sync_status: 'unlinked', updated_at: now });
+}
+
 async function markMappedAssetDeleted(
   trx: Knex.Transaction,
   args: {
@@ -463,14 +576,17 @@ export async function ingestNormalizedRmmDeviceSnapshot(
   const assetType = normalizeAssetType(snapshot.assetType);
   const inbound = webhookSlug !== undefined;
   const integrationType = inbound ? inboundAssetMappingNamespace(webhookSlug) : snapshot.provider;
-  // A backup-only device leaves the RMM link alone. Native integration operations use these columns as device identity.
-  const rmmLink = input.writeRmmLink === false
-    ? {}
-    : {
-        rmm_provider: snapshot.provider,
-        rmm_device_id: inbound ? null : snapshot.externalDeviceId,
-        rmm_organization_id: inbound ? null : snapshot.externalScopeId,
-      };
+  // A device no RMM agent reported is linked through the backup columns only.
+  const backupOnly = input.writeRmmLink === false && !inbound;
+  const deviceLink = backupOnly
+    ? { backup_provider: snapshot.provider, backup_device_id: snapshot.externalDeviceId }
+    : { rmm_provider: snapshot.provider, rmm_device_id: snapshot.externalDeviceId };
+  const rmmLink = backupOnly ? {} : {
+    rmm_provider: snapshot.provider,
+    // Native integration operations use these columns as device identity.
+    rmm_device_id: inbound ? null : snapshot.externalDeviceId,
+    rmm_organization_id: inbound ? null : snapshot.externalScopeId,
+  };
 
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
@@ -506,11 +622,28 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             alga_entity_type: 'asset',
             external_entity_id: snapshot.externalDeviceId,
           })
-          .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
+          .whereNull('deleted_at')
+          .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
 
-    const existingMapping = exactMapping ?? anyRealmMapping;
+    let existingMapping: ExternalMappingRow | null | undefined = exactMapping ?? anyRealmMapping;
 
-    if (snapshot.lifecycleState === 'deleted' || snapshot.lifecycleState === 'tombstoned') {
+    // A backup-only attach links an asset Alga already had and never becomes the
+    // device's identity. It is released, leaving the asset untouched, once an RMM
+    // agent reports the device or the device is deleted.
+    const lifecycleDeleted = snapshot.lifecycleState === 'deleted' || snapshot.lifecycleState === 'tombstoned';
+    if (existingMapping?.id && backupMatchOf(existingMapping.metadata) && (!backupOnly || lifecycleDeleted)) {
+      await releaseBackupAttach(db, { mappingId: existingMapping.id, integrationType });
+      logger.info('Released a backup-only asset attach', {
+        tenant,
+        provider: snapshot.provider,
+        externalDeviceId: snapshot.externalDeviceId,
+        assetId: existingMapping.alga_entity_id,
+        reason: lifecycleDeleted ? 'deleted' : 'rmm_reported',
+      });
+      existingMapping = null;
+    }
+
+    if (lifecycleDeleted) {
       if (!existingMapping?.alga_entity_id) {
         return {
           externalDeviceId: snapshot.externalDeviceId,
@@ -536,32 +669,18 @@ export async function ingestNormalizedRmmDeviceSnapshot(
     if (existingMapping?.alga_entity_id) {
       const assets = db.table('assets').where({ asset_id: existingMapping.alga_entity_id });
       if (ordered) assets.forUpdate();
-      existingAsset = await assets.first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'agent_status', 'last_seen_at', 'rmm_provider');
+      existingAsset = await assets.first<ExistingAssetRow>(...EXISTING_ASSET_COLUMNS) ?? null;
       mappingId = existingMapping.id;
     }
 
     if (!existingAsset && !inbound) {
-      const backupOnly = input.writeRmmLink === false;
-      const assets = db.table('assets')
-        .where(backupOnly
-          ? { backup_provider: snapshot.provider, backup_device_id: snapshot.externalDeviceId }
-          : { rmm_provider: snapshot.provider, rmm_device_id: snapshot.externalDeviceId });
+      const assets = db.table('assets').where(deviceLink);
       if (ordered) {
         assets.where(backupOnly
           ? { backup_organization_id: snapshot.externalScopeId }
           : { rmm_organization_id: snapshot.externalScopeId }).forUpdate();
       }
-      existingAsset = await assets.first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'agent_status', 'last_seen_at', 'rmm_provider');
-    }
-
-    // A resolver hit is only a hint. A moved or already claimed candidate falls through to creation.
-    const tryBackupMatch = input.writeRmmLink === false && !existingAsset && !mappingId &&
-      Boolean(input.matchedBackupAssetId && input.resolvedClientId);
-    if (tryBackupMatch) {
-      existingAsset = await db.table('assets')
-        .where({ asset_id: input.matchedBackupAssetId, client_id: input.resolvedClientId })
-        .whereNull('backup_provider').whereNull('backup_device_id')
-        .forUpdate().first<ExistingAssetRow>('asset_id', 'asset_type', 'client_id', 'agent_status', 'last_seen_at', 'rmm_provider');
+      existingAsset = await assets.first<ExistingAssetRow>(...EXISTING_ASSET_COLUMNS) ?? null;
     }
 
     if (!inbound && !ordered && !mappingId && existingAsset?.asset_id) {
@@ -571,14 +690,11 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           alga_entity_type: 'asset',
           alga_entity_id: existingAsset.asset_id,
         })
-        .first<ExternalMappingRow & { external_entity_id: string }>('id', 'alga_entity_id', 'external_realm_id', 'external_entity_id');
+        .whereNull('deleted_at')
+        .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
 
       if (assetScopedMapping?.id) {
-        if (tryBackupMatch && assetScopedMapping.external_entity_id !== snapshot.externalDeviceId) {
-          existingAsset = null;
-        } else {
-          mappingId = assetScopedMapping.id;
-        }
+        mappingId = assetScopedMapping.id;
       }
     }
 
@@ -593,11 +709,6 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       : null;
     const assetStatus = snapshotStatus ?? (snapshot.lifecycleState === 'offline' ? 'inactive' : 'active');
     const agentStatus = snapshot.agentStatus ?? (snapshot.lifecycleState === 'offline' ? 'offline' : 'online');
-    const connectivity = ordered
-      ? orderedConnectivityPatch(snapshot, existingAsset, existingMapping?.metadata, await loadConditionBoundary(db, snapshot))
-      : null;
-    const connectivityPatch = connectivity?.patch ?? { agent_status: agentStatus, last_seen_at: lastSeenAt };
-    const mappingMetadata = { ...snapshot.metadata, ...connectivity?.clocks };
     const scopeMapping = inbound ? null : await loadScopeMapping(trx, {
       tenant,
       integrationId: snapshot.integrationId,
@@ -607,25 +718,192 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       ?? (scopeMapping?.client_id ? String(scopeMapping.client_id) : null);
     const assignmentMode = scopeMapping?.contact_assignment_mode ?? 'suggest';
 
-    const resolverMatch = input.writeRmmLink === false && existingAsset && existingAsset.asset_id === input.matchedBackupAssetId;
-    const backupOnManagedAsset = input.writeRmmLink === false && (resolverMatch ||
-      (existingAsset?.rmm_provider && existingAsset.rmm_provider !== snapshot.provider));
-    if (existingAsset?.asset_id && !backupOnManagedAsset) {
+    let matchedByStrongKey = false;
+    let attachedByBackupKey: BackupAssetMatchKey | null = null;
+    if (!existingAsset && resolvedClientId) {
+      if (!inbound && !ordered) {
+        // Serialize concurrent unmapped syncs/webhooks when an integration row exists.
+        await lockDeviceIntegration(db, snapshot);
+
+        const lockedExactMapping = await exactAssetMapping(db, snapshot, {
+          integrationType,
+          forUpdate: true,
+        });
+        const lockedMapping = lockedExactMapping ?? await db.table('tenant_external_entity_mappings')
+          .where({
+            integration_type: integrationType,
+            alga_entity_type: 'asset',
+            external_entity_id: snapshot.externalDeviceId,
+          })
+          .whereNull('deleted_at')
+          .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id', 'metadata');
+
+        if (lockedMapping?.alga_entity_id) {
+          existingMapping = lockedMapping;
+          existingAsset = await db.table('assets')
+            .where({ asset_id: lockedMapping.alga_entity_id })
+            .forUpdate()
+            .first<ExistingAssetRow>(...EXISTING_ASSET_COLUMNS) ?? null;
+          mappingId = lockedMapping.id;
+        }
+
+        if (!existingAsset) {
+          existingAsset = await db.table('assets')
+            .where(deviceLink)
+            .forUpdate()
+            .first<ExistingAssetRow>(...EXISTING_ASSET_COLUMNS) ?? null;
+
+          if (!mappingId && existingAsset?.asset_id) {
+            const assetScopedMapping = await db.table('tenant_external_entity_mappings')
+              .where({
+                integration_type: integrationType,
+                alga_entity_type: 'asset',
+                alga_entity_id: existingAsset.asset_id,
+              })
+              .whereNull('deleted_at')
+              .first<ExternalMappingRow>('id', 'alga_entity_id', 'external_realm_id');
+
+            if (assetScopedMapping?.id) {
+              mappingId = assetScopedMapping.id;
+            }
+          }
+        }
+      }
+
+      if (!existingAsset && backupOnly) {
+        const backupMatch = await findBackupAssetMatch(trx, {
+          tenant,
+          clientId: resolvedClientId,
+          integrationType,
+          serialNumber: snapshot.serialNumber,
+          assetTag: strongAssetTagFromSnapshot(snapshot),
+          hostname: input.backupHostname,
+          forUpdate: true,
+        });
+
+        if (backupMatch.outcome === 'ambiguous') {
+          logger.warn('Skipping backup-only asset auto-match due to multiple candidate assets', {
+            tenant,
+            provider: snapshot.provider,
+            integrationType,
+            externalDeviceId: snapshot.externalDeviceId,
+            clientId: resolvedClientId,
+            matchKey: backupMatch.matchKey,
+            candidateAssetIds: backupMatch.candidateAssetIds,
+          });
+        } else if (backupMatch.outcome === 'matched') {
+          const matchedAsset = await db.table('assets')
+            .where({ asset_id: backupMatch.assetId })
+            .forUpdate()
+            .first<ExistingAssetRow>(...EXISTING_ASSET_COLUMNS);
+          if (matchedAsset?.asset_id) {
+            existingAsset = matchedAsset;
+            attachedByBackupKey = backupMatch.matchKey;
+          }
+        }
+      }
+
+      if (!existingAsset && !backupOnly) {
+        const strongMatch = await findStrongKeyAssetMatch(trx, {
+          tenant,
+          clientId: resolvedClientId,
+          integrationType,
+          serialNumber: snapshot.serialNumber,
+          assetTag: strongAssetTagFromSnapshot(snapshot),
+          forUpdate: true,
+        });
+
+        if (strongMatch.outcome === 'ambiguous') {
+          logger.warn('Skipping RMM strong-key auto-match due to multiple candidate assets', {
+            tenant,
+            provider: snapshot.provider,
+            integrationType,
+            externalDeviceId: snapshot.externalDeviceId,
+            clientId: resolvedClientId,
+            matchKey: strongMatch.matchKey,
+            candidateAssetIds: strongMatch.candidateAssetIds,
+          });
+        } else if (strongMatch.outcome === 'matched') {
+          const matchedAsset = await db.table('assets')
+            .where({ asset_id: strongMatch.assetId })
+            .forUpdate()
+            .first<ExistingAssetRow>(...EXISTING_ASSET_COLUMNS);
+          if (matchedAsset?.asset_id) {
+            existingAsset = matchedAsset;
+            matchedByStrongKey = true;
+          }
+        }
+      }
+    }
+
+    const connectivity = ordered
+      ? orderedConnectivityPatch(snapshot, existingAsset, existingMapping?.metadata, await loadConditionBoundary(db, snapshot))
+      : null;
+    const connectivityPatch = connectivity?.patch ?? { agent_status: agentStatus, last_seen_at: lastSeenAt };
+    const backupMatch = backupOnly ? attachedByBackupKey ?? backupMatchOf(existingMapping?.metadata) : null;
+    const mappingMetadata = {
+      ...snapshot.metadata,
+      ...connectivity?.clocks,
+      ...(backupMatch ? { [BACKUP_MATCH_METADATA_KEY]: backupMatch } : {}),
+    };
+
+    // A backup-only device only links an asset it was attached to, or one another
+    // RMM manages: no field, extension or contact is written.
+    if (backupOnly && existingAsset?.asset_id && (backupMatch ||
+      (existingAsset.rmm_provider && existingAsset.rmm_provider !== snapshot.provider))) {
       const assetId = String(existingAsset.asset_id);
+      if (mappingId) {
+        await db.table('tenant_external_entity_mappings')
+          .where({ id: mappingId, integration_type: integrationType })
+          .update({
+            external_realm_id: snapshot.externalScopeId,
+            sync_status: 'synced',
+            last_synced_at: trx.fn.now(),
+            metadata: mappingMetadata,
+          });
+      } else {
+        await upsertRmmAssetExternalMapping(trx, {
+          tenant,
+          integrationType,
+          assetId,
+          externalDeviceId: snapshot.externalDeviceId,
+          externalRealmId: snapshot.externalScopeId,
+          metadata: mappingMetadata,
+        });
+      }
+      return { externalDeviceId: snapshot.externalDeviceId, assetId, action: 'updated' };
+    }
+
+    if (existingAsset?.asset_id) {
+      const assetId = String(existingAsset.asset_id);
+      const effectiveAssetType: SupportedAssetType = matchedByStrongKey
+        ? (!existingAsset.asset_type || existingAsset.asset_type === 'unknown') && assetType !== 'unknown'
+          ? assetType
+          : (existingAsset.asset_type || assetType)
+        : assetType;
+
       // FR-B6: `status` is the human lifecycle state and is set only on
       // create. Sync owns `agent_status` (connectivity), not `status`, so an
       // MSP's "In repair" survives every run.
-      const assetPatch: Record<string, unknown> = {
-        asset_type: assetType,
-        name: snapshot.displayName,
-        serial_number: snapshot.serialNumber ?? '',
-        location: snapshot.location ?? '',
-        ...rmmLink,
-        ...connectivityPatch,
-        last_rmm_sync_at: trx.fn.now(),
-        ...buildHardwareIdentityPatch(snapshot),
-        ...buildWarrantyPatch(snapshot),
-      };
+      const incomingSerial = hasNonEmptyText(snapshot.serialNumber) ? snapshot.serialNumber! : null;
+      const existingSerial = hasNonEmptyText(existingAsset.serial_number) ? existingAsset.serial_number! : null;
+      const assetPatch: Record<string, unknown> = matchedByStrongKey
+        ? buildStrongKeyAttachPatch(existingAsset, snapshot, assetType, connectivityPatch, inbound, trx)
+        : {
+            asset_type: assetType,
+            name: snapshot.displayName,
+            ...(incomingSerial !== null
+              ? { serial_number: incomingSerial }
+              : existingSerial !== null
+                ? {}
+                : { serial_number: '' }),
+            location: snapshot.location ?? '',
+            ...rmmLink,
+            ...connectivityPatch,
+            last_rmm_sync_at: trx.fn.now(),
+            ...buildHardwareIdentityPatch(snapshot),
+            ...buildWarrantyPatch(snapshot),
+          };
 
       // FR-G5: sync no longer re-stamps `client_id` on update. A manual client
       // change on an RMM-synced asset now survives every run, and re-pointing
@@ -638,7 +916,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
       await upsertAssetExtension(trx, {
         tenant,
         assetId,
-        assetType,
+        assetType: effectiveAssetType,
         snapshot,
       });
 
@@ -658,11 +936,7 @@ export async function ingestNormalizedRmmDeviceSnapshot(
           currentUser: snapshot.extension?.currentUser ?? null,
         });
       }
-    }
 
-    if (existingAsset?.asset_id) {
-      const assetId = String(existingAsset.asset_id);
-      const metadata = resolverMatch ? { ...mappingMetadata, resolverMatch: true } : mappingMetadata;
       if (mappingId) {
         await db.table('tenant_external_entity_mappings')
           .where({ id: mappingId, integration_type: integrationType })
@@ -670,19 +944,16 @@ export async function ingestNormalizedRmmDeviceSnapshot(
             external_realm_id: snapshot.externalScopeId,
             sync_status: 'synced',
             last_synced_at: trx.fn.now(),
-            metadata,
+            metadata: mappingMetadata,
           });
       } else {
-        await db.table('tenant_external_entity_mappings').insert({
+        await upsertRmmAssetExternalMapping(trx, {
           tenant,
-          integration_type: integrationType,
-          alga_entity_type: 'asset',
-          alga_entity_id: assetId,
-          external_entity_id: snapshot.externalDeviceId,
-          external_realm_id: snapshot.externalScopeId,
-          sync_status: 'synced',
-          last_synced_at: trx.fn.now(),
-          metadata,
+          integrationType,
+          assetId,
+          externalDeviceId: snapshot.externalDeviceId,
+          externalRealmId: snapshot.externalScopeId,
+          metadata: mappingMetadata,
         });
       }
 

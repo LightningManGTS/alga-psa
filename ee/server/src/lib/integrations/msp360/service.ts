@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
-import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { loadAssetMatchIndex, matchAssetFromIndex, type AssetMatchIndex } from '@alga-psa/assets/lib/assetMatchResolver';
+import { backupMatchOf } from '@alga-psa/shared/rmm/backupAssetMatcher';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { syncAssetSoftwareList } from '@alga-psa/shared/rmm/softwareInventory';
 import type {
   NormalizedRmmDeviceType,
   NormalizedRmmExternalDeviceSnapshot,
 } from '@alga-psa/shared/rmm/contracts';
-import { MSP360_PROVIDER, Msp360Error, msp360ErrorMessage, normalizeMsp360Hid } from './contracts';
+import { MSP360_PROVIDER, Msp360Error, normalizeMsp360Hid } from './contracts';
 import {
   msp360OwnSettings, msp360TestedConnectionVersion, parseMsp360Settings, parseStoredRmmSettings,
   type Msp360Settings,
@@ -88,6 +87,13 @@ interface Msp360AssetRow {
   asset_type: NormalizedRmmDeviceType;
   serial_number: string | null;
   location: string | null;
+}
+
+interface Msp360AssetLinks {
+  /** Keyed by HID; when both links name a computer, the RMM link wins. */
+  byHid: Map<string, Msp360AssetRow>;
+  /** Every asset carrying a computer's MSP360 Backup link, keyed by HID. */
+  backupHolders: Map<string, Msp360AssetRow[]>;
 }
 
 export function clearMsp360ClientCache(tenant?: string): void {
@@ -314,7 +320,6 @@ export async function runMsp360DeviceSync(
 
   const state = await loadMsp360DeviceState(db);
   const assets = await loadMsp360Assets(db);
-  let assetIndex: AssetMatchIndex | null | undefined;
   const vocabulary = options.vocabulary === undefined ? MSP360_VERIFIED_VOCABULARY : options.vocabulary;
   const staged: Array<{ report: Msp360StatReport; mapping: Msp360CompanyMapping; assetId: string }> = [];
   for (const mapping of enabledMappings) {
@@ -327,16 +332,6 @@ export async function runMsp360DeviceSync(
       return report || computer.backupInstalled === true || removedAssetId ? [{ computer, report, removedAssetId }] : [];
     });
     if (!companyHosts.length) continue;
-    // Keep optional lookups outside the write transaction: a failed SQL read aborts a PostgreSQL transaction.
-    if (assetIndex === undefined && companyHosts.some(({ computer, report }) =>
-      !report && !state.get(computer.hid)?.assetId && !assets.has(computer.hid))) {
-      assetIndex = await loadAssetMatchIndex(knex, tenant).catch((error: unknown) => {
-        logger.warn('[MSP360] Backup asset index unavailable; continuing with device identity only.', {
-          tenant, error: msp360ErrorMessage(error),
-        });
-        return null;
-      });
-    }
     try {
       const outcome = await knex.transaction(async (trx) => {
         await trx.raw('SELECT pg_advisory_xact_lock(hashtext(?))', [`${tenant}:msp360:mapping:${mapping.mapping_id}`]);
@@ -365,7 +360,9 @@ export async function runMsp360DeviceSync(
             else skipped += 1;
             continue;
           }
-          const existingAssetType = assets.get(computer.hid)?.asset_type;
+          const previous = state.get(computer.hid);
+          const existing = ownMsp360Asset(assets.byHid.get(computer.hid), previous);
+          const existingAssetType = existing?.asset_type;
           const snapshot = report
             ? mapMsp360Host(report, {
               integrationId: integration.integration_id,
@@ -381,27 +378,6 @@ export async function runMsp360DeviceSync(
             });
           const diskUsage = mapMsp360DiskUsage(diskByHid.get(computer.hid) ?? null, vocabulary);
           if (diskUsage?.length) snapshot.extension = { ...snapshot.extension, diskUsage };
-          const previous = state.get(computer.hid);
-          let matchedBackupAssetId = !report && previous?.metadata.resolverMatch === true
-            ? previous.assetId ?? undefined : undefined;
-          if (assetIndex && !report && !previous?.assetId && !assets.has(computer.hid)) {
-            try {
-              const match = matchAssetFromIndex(assetIndex, {
-                clientId: mapping.client_id,
-                serialNumber: snapshot.serialNumber,
-                macAddresses: snapshot.extension?.systemInfo,
-                assetTag: snapshot.assetTag,
-                hostname: computer.name, // The display name can fall back to the vendor HID.
-              });
-              if (match.outcome === 'matched' && assetIndex.assetsById.get(match.assetId)?.clientId === mapping.client_id) {
-                matchedBackupAssetId = match.assetId;
-              }
-            } catch (error) {
-              logger.warn('[MSP360] Backup asset matching failed; continuing with device identity only.', {
-                tenant, mappingId: mapping.mapping_id, error: msp360ErrorMessage(error),
-              });
-            }
-          }
           const sourceTime = report?.time ?? computer.lastActivity ?? undefined;
           const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
           snapshot.metadata = {
@@ -414,17 +390,17 @@ export async function runMsp360DeviceSync(
           };
           if (shouldSkipMsp360Host({ sourceTime, snapshot, previous, syncHash, since: options.since })) {
             skipped += 1;
-            const assetId = previous?.assetId ?? assets.get(computer.hid)?.asset_id;
+            const assetId = previous?.assetId ?? assets.byHid.get(computer.hid)?.asset_id;
             if (assetId) {
               await linkMsp360Backup(scoped, {
                 assetId, hid: computer.hid, companyId: mapping.external_organization_id,
-                backupInstalled: computer.backupInstalled, rmmReported: Boolean(report), current: assets.get(computer.hid),
+                backupInstalled: computer.backupInstalled, rmmReported: Boolean(report),
+                current: assets.byHid.get(computer.hid), backupHolders: assets.backupHolders.get(computer.hid) ?? [],
               });
             }
             if (assetId && report) written.push({ report, assetId });
             continue;
           }
-          const existing = assets.get(computer.hid);
           if (existing) {
             snapshot.serialNumber ??= existing.serial_number;
             snapshot.location = existing.location;
@@ -432,7 +408,7 @@ export async function runMsp360DeviceSync(
           }
           const ingested = await ingestNormalizedRmmDeviceSnapshot({
             tenant, knex: trx, resolvedClientId: mapping.client_id, snapshot, writeRmmLink: Boolean(report),
-            matchedBackupAssetId,
+            backupHostname: computer.name, // The display name can fall back to the vendor HID.
           });
           if (ingested.action === 'failed') {
             throw new Msp360Error('rmm', 'request', 'An MSP360 computer could not be imported. This company was rolled back.');
@@ -443,7 +419,8 @@ export async function runMsp360DeviceSync(
           if (assetId) {
             await linkMsp360Backup(scoped, {
               assetId, hid: computer.hid, companyId: mapping.external_organization_id,
-              backupInstalled: computer.backupInstalled, rmmReported: Boolean(report), current: existing,
+              backupInstalled: computer.backupInstalled, rmmReported: Boolean(report),
+              current: assets.byHid.get(computer.hid), backupHolders: assets.backupHolders.get(computer.hid) ?? [],
             });
           }
           if (assetId && report) written.push({ report, assetId });
@@ -512,7 +489,9 @@ export async function refreshMsp360Host(
     throw new Msp360Error('rmm', 'invalid-response', 'MSP360 returned no host details for this asset.');
   }
   const previous = (await loadMsp360DeviceState(db, hid)).get(hid);
-  const existing = (await loadMsp360Assets(db, hid)).get(hid);
+  const assets = await loadMsp360Assets(db, hid);
+  const current = assets.byHid.get(hid);
+  const existing = ownMsp360Asset(current, previous);
   const snapshot = hostReport
     ? mapMsp360Host(hostReport, {
       integrationId: integration.integration_id,
@@ -535,7 +514,6 @@ export async function refreshMsp360Host(
   }
   const sourceTime = hostReport?.time ?? computer.lastActivity ?? undefined;
   const syncHash = msp360SnapshotSyncHash(snapshot, sourceTime, mapping);
-  const matchedBackupAssetId = !hostReport && previous?.metadata.resolverMatch === true ? input.assetId : undefined;
   snapshot.metadata = {
     syncHash,
     statTime: sourceTime ?? null,
@@ -562,14 +540,15 @@ export async function refreshMsp360Host(
     }
     const ingested = await ingestNormalizedRmmDeviceSnapshot({
       tenant, knex: trx, resolvedClientId: input.clientId, snapshot, writeRmmLink: Boolean(hostReport),
-      matchedBackupAssetId,
+      backupHostname: computer.name,
     });
     if (ingested.action === 'failed') {
       throw new Msp360Error('rmm', 'request', 'MSP360 could not refresh this asset. Please try again.');
     }
     await linkMsp360Backup(scoped, {
       assetId: ingested.assetId ?? input.assetId, hid, companyId: mapping.external_organization_id,
-      backupInstalled: computer.backupInstalled, rmmReported: Boolean(hostReport), current: existing,
+      backupInstalled: computer.backupInstalled, rmmReported: Boolean(hostReport),
+      current, backupHolders: assets.backupHolders.get(hid) ?? [],
     });
     return ingested;
   });
@@ -593,7 +572,7 @@ export async function refreshMsp360Host(
           alga_entity_type: 'asset',
           alga_entity_id: assetId,
           external_entity_id: hid,
-        }).first('id', 'metadata');
+        }).whereNull('deleted_at').first('id', 'metadata');
         if (!externalMapping) return;
         const metadata = externalMapping.metadata && typeof externalMapping.metadata === 'object'
           ? externalMapping.metadata as Record<string, unknown>
@@ -655,12 +634,12 @@ async function retireMsp360Backup(
   const identity = await db.table('tenant_external_entity_mappings').where({
     integration_type: MSP360_PROVIDER, alga_entity_type: 'asset', alga_entity_id: assetId,
     external_entity_id: hid, external_realm_id: mapping.external_organization_id,
-  }).forUpdate().first('id', 'metadata');
+  }).whereNull('deleted_at').forUpdate().first('id', 'metadata');
   if (identity?.metadata?.isBackupAgent !== true) return false;
   await db.table('tenant_external_entity_mappings').where({ id: identity.id }).update({
     metadata: { ...identity.metadata, isBackupAgent: false },
   });
-  await clearMsp360BackupLink(db, assetId, hid, mapping.external_organization_id);
+  await clearMsp360BackupLink(db, hid);
   return true;
 }
 
@@ -675,6 +654,8 @@ async function loadMsp360DeviceState(
       alga_entity_type: 'asset',
       ...(externalEntityId ? { external_entity_id: externalEntityId } : {}),
     })
+    // An unlinked (tombstoned) identity is not a previous state; the shared pipeline re-links it.
+    .whereNull('deleted_at')
     .select('alga_entity_id', 'external_entity_id', 'metadata');
   return new Map(rows.map((row) => {
     const metadata = row.metadata && typeof row.metadata === 'object'
@@ -694,7 +675,7 @@ async function loadMsp360DeviceState(
 async function loadMsp360Assets(
   db: ReturnType<typeof tenantDb>,
   deviceId?: string,
-): Promise<Map<string, Msp360AssetRow>> {
+): Promise<Msp360AssetLinks> {
   const columns = [
     'asset_id', 'rmm_provider', 'rmm_device_id', 'backup_provider', 'backup_device_id', 'backup_organization_id',
     'asset_type', 'serial_number', 'location',
@@ -705,27 +686,52 @@ async function loadMsp360Assets(
   const byBackup: Msp360AssetRow[] = await db.table('assets')
     .where({ backup_provider: MSP360_PROVIDER, ...(deviceId ? { backup_device_id: deviceId } : {}) })
     .select(columns);
-  // Keyed by HID; when both links name a computer, the RMM link wins.
-  return new Map([
-    ...byBackup.map((row) => [String(row.backup_device_id), row] as const),
-    ...byRmm.map((row) => [String(row.rmm_device_id), row] as const),
-  ]);
+  const backupHolders = new Map<string, Msp360AssetRow[]>();
+  for (const row of byBackup) {
+    const hid = String(row.backup_device_id);
+    backupHolders.set(hid, [...(backupHolders.get(hid) ?? []), row]);
+  }
+  return {
+    byHid: new Map([
+      ...byBackup.map((row) => [String(row.backup_device_id), row] as const),
+      ...byRmm.map((row) => [String(row.rmm_device_id), row] as const),
+    ]),
+    backupHolders,
+  };
 }
 
+/**
+ * The asset a snapshot may borrow serial, location and type from. An asset a Backup-only computer
+ * was attached to belongs to someone else: borrowing its serial would let a hostname attach pass
+ * itself off as a serial match once the RMM API reports the computer.
+ */
+function ownMsp360Asset(
+  row: Msp360AssetRow | undefined,
+  previous: Msp360DeviceState | undefined,
+): Msp360AssetRow | undefined {
+  return row && backupMatchOf(previous?.metadata) && previous?.assetId === row.asset_id ? undefined : row;
+}
+
+const MSP360_BACKUP_LINK_CLEARED = { backup_provider: null, backup_device_id: null, backup_organization_id: null };
+
+/** Clears a computer's MSP360 Backup link from every asset, or from every asset but `exceptAssetId`. */
 async function clearMsp360BackupLink(
-  db: ReturnType<typeof tenantDb>, assetId: string, hid: string, companyId: string,
+  db: ReturnType<typeof tenantDb>, hid: string, exceptAssetId?: string,
 ): Promise<void> {
-  await db.table('assets').where({
-    asset_id: assetId, backup_provider: MSP360_PROVIDER, backup_device_id: hid, backup_organization_id: companyId,
-  }).update({ backup_provider: null, backup_device_id: null, backup_organization_id: null });
+  const query = db.table('assets').where({ backup_provider: MSP360_PROVIDER, backup_device_id: hid });
+  if (exceptAssetId) query.whereNot({ asset_id: exceptAssetId });
+  await query.update(MSP360_BACKUP_LINK_CLEARED);
 }
 
 /**
  * The Backup leg, run after the shared pipeline has matched and written the asset. The pipeline
  * links the RMM agent through `rmm_*` only when the RMM API reported the computer; MSP360 Backup
- * is linked here through `backup_*`. Only a change is written, inconclusive Backup evidence keeps
- * the current link, and only MSP360's own values are ever cleared. An `rmm_*` link left by an
- * earlier sync of a computer the RMM API no longer reports is cleared as well.
+ * is linked here through `backup_*`, on exactly one asset per computer. Confirmed Backup evidence
+ * links `assetId` and clears the link from any other asset; inconclusive evidence keeps an
+ * existing link but moves it to `assetId` when another asset holds it, such as after a released
+ * Backup attach; removed Backup clears it everywhere. Only a change is written and only MSP360's
+ * own values are ever cleared. An `rmm_*` link left by an earlier sync of a computer the RMM API
+ * no longer reports is cleared as well.
  */
 async function linkMsp360Backup(
   db: ReturnType<typeof tenantDb>,
@@ -736,21 +742,24 @@ async function linkMsp360Backup(
     backupInstalled: boolean | null | undefined;
     rmmReported: boolean;
     current: Msp360AssetRow | undefined;
+    backupHolders: Msp360AssetRow[];
   },
 ): Promise<void> {
-  const { assetId } = input;
+  const { assetId, hid, backupHolders } = input;
   const current = input.current?.asset_id === assetId ? input.current : undefined;
-  if (input.backupInstalled === true) {
-    if (current?.backup_provider !== MSP360_PROVIDER || current.backup_device_id !== input.hid ||
-      current.backup_organization_id !== input.companyId) {
+  const held = backupHolders.find((row) => row.asset_id === assetId);
+  const heldElsewhere = backupHolders.some((row) => row.asset_id !== assetId);
+  if (input.backupInstalled === true || (input.backupInstalled == null && backupHolders.length > 0)) {
+    if (heldElsewhere) await clearMsp360BackupLink(db, hid, assetId);
+    if (held?.backup_organization_id !== input.companyId) {
       await db.table('assets').where({ asset_id: assetId }).update({
         backup_provider: MSP360_PROVIDER,
-        backup_device_id: input.hid,
+        backup_device_id: hid,
         backup_organization_id: input.companyId,
       });
     }
-  } else if (input.backupInstalled === false && current?.backup_provider === MSP360_PROVIDER) {
-    await clearMsp360BackupLink(db, assetId, input.hid, input.companyId);
+  } else if (input.backupInstalled === false && backupHolders.length > 0) {
+    await clearMsp360BackupLink(db, hid);
   }
   if (!input.rmmReported && current?.rmm_provider === MSP360_PROVIDER) {
     await db.table('assets').where({ asset_id: assetId, rmm_provider: MSP360_PROVIDER })
@@ -809,7 +818,7 @@ async function syncMsp360SoftwareRotation(input: {
           alga_entity_type: 'asset',
           alga_entity_id: candidate.assetId,
           external_entity_id: candidate.report.hid,
-        }).first('id', 'metadata');
+        }).whereNull('deleted_at').first('id', 'metadata');
         if (!mapping) return;
         const metadata = mapping.metadata && typeof mapping.metadata === 'object'
           ? mapping.metadata as Record<string, unknown>

@@ -100,7 +100,7 @@
   },
   {
     "id": "F011",
-    "description": "Incremental sync: skip ingest when the stat timestamp and stored sync hash are unchanged; a host missing from a listing is left alone and never treated as deleted",
+    "description": "Incremental sync: skip ingest when the stat timestamp and stored sync hash are unchanged; a host missing from a listing is left alone and never treated as deleted. An unlinked (tombstoned) identity mapping is not a previous state, so its computer is re-ingested.",
         "implemented": true,
     "slice": "S1",
     "prdRefs": [
@@ -139,7 +139,7 @@
   },
   {
     "id": "F015",
-    "description": "Remote Access provider links: for an active integration and a company mapped to the asset's client with Sync assets on, advertise the RMM console link when sync recorded the computer in the Agent API and the Backup console link when it recorded MSP360 Backup installed. Build HTTPS URLs locally from the published HID on the confirmed console origin and reauthorize at launch.",
+    "description": "Remote Access provider links: for an active integration and a company mapped to the asset's client with Sync assets on, advertise the RMM console link when sync recorded the computer in the Agent API and the Backup console link when it recorded MSP360 Backup installed. Build HTTPS URLs locally from the published HID on the confirmed console origin and reauthorize at launch. An unlinked (tombstoned) identity mapping offers no link.",
     "implemented": true,
     "slice": "S2",
     "prdRefs": [
@@ -266,7 +266,7 @@
   {
     "id": "F030",
     "slice": "S1",
-    "description": "Backup agent link (branch feature/msp360-backup-asset-link): check the device mapping and Backup ID, then use assetMatchResolver defaults for unlinked Backup-only computers. Write the backup link and organization without replacing another RMM's inventory. Offer Backup Console alone or alongside the primary RMM actions under the same permissions.",
+    "description": "Backup agent link (branch feature/msp360-backup-asset-link): check the device mapping and Backup ID, then attach unlinked Backup-only computers link-only to one eligible asset in the mapped client by serial, asset tag or host name (shared/rmm/backupAssetMatcher.ts); release the attach when the RMM API reports the computer or it is deleted. Write the backup link and organization without replacing another RMM's inventory. Offer Backup Console alone or alongside the primary RMM actions under the same permissions.",
     "implemented": true,
     "prdRefs": ["Design / Remote access", "Device sync"]
   }

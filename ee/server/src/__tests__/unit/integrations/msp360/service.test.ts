@@ -13,7 +13,6 @@ const h = vi.hoisted(() => ({
   rmmConstructor: vi.fn(),
   backupConstructor: vi.fn(),
   ingest: vi.fn(),
-  loadIndex: vi.fn(),
   syncSoftware: vi.fn(),
 }));
 
@@ -36,13 +35,19 @@ vi.mock('@alga-psa/db', () => {
       const record = { tenant, table, filters: [] as Record<string, unknown>[], patch: undefined as any };
       h.queries.push(record);
       const notNull: string[] = [];
+      const isNull: string[] = [];
+      const excluded: Record<string, unknown>[] = [];
       const matches = () => rowsFor(table).filter((row) =>
         record.filters.every((filter) => Object.entries(filter).every(([key, value]) => row[key] === value)) &&
-        notNull.every((column) => row[column] != null));
+        excluded.every((filter) => !Object.entries(filter).every(([key, value]) => row[key] === value)) &&
+        notNull.every((column) => row[column] != null) &&
+        isNull.every((column) => row[column] == null));
       const query: any = {
         where: (filter: Record<string, unknown>) => { record.filters.push(filter); return query; },
+        whereNot: (filter: Record<string, unknown>) => { excluded.push(filter); return query; },
         whereRaw: () => query,
         whereNotNull: (column: string) => { notNull.push(column); return query; },
+        whereNull: (column: string) => { isNull.push(column); return query; },
         forUpdate: () => query,
         select: async () => matches().map((row) => ({ ...row })),
         first: async () => { const [row] = matches(); return row ? { ...row } : undefined; },
@@ -99,13 +104,6 @@ vi.mock('../../../../lib/integrations/msp360/backupApiClient', () => ({
     }
   },
 }));
-
-vi.mock('@alga-psa/assets/lib/assetMatchResolver', async (importOriginal: () => Promise<typeof import('@alga-psa/assets/lib/assetMatchResolver')>) => {
-  const resolver = await importOriginal();
-  return { ...resolver, loadAssetMatchIndex: h.loadIndex, matchAssetFromIndex: vi.fn(resolver.matchAssetFromIndex) };
-});
-
-import { buildAssetMatchIndexFromRows, matchAssetFromIndex } from '@alga-psa/assets/lib/assetMatchResolver';
 
 vi.mock('@alga-psa/shared/rmm/sharedAssetIngestionService', () => ({
   ingestNormalizedRmmDeviceSnapshot: h.ingest,
@@ -172,7 +170,6 @@ beforeEach(() => {
   ];
   h.identities = [];
   h.assets = [];
-  h.loadIndex.mockResolvedValue(buildAssetMatchIndexFromRows({ assets: [] }));
   h.secrets = new Map([
     [MSP360_RMM_TOKEN_SECRET, 'synthetic-rmm-token'],
     [MSP360_BACKUP_USERNAME_SECRET, 'synthetic-backup-user'],
@@ -409,12 +406,28 @@ describe('MSP360 service', () => {
     expect(h.ingest.mock.calls[2][0].snapshot.metadata.vendorHid).toBe(vendorHid);
   });
 
+  it('re-ingests an unchanged computer whose mapping was unlinked instead of skipping it', async () => {
+    h.backup.listComputers.mockResolvedValue([{ hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, backupInstalled: true }]);
+    const schedule = { since: new Date('2026-12-02T00:00:00Z'), softwareLimit: 0 };
+    await runMsp360DeviceSync('tenant-a', schedule);
+    h.identities = [{
+      integration_type: 'msp360', alga_entity_type: 'asset', alga_entity_id: `asset-${HID_A}`,
+      external_entity_id: HID_A, metadata: h.ingest.mock.calls[0][0].snapshot.metadata,
+    }];
+    expect(await runMsp360DeviceSync('tenant-a', schedule)).toMatchObject({ skipped: 1, failed: 0 });
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+
+    h.identities[0].deleted_at = '2027-01-01T00:00:00Z';
+    expect(await runMsp360DeviceSync('tenant-a', schedule)).toMatchObject({ skipped: 0, failed: 0 });
+    expect(h.ingest).toHaveBeenCalledTimes(2);
+  });
+
   it('retires only confirmed Backup evidence without an RMM report and reuses the mapping on reinstall', async () => {
     h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
     h.identities = [HID_A, HID_B, HID_C, HID_D].map(hid => ({
       id: `mapping-${hid}`, integration_type: 'msp360', alga_entity_type: 'asset',
       alga_entity_id: `asset-${hid}`, external_entity_id: hid, external_realm_id: COMPANY_A,
-      metadata: { isBackupAgent: true, isRmmAgent: false, vendorHid: hid, resolverMatch: true },
+      metadata: { isBackupAgent: true, isRmmAgent: false, vendorHid: hid, backupMatch: 'hostname' },
     }));
     h.assets = h.identities.map(({ alga_entity_id, external_entity_id }) => ({
       asset_id: alga_entity_id, client_id: 'client-a', name: 'Existing inventory',
@@ -433,7 +446,7 @@ describe('MSP360 service', () => {
     expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ created: 0, updated: 1, failed: 0 });
     expect(h.ingest).not.toHaveBeenCalled();
     expect(h.identities.map(identity => identity.metadata.isBackupAgent)).toEqual([false, true, true, true]);
-    expect(h.identities[0].metadata).toMatchObject({ isRmmAgent: false, resolverMatch: true, vendorHid: HID_A });
+    expect(h.identities[0].metadata).toMatchObject({ isRmmAgent: false, backupMatch: 'hostname', vendorHid: HID_A });
     expect(h.assets[0]).toMatchObject({
       name: 'Existing inventory', rmm_provider: 'ninjaone', rmm_device_id: '42',
       backup_provider: null, backup_device_id: null, backup_organization_id: null,
@@ -445,7 +458,7 @@ describe('MSP360 service', () => {
     h.ingest.mockResolvedValueOnce({ action: 'updated', assetId: `asset-${HID_A}` });
     await runMsp360DeviceSync('tenant-a');
     expect(h.ingest).toHaveBeenCalledTimes(1);
-    expect(h.ingest.mock.calls[0][0]).toMatchObject({ matchedBackupAssetId: `asset-${HID_A}`, writeRmmLink: false });
+    expect(h.ingest.mock.calls[0][0]).toMatchObject({ writeRmmLink: false });
     expect(h.assets[0]).toMatchObject({ backup_device_id: HID_A, rmm_provider: 'ninjaone', rmm_device_id: '42' });
     expect(h.ingest.mock.calls[0][0].snapshot).toMatchObject({
       externalDeviceId: HID_A, metadata: { isBackupAgent: true },
@@ -496,65 +509,55 @@ describe('MSP360 service', () => {
     expect(h.syncSoftware).toHaveBeenCalledWith(expect.anything(), 'tenant-a', 'asset-' + HID_A, expect.any(Array));
   });
 
-  it('matches only unlinked Backup-only computers by hostname inside the mapped client', async () => {
-    h.loadIndex.mockResolvedValue(buildAssetMatchIndexFromRows({
-      assets: [
-        { asset_id: 'pc', client_id: 'client-a', name: 'Existing asset' },
-        { asset_id: 'other', client_id: 'client-b', name: 'H03' },
-        { asset_id: 'primary', client_id: 'client-a', name: 'H01' },
-      ],
-      workstationAssets: [{ asset_id: 'pc', system_info: { hostname: 'h03.' } }],
-    }));
+  it('hands Backup-only computers to the shared client-scoped matcher by their computer name', async () => {
+    h.rmm.listHostStats.mockResolvedValue([host(HID_A, 'H01')]);
     h.backup.listComputers.mockResolvedValue([
       { hid: HID_A, vendorHid: HID_A, name: 'H01', companyId: COMPANY_A, backupInstalled: true },
       { hid: HID_C, vendorHid: HID_C, name: 'H03', companyId: COMPANY_A, backupInstalled: true },
-      { hid: HID_E, vendorHid: HID_E, name: 'Unknown', companyId: COMPANY_A, backupInstalled: true },
+      // Without a name the display name falls back to the HID, which is never a hostname.
+      { hid: HID_E, vendorHid: HID_E, companyId: COMPANY_A, backupInstalled: true },
     ]);
-    const result = await runMsp360DeviceSync('tenant-a');
-    expect(result.failed).toBe(0);
-    expect(h.loadIndex).toHaveBeenCalledTimes(1);
-    expect(h.ingest.mock.calls.map(([input]) => input.matchedBackupAssetId)).toEqual([undefined, 'pc', undefined]);
+    expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ created: 3, failed: 0 });
+    expect(h.ingest.mock.calls.map(([input]) => [input.snapshot.externalDeviceId, input.writeRmmLink, input.backupHostname]))
+      .toEqual([[HID_A, true, 'H01'], [HID_C, false, 'H03'], [HID_E, false, undefined]]);
+    expect(h.ingest.mock.calls[2][0].snapshot.displayName).toBe(HID_E);
+    for (const [input] of h.ingest.mock.calls) expect(input).not.toHaveProperty('matchedBackupAssetId');
   });
 
-  it('creates a separate Backup asset for ambiguous names and prefers its ID on replay', async () => {
-    h.secrets.delete(MSP360_RMM_TOKEN_SECRET);
-    h.loadIndex.mockResolvedValue(buildAssetMatchIndexFromRows({
-      assets: ['pc1', 'pc2'].map(asset_id => ({ asset_id, client_id: 'client-a', name: 'PC' })),
-    }));
+  it('moves the Backup link to the RMM-reported asset once a Backup-only attach is released', async () => {
+    h.rmm.listHostStats.mockResolvedValue([host(HID_C, 'H03')]);
     h.backup.listComputers.mockResolvedValue([
-      { hid: HID_C, vendorHid: HID_C, name: 'PC', companyId: COMPANY_A, backupInstalled: true },
+      { hid: HID_C, vendorHid: HID_C, name: 'H03', companyId: COMPANY_A, backupInstalled: null },
     ]);
+    h.identities = [{
+      id: 'mapping-c', integration_type: 'msp360', alga_entity_type: 'asset', alga_entity_id: 'ninja-pc',
+      external_entity_id: HID_C, external_realm_id: COMPANY_A,
+      metadata: { isBackupAgent: true, isRmmAgent: false, vendorHid: HID_C, backupMatch: 'hostname', syncHash: 'old' },
+    }];
+    h.assets = [{
+      asset_id: 'ninja-pc', client_id: 'client-a', name: 'Front desk', asset_type: 'workstation',
+      serial_number: 'SN-NINJA', location: 'Office', rmm_provider: 'ninjaone', rmm_device_id: '42',
+      backup_provider: 'msp360', backup_device_id: HID_C, backup_organization_id: COMPANY_A,
+    }];
+    h.ingest.mockImplementationOnce(async () => {
+      h.assets.push({ asset_id: `asset-${HID_C}`, client_id: 'client-a', rmm_provider: 'msp360', rmm_device_id: HID_C });
+      return { action: 'created', assetId: `asset-${HID_C}` };
+    });
+
     expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ created: 1, failed: 0 });
-    expect(h.ingest.mock.calls[0][0].matchedBackupAssetId).toBeUndefined();
-    h.assets = [{ asset_id: `asset-${HID_C}`, backup_provider: 'msp360', backup_device_id: HID_C }];
-    expect((await runMsp360DeviceSync('tenant-a')).failed).toBe(0);
-    expect(h.loadIndex).toHaveBeenCalledTimes(1);
+    const [[input]] = h.ingest.mock.calls;
+    expect(input).toMatchObject({ writeRmmLink: true, backupHostname: 'H03' });
+    // The attached asset's serial would turn a hostname attach into a strong-key match.
+    expect(input.snapshot.serialNumber).toBeUndefined();
+    expect(input.snapshot.location).toBeUndefined();
+    expect(h.assets[0]).toMatchObject({
+      name: 'Front desk', serial_number: 'SN-NINJA', rmm_provider: 'ninjaone', rmm_device_id: '42',
+      backup_provider: null, backup_device_id: null, backup_organization_id: null,
+    });
+    expect(h.assets[1]).toMatchObject({
+      rmm_provider: 'msp360', backup_provider: 'msp360', backup_device_id: HID_C, backup_organization_id: COMPANY_A,
+    });
   });
-
-  it('continues Backup-only creation when the optional asset index is unavailable', async () => {
-    h.loadIndex.mockRejectedValueOnce(new Error('index unavailable'));
-    h.backup.listComputers.mockResolvedValue([
-      { hid: HID_C, vendorHid: HID_C, name: 'PC', companyId: COMPANY_A, backupInstalled: true },
-      { hid: HID_E, vendorHid: HID_E, name: 'Other', companyId: COMPANY_A, backupInstalled: true },
-    ]);
-    expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ created: 2, failed: 0 });
-    expect(h.loadIndex).toHaveBeenCalledTimes(1);
-    expect(h.ingest.mock.calls.map(([input]) => input.matchedBackupAssetId)).toEqual([undefined, undefined]);
-  });
-
-  it('falls back only for the Backup computer whose resolver failed', async () => {
-    h.loadIndex.mockResolvedValue(buildAssetMatchIndexFromRows({
-      assets: [{ asset_id: 'pc', client_id: 'client-a', name: 'Other' }],
-    }));
-    vi.mocked(matchAssetFromIndex).mockImplementationOnce(() => { throw new Error('match failed'); });
-    h.backup.listComputers.mockResolvedValue([
-      { hid: HID_C, vendorHid: HID_C, name: 'PC', companyId: COMPANY_A, backupInstalled: true },
-      { hid: HID_E, vendorHid: HID_E, name: 'Other', companyId: COMPANY_A, backupInstalled: true },
-    ]);
-    expect(await runMsp360DeviceSync('tenant-a')).toMatchObject({ devicesProcessed: 2, failed: 0 });
-    expect(h.ingest.mock.calls.map(([input]) => input.matchedBackupAssetId)).toEqual([undefined, 'pc']);
-  });
-
   it('leaves the RMM link to RMM-reported computers and links MSP360 Backup through backup_*', async () => {
     h.rmm.listHostStats.mockResolvedValue([host(HID_A, 'H01')]);
     h.backup.listComputers.mockResolvedValue([

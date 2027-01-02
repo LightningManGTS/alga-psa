@@ -30,7 +30,7 @@ async function refresh(ref: RmmAssetDeviceRef): Promise<void> {
     alga_entity_type: 'asset',
     alga_entity_id: ref.assetId,
     external_entity_id: normalizeMsp360Hid(ref.deviceId),
-  }).first('external_realm_id');
+  }).whereNull('deleted_at').first('external_realm_id');
   if (!asset || !identity?.external_realm_id) {
     throw new Msp360Error('rmm', 'configuration', 'Re-sync this MSP360 asset before refreshing it.');
   }
@@ -78,7 +78,7 @@ async function resolveMsp360Device(ref: RmmAssetDeviceRef): Promise<Msp360Device
     alga_entity_type: 'asset',
     alga_entity_id: ref.assetId,
     external_entity_id: normalizeMsp360Hid(ref.deviceId),
-  }).first('external_realm_id', 'metadata');
+  }).whereNull('deleted_at').first('external_realm_id', 'metadata');
   if (!asset?.client_id || !identity?.external_realm_id) return null;
   const mapping = await db.table('rmm_organization_mappings').where({
     integration_id: integration.integration_id,

@@ -246,14 +246,14 @@
   {
     "id": "T028",
     "slice": "S1",
-    "description": "Backup-only mode and console links: sync without an RMM token imports Backup computers with no Agent API call; a Backup-only computer imports alongside RMM hosts with agent flags; refresh works for a Backup-only computer and refuses one neither API describes; alerts return no events without an RMM client; the settings test is enabled without a token. Each console link appears only for the agent sync detected and uses the HID as MSP360 published it.",
+    "description": "Backup-only mode and console links: sync without an RMM token imports Backup computers with no Agent API call; a Backup-only computer imports alongside RMM hosts with agent flags; refresh works for a Backup-only computer and refuses one neither API describes; alerts return no events without an RMM client; the settings test is enabled without a token. Each console link appears only for the agent sync detected and uses the HID as MSP360 published it. An unlinked identity mapping offers no console link, refuses refresh, and is re-ingested rather than skipped as unchanged.",
     "implemented": true,
     "featureIds": ["F029", "F015", "F016"]
   },
   {
     "id": "T029",
     "slice": "S1",
-    "description": "Backup agent link: verify mapping and Backup ID precedence, match a unique same-client hostname only on the Backup-only path, create on ambiguous, unavailable or stale matches and preserve other RMM inventory. Verify Backup Console alone and alongside another RMM, routing each action by its own device ID. Check asset permissions, remote_access closure, record scope, rmm:execute_command, missing adapters, malformed types and unsafe URLs.",
+    "description": "Backup agent link: verify mapping and Backup ID precedence, attach by serial, asset tag then host name only within the mapped client and only on the Backup-only path, keep the attach link-only, release it when the RMM API reports the computer or it is deleted, create on ambiguous or no match and preserve other RMM inventory (backupAssetMatch.db.test.ts covers the SQL). Verify Backup Console alone and alongside another RMM, routing each action by its own device ID. Check asset permissions, remote_access closure, record scope, rmm:execute_command, missing adapters, malformed types and unsafe URLs.",
     "implemented": true,
     "featureIds": ["F030"]
   }
