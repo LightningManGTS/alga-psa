@@ -4,6 +4,22 @@ Implementation notes for [the PRD](./PRD.md). The examples below are synthetic
 design inputs, not tenant captures, vendor price quotes or completed tests.
 Use [features.json](./features.json) and [tests.json](./tests.json) to track work.
 
+## Manual supplier pricing
+
+The Managed Backup license inventory, computer MCP projection, license history
+export and storage billing export did not establish an MSP-specific supplier
+rate card. Taken, available, expired and trial sets differ. Billing details
+cannot establish negotiated unit costs, purchases or tier thresholds.
+Use operator-confirmed terms only. The Alga MCP operations expose the same
+pricing model as the card; MSP360 MCP is not a runtime dependency.
+
+Use synthetic quotes to verify tier boundaries, manual overrides, concurrent
+edits, monthly normalization, quote picker results and invoice privacy.
+Keep the original release adjustment and finalized customer totals unchanged
+when a discount changes. The EE registry override marks the write for approval:
+the OpenAPI generator nests the route extensions, whereas the registry
+generator reads top-level approval metadata.
+
 ## Evidence and working baseline
 
 - Reviewed through `47d9d106b8`. Core contract `1.0`.
@@ -55,6 +71,216 @@ aggregation. Reconcile only matching scope, capture time and filters. The
 available MCP tools did not expose the REST license inventory, filtered monthly
 billing, package catalog or raw Agent stats. No vendor changes are required.
 
+## Marketplace settings placement
+
+- **Direction.** The maintainer said Marketplace will work like the RMM screen:
+  a list of supported marketplaces, with a core module that each product plugs
+  into. No list, selector or "Add" design exists on `origin/main` yet.
+  `MarketplaceIntegrationSettings.tsx` is a flat connection list with an
+  "Add connection" dialog and is not edited here.
+- **What the MSP360 slice ships.** `Msp360MarketplaceSettings.tsx` is a
+  self-contained card laid out like the RMM card: a Connection section with the
+  shared `Msp360ConnectionFields` (`consumer="marketplace"`, Backup credentials
+  only), Save, and Test, then an optional `children` slot. The core passes its
+  sources panel as `children`; with no children nothing extra renders.
+- **Test is Backup-only.** `testMsp360MarketplaceConnectionAction` reads the
+  Backup company directory through the shared connector. It needs the
+  `INTEGRATIONS` tier and `system_settings:update`, and never creates, enables
+  or disables a Marketplace connection. Those records belong to the core.
+- **List entry.** `MSP360_MARKETPLACE_CARD` carries the id, title, mark and lazy
+  loader, mirroring the RMM list's per-provider mark and component map, so the
+  core adds MSP360 to its list with one registration.
+- **Left to the core, anticipated only.** The supported-marketplace list and
+  selector, the page that hosts the card, the connection and source records,
+  Disconnect, and provider registration are upstream work that has not landed.
+  This slice writes no code for them. The only production import of
+  `MSP360_MARKETPLACE_CARD` is the flagged developer door (see the 2027-01-03
+  notes), so the card stays unreachable in the shipped UI until the core list
+  exists. The seams it does rely on are the
+  `children` slot, the lazy card entry, and the shared connection consumer, so
+  the core should need one registration plus its sources panel as `children`.
+  If adoption needs more, that is a core seam gap to raise in review, not a
+  reason to add a provider-specific bypass here. A future third integration,
+  such as a Backup-only product, slots in the same way: add a consumer to
+  `connectionConsumers.ts`, a card and a list entry.
+- **No core UI edits.** `MarketplaceIntegrationSettings.tsx`, its "Add
+  connection" dialog and the generic connection routes are untouched apart
+  from the developer door wrapper on its default export; the flat connection
+  list still behaves as before. No test asserts the card is reachable from a
+  page other than through the door, because that page does not exist yet.
+- **Locale.** Card labels live under `integrations.marketplace.msp360.*` in all
+  ten locales; the shared form's labels stay under
+  `integrations.msp360.connection.*`.
+- **Coverage table (S8).** It renders inside the card under the Connection
+  section and above `children`, so it stays unreachable with the card. Rows
+  are companies, columns are license types and storage types, cells and
+  column masters are toggles. The column picker first copied the Bucket hours
+  report (`ContractReports.tsx` DropdownMenu with checkboxes and a reset); it
+  now uses the shared list View menu, see the 2027-01-02 notes. State is
+  saved to the core connection `config.msp360Coverage`; column visibility is a
+  per-user preference, not connection config.
+
+## Implementation Notes (2026-12-30) — coverage and Sync now (S8 backend)
+
+- **Files.** `marketplace/connectionRecord.ts` (connection and four sources),
+  `coverage.ts` (schema, merge, version, discovery), `partitionResolver.ts`,
+  `sync.ts` (orchestrator), `settings.ts` (card load/save view),
+  `syncStrategy.ts` (scheduler seam). The actions in
+  `msp360MarketplaceActions.ts` are `syncMsp360MarketplaceNowAction`,
+  `loadMsp360MarketplaceCoverageAction` and
+  `saveMsp360MarketplaceCoverageAction`; Test is unchanged.
+- **Sign-in first.** Sync now reads the Backup company list before it finds
+  or creates the marketplace connection, so a refused login creates no
+  connection, source or run.
+- **Gate order.** Enterprise build, then not a client user, then
+  `marketplace-core` (off by default in `featureFlagRuntime.ts`), then
+  `system_settings` read or update, then the `INTEGRATIONS` tier. Error text
+  shown to users comes only from `Msp360MarketplaceError`, `Msp360Error`
+  and core marketplace operation and configuration errors; anything else is
+  logged and shown as a generic failure. The unregistered scheduler strategy
+  revalidates the connection, sources and tier but not `marketplace-core`;
+  that check belongs to the core schedule that registers it, so F013 stays
+  open until then.
+- **Attribution decision.** Per-company client comes only from the MSP360 RMM
+  organization mappings. Core marketplace account mappings are keyed by
+  login (connection, scope, namespace), so they cannot attribute one
+  MSP360 company; without an RMM row every company is `no_client_mapping`
+  and Sync now warns `no_rmm_integration`. A Marketplace-only company picker
+  remains possible later.
+- **What is never zeroed.** Held license pools (unreadable row, or a type
+  missing while any row had no type), held current storage and
+  unclassified current storage keep their open shares.
+- **Monthly storage.** The first `SizeBackup` reading for a closed month
+  wins. A later, different value is reported as
+  `monthly_storage_recorded` and does not change the share. `SizeBackup` is
+  used as MSP360 reports it; whether it is a month average or month-end value
+  is still unconfirmed and accepted as is.
+- **Quantity periods** are calendar months: the sync month for licenses and
+  current storage, the closed month for monthly storage. Core handles dated
+  allocation segments inside that period.
+- **Coverage saves.** Sync merges discovery without a stale-read check, so a
+  coverage save based on a load from before a sync returns
+  `coverage_conflict`; the user reloads and saves again.
+- **Scheduler.** `msp360MarketplaceSyncStrategy.syncMarketplace({ tenantId })`
+  runs the same sync and throws when a run, pool or line did not finish.
+  Nothing registers it until core adds a marketplace schedule.
+- **Tests.** `marketplaceSync.test.ts`, `marketplaceActions.test.ts` and
+  `marketplaceSyncStrategy.test.ts` under
+  `ee/server/src/__tests__/unit/integrations/msp360/` inject every core call;
+  the database-backed conformance run in the verification sequence is still
+  to do.
+
+## Implementation Notes (2026-12-31) — coverage table (S8 UI)
+
+- **Files.** `Msp360CoverageTable.tsx` sits below the credentials on the
+  Marketplace card. `msp360/msp360CoverageModel.ts` is a pure, client-safe
+  model: columns, visibility, rows, cell and master setters, equality, sync
+  counts, and the warning, stream and measure keys the labels use. The card
+  passes `credentialsReady` only when credentials are saved and not being
+  edited.
+- **Columns.** License types come first, then storage types, taken from the
+  last discovery plus any type that exists only in saved coverage. A
+  license and a storage type with the same name get separate ids. Types in
+  use show by default. The View menu keeps per-user overrides through
+  `useUserPreference` under
+  `integrations.marketplace.msp360.coverage.columnVisibility`. A hidden
+  column keeps its switches and master.
+- **Switches.** Cells are read-only for unmapped companies and for users
+  without system settings update. A master changes only the defaults. A
+  company with no saved entry gets a copy of the masters when one of its
+  switches changes, which matches the server's `msp360CompanyCoverage`.
+  `autoBind` is preserved but not editable; that belongs to S10.
+- **Save and conflicts.** A save sends the loaded `updatedAt`. On
+  `coverage_conflict` the card reloads the server's coverage, so the draft is
+  discarded, and shows the conflict message.
+- **Sync now** stays off until credentials are saved, while edits are
+  unsaved, and for read-only users. The summary shows pool and contract line
+  counts, run failures and warnings from `coverage.warnings.<code>`, with
+  company ids replaced by names and stream and measure labels translated.
+- **Load once.** The load effect depends only on `load`, so a new `t` (for
+  example after a language switch) neither reloads nor wipes a draft.
+- **Tests.** `coverageModel.test.ts`, `coverageTable.test.tsx`,
+  `marketplaceCard.test.tsx` and `locales.test.ts`. The locale test checks
+  every warning code, stream key and measure label in each locale. All run in
+  `ee/server/vitest.unit.config.ts`. T031 and T032 stay open until the MF15
+  run on a migrated database covers two users, reloads and real allocations.
+
+## Implementation Notes (2027-01-02) — main merge, lint and helper reuse
+
+- **Why.** Main added the `ui-list-view-control`, `ui-settings-spacing` and
+  DataTable column-kind lint rules plus the sentence-case locale check. After
+  merging main through `feature/msp360-emulator-connector`, the coverage
+  table had 6 lint errors, the card 1, and 8 locales failed the
+  sentence-case check on 4 strings each (`af` on 2).
+- **Column picker.** The hand-built DropdownMenu with checkboxes and a reset
+  is replaced by the shared `ListViewMenu` (columns only, `fixedOrder`, as
+  `ProjectViewMenu.tsx` does). `msp360CoverageColumnCatalog` builds the
+  `ListColumnCatalog` (company fixed first, unused types `hiddenByDefault`);
+  `normalizeListColumns` resolves visibility; and
+  `msp360CoverageColumnOverrides` stores only the columns that differ from
+  their default, keeping saved choices for types not listed now. The
+  preference key and its `Record<string, boolean>` shape are unchanged, so
+  saved choices carry over. The reset action is gone; switching a column back
+  to its default removes its override. Locale keys
+  `coverage.columns.{trigger,title,reset,unused}` became
+  `coverage.columns.{label,unusedLabel}`.
+- **Column kinds and spacing.** The switch column is `kind: 'status'` and the
+  company column `kind: 'name'`, with no hand-set widths. Raw `gap-2`, `mr-2`
+  and `space-y-1` in the settings tree became the named `toolbar` and `fact`
+  steps; the warnings list follows `list-inside list-disc space-y-fact`.
+- **Non-null assertions.** The Save row reads `view.connection` into a local
+  and returns early without a draft.
+- **Core helper.** `msp360CoverageVersion` now hashes core
+  `canonicalJsonStringify` (`lib/integrations/marketplace/fingerprint.ts`)
+  instead of a private copy. The version string changes once; it is only
+  compared with itself within a load and save, so no stored data depends on
+  the old value.
+- **Locales.** Button names in prose are quoted per locale ("Sync now" → “Sync
+  now”, «…», „…”, ‘…’), and "marketplace" is lowercase mid-sentence. Pseudo
+  locales were regenerated for `msp/integrations` only.
+
+## Implementation Notes (2027-01-03) — flagged developer door
+
+- **Why.** The card cannot be reached until the core Marketplace list exists,
+  which blocks manual checks of the card against the emulator. A developer
+  door opens it at the address the list is expected to use:
+  `/msp/settings/integrations?category=marketplace&marketplaceProvider=msp360`.
+- **Flag.** `msp360-marketplace-dev-door`, off by default. It is not in
+  `DEFAULT_BOOLEAN_FLAGS`; unknown flags already evaluate to false, so core
+  flag code is unchanged.
+- **Mount.** `Msp360MarketplaceDevDoor.tsx` wraps the default export of the
+  EE `MarketplaceIntegrationSettings.tsx`. Without
+  `marketplaceProvider=msp360` it returns the panel and never evaluates the
+  flag. With the param and the flag on (and resolved), it lazy-loads the card
+  through `MSP360_MARKETPLACE_CARD.load` and passes the core panel as
+  `children`, which is how the list is expected to mount it. With the flag off
+  or still loading, the panel renders alone. Core `IntegrationsSettingsPage`
+  is unchanged, so the Marketplace category still needs an Enterprise build
+  and `marketplace-core`.
+- **Not an auth bypass.** The flag is UI only and no server action reads it.
+  `marketplaceAccess()` keeps its gate order (above), and Test and the shared
+  connection actions keep the tier and `system_settings` checks.
+- **Enabling it.** On the rolling release the operator bootstrap
+  (`rootFeatureFlagBootstrap.ts`) evaluates extra keys listed in
+  `FEATURE_FLAG_BOOTSTRAP_KEYS`; the key matches its
+  `^[a-z0-9][a-z0-9_.-]*$` pattern. Set
+  `FEATURE_FLAG_BOOTSTRAP_KEYS=msp360-marketplace-dev-door`,
+  `FEATURE_FLAG_TENANTS__MSP360_MARKETPLACE_DEV_DOOR=<tenant-uuid>` and
+  `FEATURE_FLAG_TENANTS__MARKETPLACE_CORE=<tenant-uuid>` (`marketplace-core`
+  is a built-in bootstrap key). Elsewhere use PostHog, or locally
+  `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-core:true,msp360-marketplace-dev-door:true`.
+  `NEXT_PUBLIC_DISABLE_FEATURE_FLAGS=true` turns every client flag on, so it
+  opens the door too, as it already does for `marketplace-core`.
+- **Removal.** When the core list mounts the card, delete
+  `Msp360MarketplaceDevDoor.tsx`, the wrapper in
+  `MarketplaceIntegrationSettings.tsx` and the flag.
+- **Tests.** `marketplaceDevDoor.test.tsx`: no param or another provider
+  leaves the panel's markup unchanged and never reads the flag; flag off or
+  loading leaves the panel alone; flag on renders the card around the panel;
+  the Marketplace settings default export mounts the door. The existing
+  server Marketplace UI suites (S16, S17, hardcoded text) render the default
+  export without the param and pass unchanged.
+
 ## Fixture ledger
 
 ### MF00 — manual evidence gates (T014, T015)
@@ -73,8 +299,53 @@ required: exercise faults and state changes against synthetic data.
 | Integration maintainer | Same scoped ids across license/user/computer/report; determine `UsersModels.Company` format, renamed and unassigned behavior | Hold ambiguous attribution at pool scope |
 | Billing reviewer | Compare a known closed company month, current month and month boundary; verify reporting timezone, date selection, date echo if any, finality and history | Provisional display only, no retroactive quantities |
 | Billing reviewer | Reconcile each counter independently to known units and scale, including GB vs GiB; compare like-for-like detail and rollup | No usage conversion, no monthly billing from a current snapshot |
+| Integration maintainer | List the `ProviderAccountsModel.StorageType` strings in use, whether local or NAS destinations appear in Users `DestinationList` at all, and the scale of `CurrentVolume` | No column for an unreported type; current per-type measure held until the scale is known. **Answered by the live check below**; re-check on an API version change |
+| Billing reviewer | Determine whether Billing/Details `SizeBackup` is a monthly average, peak or month-end value, against a known closed month. Scale is answered below: bytes | **Accepted by the plan owner as the monthly figure** without this proof; the measure ships for completed months only. Record the answer here when it is known |
+| Integration maintainer | Check whether Billing/Details returns rows for storage accounts the MSP connected itself (for example its own Backblaze or AWS) as well as MSP360-provided storage, and what `GET /api/Accounts` `ResellerAccountID` marks | Monthly measure unavailable for those accounts: manual monthly bindings held, auto-bind binds current. **Own storage answered below: included.** `ResellerAccountID` stays open; it was empty on every own account and no MSP360-provided account was available to compare |
 | Finance approver | Match cost components to supplier document, unit rate, currency, minimum, tax and correction policy. Identify customer vs supplier side | No markup, derived sell price or automatic publication |
 | Operator | Confirm documented reporting PUT is non-mutating, isolated across concurrent scopes and allowed for read-only integration | Disable filtered reports if unsafe; never fall back to unfiltered company data |
+
+#### Live read-only check, 2026-12-30
+
+Run against one provider tenant (the plan owner's), read only:
+`POST /api/Provider/Login`, `GET /api/Accounts`, `GET /api/Users`, and
+`PUT /api/Billing/Details` plus `PUT /api/Billing` for month 2026-11 on a
+small sample of users and companies. Only field names, type strings and
+ratios were kept. No names, ids, emails or totals were kept.
+
+- **Storage types:** `BackblazeB2`, `AmazonS3`, `Azure`, `AzureVM`,
+  `LocalFS`. Camel case, no spaces, and local storage is reported. The
+  `Azure` and `AzureVM` accounts had no user destination volume, so their
+  columns stay hidden by default.
+- **Scale, bytes everywhere:**
+  - Each user's `SpaceUsed` equalled the sum of its `CurrentVolume` values,
+    although the swagger says "(KB)". Read as KB, the tenant would hold
+    petabytes.
+  - `SizeBackup` sits beside `TotalBackupBytes` and was within about 4% of
+    `CurrentVolume`.
+  - Company `CurrentSpaceUsed` was within about 1.3% of its users'
+    `CurrentVolume` sum. `AverageSpaceUsed` matched the per-user
+    `AverageSpace` in every sampled company.
+- **Own storage:** Billing/Details returned rows for the MSP's own
+  `BackblazeB2`, `AmazonS3` and `LocalFS` accounts. `ResellerAccountID` was
+  empty on every account.
+- **Join key:** for the same user and account, Billing/Details
+  `Destination` never matched Users `Destination`,
+  `DestinationDisplayName` or `ID`. Join on `AccountID` only.
+- **Unlisted accounts:** one user had detail rows on accounts that
+  `GET /api/Accounts` does not list, with path-shaped destinations, beside
+  one row on a listed account.
+  - Summing every row gave about 7 times the user's current volume.
+  - MSP360's billed `AverageSpace` matched the listed-account row alone.
+  - Hence the PRD's unclassified rule.
+- **No rows:** a user with current volume but no detail rows for the month
+  also had no `StatisticBilling` row, so MSP360 billed nothing for it. No
+  rows contributes nothing and is not a missing reading.
+- **Meaning:** on listed accounts, `SizeBackup` was 0.96–1.00 of current
+  volume a month later and 0.99–1.01 of billed `AverageSpace`. It is close
+  to both but equal to neither, so average vs month-end stays open.
+- **Contact fields:** `StatisticBilling` also returns `Email`, `FirstName`
+  and `LastName`. They are never persisted.
 
 ### MF01 — shared host and tenant factory (T001, T002, T011, T016)
 
@@ -252,7 +523,7 @@ independently of the adapter. Blank amount/currency means absent, not zero.
 | `offer` / `license:FixtureSeat` | `offer_terms` / `term` | stable vendor SKU; no price |
 | `subscription_term` / `capacity:FixtureSeat` | `paid_capacity` / `seat` | `quantityValue="40.000000"`, `offerExternalId="license:FixtureSeat"`; no invented dates |
 | `pool` / `pool:FixtureSeat` | `taken_seats` / `seat` | `"36.000000"`; available and trials separate |
-| `assignment` / `assignment:L01` | `assigned_seats` / `seat` | `"1.000000"`, `poolExternalId="pool:FixtureSeat"`, stable assignee, company A |
+| `assignment` / `assignment:<A>:FixtureSeat` | `assigned_seats` / `seat` | `"20.000000"`, `subject.externalParentId="pool:FixtureSeat"`, assignee `company:<A>`; C is `explicit_zero`. No license number is persisted |
 | `statement` / `report:2026-11:A:UA` | `storage_average` / `gb_month` | `"120.000000"`, `[2026-11-01,2026-12-01)` UTC for verified November |
 | Same report subject | `storage_cost` / `currency_unit` | `totalAmount="24.000000"`, fixture currency, no synthetic unit rate |
 
@@ -267,6 +538,16 @@ return transition. Require a verified revision or deterministic transition
 identity tied to prior accepted evidence; if unavailable, block automatic
 application of that stream until solved, not a random UUID per poll.
 
+**Chosen transition identity (S4 records).** The runner persists
+`subject.externalParentId` but drops `poolExternalId` and
+`assigneeExternalId`, so the pool link rides on the subject parent. License
+and current-storage refs end in the UTC observation day; monthly refs end in
+the month. Proven in `marketplaceRecords.test.ts`: a replay with reordered
+users and a later clock on the same day keeps every fingerprint, the next day
+changes snapshot fingerprints, and a monthly fingerprint never changes with
+the day. Allocation shares come from the sync, not from evidence dedup, so a
+same-day 20→19→20 still closes and reopens shares.
+
 ### MF08 — bounded walks, conflicts and removal (T006, T008, T023, T024)
 
 Seed five normalized records and page size two. Expected sizes 2/2/1; cursor
@@ -274,6 +555,15 @@ at 2, 4, null. Include a single vendor row expanding across a page, reordered
 input, invalid or foreign cursor, repeated cursor, restart and changed snapshot
 between reads. Confirm exact coverage and no skipped or duplicated facts.
 Exercise `maxPages=1` as a separate truncation case.
+
+**Chosen restart (S4 adapter).** Core has no checkpoint reset, so a cursor
+whose stream digest no longer matches (or that is malformed or past the end)
+restarts the stream at record 0 in the same run: `completeness: 'unknown'`,
+`coverage.authoritative: false`, a logged warning and the first page's row
+rejections again. Unchanged data re-read after the five-minute snapshot
+cache keeps the same digest (fingerprints exclude `observedAt`) and resumes.
+Proven offline in `marketplaceAdapter.test.ts`; the Postgres pause/resume
+runs above still need a migrated database.
 
 Pause just after page one commits. Fail page two; inspect run history,
 staged vs committed pages, last complete coverage and lease release. Resume
@@ -323,7 +613,9 @@ for competing authorities, not overlapping rules on one item.
    unsupported path cannot be marked as passing the positive test.
 4. Exercise MF06 on a separate storage line. Trace input through core-supported
    quantity and cost paths, pricing decision, draft, snapshot and customer
-   presentation. Block unsupported fractional binding or missing cost authority.
+   presentation. Storage binds to a per-type pool allocation in whole GB
+   (MF16). Block a fractional quantity, a non-`GB` unit or missing cost
+   authority.
 
 ### MF11 — issue and invoice corrections (T010, T027)
 
@@ -367,6 +659,7 @@ fixtures in unit tests. The YAML drives vendor state, **not** Alga billing.
 | `set-package`, `issue-storage-usage` | Change quota vs consumption independently; verify current, monthly and restore fields |
 | `advance-billing-month`, `set-billing-cost` | Freeze prior fixture values, open next month, then explicitly revise one selected report |
 | `auth-expiry-mid-walk`, `licenses-shape-drift`, `billing-scope-mismatch` | Target one request, verify the journal and reset; use inherited rate, timeout and transport faults |
+| `set-storage-accounts`, `set-user-destinations`, `set-billing-details` | Replace Accounts `StorageType` rows, a user's `DestinationList` volumes, or one user's month of `UserDetailList`. Verify journal counts per route for MF15 and MF16 |
 
 Scenario `packages/emulators/suite/scenarios/msp360-license-lifecycle.yaml`:
 reset → seed MF02 → assert 40/36/4 plus 5 trial → release → assert 40/35/5
@@ -374,6 +667,131 @@ reset → seed MF02 → assert 40/36/4 plus 5 trial → release → assert 40/35
 RMM scenario before and after. Confirm no changed company ids, leaked faults
 or duplicate catalog entries. Update `packages/emulators/PROTOCOL_PARITY.md`
 with documented routes, chosen emulator behavior and unresolved live gates.
+
+### MF15 — coverage toggles and columns (T031, T032)
+
+Reuse MF01 companies and MF02 licenses. Add `Fixture E`
+(`00000000-0000-4000-8000-000000000005`, user UE, mapped) on the **second**
+sync only. Storage account types use the live MF00 strings: `ACC-B2`
+`BackblazeB2`, `ACC-S3` `AmazonS3`, `ACC-AZ` `Azure`, `ACC-L` `LocalFS`.
+License types: `FixtureSeat` (MF02) and `FixtureServer`, which no company
+holds.
+
+1. **Start.** All masters are off. Discovery shows A and B mapped and C
+   unmapped, with every cell off. Sync records evidence and makes **zero**
+   allocations. A and B show "excluded by coverage" and C shows "unmapped".
+2. **Enable.** Turn on A `FixtureSeat` + `BackblazeB2` and B `FixtureSeat` +
+   `BackblazeB2` + `AmazonS3`, then masters `FixtureSeat` and `BackblazeB2`.
+   Sync: license allocations A 20 / B 16 (MF02) and storage allocations per
+   MF16. C still allocates nothing, and its cells cannot be toggled until
+   mapped.
+3. **New company.** The second sync adds E with `BackblazeB2` and
+   `FixtureSeat` usage. E starts with `FixtureSeat` on, `BackblazeB2` on and
+   `AmazonS3` off. Existing rows do not change. Turning a master off later
+   leaves E alone.
+4. **Turn off.** After December is applied, turn A `BackblazeB2` off. January
+   has no A `BackblazeB2` allocation, the December application and invoice
+   are unchanged, and the share shows once as "excluded by coverage".
+5. **Columns.** Visible by default: `FixtureSeat`, `BackblazeB2`, `AmazonS3`,
+   `LocalFS`. Hidden: `Azure` (account but no destination volume) and
+   `FixtureServer`. User 1 shows `Azure` through the View menu. It is
+   still shown after a reload, user 2 still sees the defaults, and switching
+   it off again stores nothing for it. When `Azure` gets volume on a later sync it becomes visible
+   by default. A hidden column keeps its toggles and master.
+6. **Saving.** Two admins load the same config; the second save is refused
+   because `updated_at` changed, and nothing is merged silently. A user with
+   only billing rights cannot save coverage. With no marketplace connection
+   row the table shows setup-required and creates nothing; the first Sync now
+   creates the row with both masters off.
+
+### MF16 — storage by type, whole GB and auto-bind (T033, T034, T035, T036)
+
+`CurrentVolume` and `SizeBackup` are bytes, as on the live tenant (MF00).
+1 GB = 1,000,000,000 bytes. A has a second user, UA2, in MF16 only. As
+live, the fixture's Billing/Details `Destination` strings differ from the
+Users ones, so matching uses `AccountID` only.
+
+| Company / type | Current destinations (bytes) | Current GB | December `SizeBackup` (bytes) | Monthly GB |
+|---|---|---:|---|---:|
+| A / `BackblazeB2` | 1,100,000,000 (UA) + 400,000,000 (UA2) | 2 (rounded once, not 2 + 1) | 1,200,000,000 (UA); UA2 has no rows | 2, not held |
+| A / `LocalFS` | explicit 0 | 0 | explicit 0 | 0 |
+| A / unlisted `ACC-X` | none | — | 5,000,000,000 (UA, path-shaped `Destination`) | unclassified, never allocated |
+| B / `BackblazeB2` | 2,000,000,000 | 2 | 999,999,999 | 1 |
+| B / `AmazonS3` | 1 | 1 | field missing | held, not 0 |
+| C / `BackblazeB2` (unmapped) | 3,000,000,000 | not allocated | not called | — |
+
+- **Measures.** A's `BackblazeB2` line binds `storage_current` and applies 2.
+  B's `BackblazeB2` line binds `storage_monthly` and applies 1. No line ever
+  gets 2 + 1. A line whose service unit is `TB` is held as `unit_mismatch`.
+- **Month close.** December monthly shares are written by a sync on
+  2027-01-01 through 2027-01-05, bounded `[2026-12-01, 2027-01-01)` with
+  basis `source_effective`. A sync on 2026-12-20 writes no monthly share,
+  and B's December `storage_monthly` line holds as `missing` until January.
+  A second January sync leaves December's shares unchanged; a different
+  December value on that read is reported as a revision warning only.
+- **Rows.** UA2 has no December detail rows and no `StatisticBilling` row,
+  so it adds nothing and A's monthly is not held. UA's `ACC-X` row appears
+  once as unclassified storage, with no column and no allocation.
+- **Calls.** December Billing/Details is called once each for UA, UA2 and
+  UB, and never for UC. With every storage toggle off it is called zero
+  times. Accounts is read once per snapshot. All calls share the RMM
+  throttle.
+- **Auto-bind (S10 branch only).** With the switch off nothing is bound.
+  Switch on:
+  - A has exactly one active `BackblazeB2` line with unit `GB` and a December
+    monthly reading: bound once with `storage_monthly` and
+    `boundBy: 'msp360-auto-bind'`, and applies 2; a replay adds nothing.
+  - B has exactly one active `AmazonS3` line, but December Billing/Details
+    has no usable `SizeBackup` for B's S3 account: bound with
+    `storage_current` and `measureReason: 'monthly_unavailable'`, and
+    applies 1.
+  - B has two `BackblazeB2` lines: none bound, listed for review.
+  - E has no line: listed.
+  - A's manually bound `FixtureSeat` line is untouched.
+  - After someone ends A's auto binding by hand, the next sync does not
+    re-bind it.
+  - Turning the switch off keeps A's binding and stops new ones.
+  - Enabling the switch without `billing:update` is refused.
+- **Emulator.** `GET /api/Users` returns `DestinationList`, `GET /api/Accounts`
+  returns `StorageType`, and `PUT /api/Billing/Details` takes
+  `{ UserID, Date }` and returns `TotalBackupBytes`, `TotalRestoreBytes` and
+  `UserDetailList`, including rows on accounts that Accounts does not list.
+  Details are keyed by month; a month with no fixture rows returns an empty
+  list. Reset restores the table above.
+
+## Consumption verification
+
+`ee/tests/integration/msp360Marketplace.integration.test.ts` runs the core
+reader and temporal conformance functions against PostgreSQL at page size
+two, using synthetic account scopes. It also exercises the real four-source
+sync, a mapped company with RMM off, stale coverage saves, a 2 GB monthly
+share alongside an unclassified 5 GB account, and a manual Assigned binding.
+The 20-to-19 release produces -1600 cents once and a 60400 cent December
+invoice. The finalized projection is tested with an authorized customer,
+a different client and an internal reviewer.
+
+The consumption suite is not an all-mode CLI pass. Packages and company
+reports have separate diagnostic decoders and HTTP tests; neither adds a
+procurement stream. The vendor model does not establish statement currency,
+finality, wholesale price or purchased capacity. `DateExpired` with an
+explicit offset excludes expired seats, not a renewal date. Free or inactive
+classification beyond the documented REST flags still needs vendor evidence.
+
+## Optional automatic binding verification (S10)
+
+On `feature/msp360-marketplace-auto-bind`, the migrated PostgreSQL suite
+also exercises T035. It preserves A's manual seat binding, links B's seats,
+selects monthly BackblazeB2 for A and current AmazonS3 for B, and reports
+B's two BackblazeB2 lines and E's missing line. A malformed reading and a
+TB product do not bind. A later S3 monthly reading does not replace the
+current choice. A's manually ended line stays ended. E can bind to a
+previously recorded month after the finalize window.
+
+Coverage saves audit the authenticated actor. Generic config changes do not
+grant or expand approval. The test exercises discovery under approved
+defaults, an inactive approver before the reader runs, scheduled invocation
+without a session user, revocation and replay. The binding test proves the
+choices, not retroactive charges for a month before a binding existed.
 
 ## Verification sequence
 

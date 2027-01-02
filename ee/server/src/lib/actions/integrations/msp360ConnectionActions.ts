@@ -29,6 +29,13 @@ function connectionAction<A extends unknown[], R>(
   return withAuth(async (user, { tenant }, consumer: Msp360ConnectionConsumer, ...args: A): Promise<Result<R>> => {
     const definition = msp360ConnectionConsumer(consumer);
     if (!definition) return { success: false, error: 'Unknown MSP360 integration.' };
+    if (consumer === 'marketplace') {
+      const bridge = await import('@alga-psa/billing/services/enterpriseMarketplaceBridge');
+      if (user.user_type === 'client' || !bridge.isEnterpriseMarketplaceBuild()
+        || !await bridge.isMarketplaceCoreFlagEnabled({ tenantId: tenant, userId: user.user_id })) {
+        return { success: false, error: 'Forbidden' };
+      }
+    }
     await assertTierAccess(definition.tier);
     if (!await hasPermission(user, 'system_settings', permission)) {
       return { success: false, error: 'Forbidden' };

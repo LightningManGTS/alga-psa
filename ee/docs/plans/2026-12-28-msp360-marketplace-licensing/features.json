@@ -9,15 +9,15 @@
   {
     "id": "F002",
     "slice": "S1",
-    "description": "Expose contract 1.0 procurement and consumption descriptors through an explicit, idempotent EE bootstrap for settings and workers. Keep imports and discovery free of I/O and tenant state.",
+    "description": "Expose the contract 1.0 consumption descriptor through an explicit, idempotent EE bootstrap for settings and workers; procurement stays undeclared until its evidence exists. Keep imports and discovery free of I/O and tenant state.",
     "implemented": false,
     "prdRefs": ["Registration, connection and job lifecycle", "Capability matrix and normalized records"]
   },
   {
     "id": "F003",
     "slice": "S1",
-    "description": "Provision marketplace connections and sources through core operations against the tested shared MSP360 connection, with or without an MSP360 RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
-    "implemented": false,
+    "description": "Provision marketplace connections and sources through core operations from Sync now, after its own sign-in check against the shared MSP360 connection, with or without an MSP360 RMM integration. Reuse the Backup client and only its two allowed tenant secret references.",
+    "implemented": true,
     "prdRefs": ["Registration, connection and job lifecycle"]
   },
   {
@@ -44,7 +44,7 @@
   {
     "id": "F007",
     "slice": "S5a",
-    "description": "Extend the shared RMM emulator with deterministic license lists, packages, users, report responses, lifecycle controls, request journal, reset and targeted faults.",
+    "description": "Extend the shared RMM emulator with deterministic license lists, packages, users with storage destinations, storage accounts, billing reports and per-user billing details, lifecycle controls, request journal, reset and targeted faults.",
     "implemented": false,
     "prdRefs": ["CI and emulator", "Wire contract"]
   },
@@ -93,8 +93,8 @@
   {
     "id": "F014",
     "slice": "S1",
-    "description": "Execute manual sync and retry through the registered ingest job. Block queued or resumed work on pause, changed account, removed shared credentials or a connection version Marketplace has not re-tested. Preserve independent RMM inventory, and keep running while RMM is off.",
-    "implemented": false,
+    "description": "Execute manual sync and retry through core runner operations: Sync now runs each source inline like the core retry, then allocates and applies quantities. Block queued or resumed work on pause, a changed login scope or removed shared credentials. Expose an unregistered msp360MarketplaceSyncStrategy seam for the anticipated core schedule. Preserve independent RMM inventory, and keep running while RMM is off.",
+    "implemented": true,
     "prdRefs": ["Registration, connection and job lifecycle", "Settings and triage"]
   },
   {
@@ -156,7 +156,7 @@
   {
     "id": "F023",
     "slice": "S6",
-    "description": "Distinguish fixed, per-GB and combined customer charges from supplier amounts, including scoped overrides. Prove compatible fractional quantity and independently approved unit costs before markup or margin; leave unsupported evidence unbilled.",
+    "description": "Distinguish fixed, per-GB and combined customer charges from supplier amounts, including scoped overrides. Prove whole-GB storage quantities in unit GB and independently approved unit costs before markup or margin; leave unsupported evidence unbilled.",
     "implemented": false,
     "prdRefs": ["Monetary and storage acceptance gate"]
   },
@@ -164,7 +164,7 @@
     "id": "F024",
     "slice": "S6",
     "description": "Retain finalized invoice snapshots across corrections and remaps. Restrict client-facing segments to authorized sell-side facts and redact sensitive data from operational outputs.",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": ["Settings and triage", "Edition, authorization and data handling"]
   },
   {
@@ -187,5 +187,47 @@
     "description": "Gate release on compatibility checks, translated operator states, evidence review by measure, safe rollback and a documented recovery drill.",
     "implemented": false,
     "prdRefs": ["Required proof", "Rollout and rollback", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F028",
+    "slice": "S8",
+    "description": "Coverage card: per-company toggles for each license type and storage type, column masters that set the value for newly detected companies, masters and new columns off by default, unmapped companies read-only. Store state in the marketplace connection config through core updateMarketplaceConnectionConfig with a stale-write check; no new table.",
+    "implemented": true,
+    "prdRefs": ["Per-company coverage card", "Anticipated-only UI boundary", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F029",
+    "slice": "S8",
+    "description": "Show only used license and storage type columns by default after discovery or sync, keep toggles of hidden columns, and let each user show or hide columns through the shared list View menu, saving only choices that differ from the defaults.",
+    "implemented": true,
+    "prdRefs": ["Per-company coverage card"]
+  },
+  {
+    "id": "F030",
+    "slice": "S9",
+    "description": "Read storage per company and storage type: current from Users DestinationList classified by Accounts StorageType, monthly from Billing/Details only for companies with a storage toggle on. Values are bytes; join on AccountID only, show rows on accounts missing from Accounts as unclassified and never allocate them, keep exact values, and record the monthly measure only for completed months, as the plan owner accepted.",
+    "implemented": true,
+    "prdRefs": ["Wire contract", "Capability matrix and normalized records", "Storage by type and whole-GB quantities"]
+  },
+  {
+    "id": "F031",
+    "slice": "S9",
+    "description": "Implement the MSP360 identity partition resolver: allocate only covered, mapped companies, report excluded shares once, and round storage up once to whole decimal GB per company, type, measure and period in unit GB so core quantity application can bill the measure each binding picks.",
+    "implemented": true,
+    "prdRefs": ["Company attribution", "Storage by type and whole-GB quantities", "Monetary and storage acceptance gate"]
+  },
+  {
+    "id": "F032",
+    "slice": "S10",
+    "description": "Optional separate branch: auto-bind switch off by default; bind only a single matching active contract line through core createContractItemBinding with assigned authority, using storage_monthly or storage_current when no monthly figure is available, never override or re-create a manual choice, and require billing:update to enable.",
+    "implemented": true,
+    "prdRefs": ["Optional auto-bind branch", "8. Decisions and release risks"]
+  },
+  {
+    "id": "F033",
+    "slice": "S11",
+    "description": "Enter dated per-MSP supplier costs and volume ranges through the card and Alga API/MCP. Create or link quoteable customer products only on explicit save, keep overhead internal and refresh estimated unit costs after complete sync.",
+    "implemented": true,
+    "prdRefs": ["Operator-entered supplier pricing"]
   }
 ]

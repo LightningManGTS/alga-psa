@@ -1,6 +1,6 @@
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import msp360, { MSP360_DEFAULT_CREDENTIALS, SEED_AGED_STAT_TIME, SEED_STAT_TIME, seedHid } from '../src';
+import msp360, { MSP360_DEFAULT_CREDENTIALS, MSP360_SEED_USER_IDS, SEED_AGED_STAT_TIME, SEED_STAT_TIME, seedHid } from '../src';
 
 const fleetPath = '/api/v1/computers/stat/host/latest';
 const rmmHeaders = { Authorization: `Bearer ${MSP360_DEFAULT_CREDENTIALS.rmmToken}` };
@@ -187,14 +187,78 @@ describe('MSP360 emulator on a shared origin', () => {
     const available = await read('?isAvailable=true');
     expect(await read('?isAvailable=false')).toEqual(all);
     expect(new Set(all.map(({ ID }) => ID)).size).toBe(45);
-    expect(assigned.filter(({ UserID }) => UserID === 'fixture-user-a')).toHaveLength(20);
-    expect(assigned.filter(({ UserID }) => UserID === 'fixture-user-b')).toHaveLength(16);
+    expect(assigned.filter(({ UserID }) => UserID === MSP360_SEED_USER_IDS.UA)).toHaveLength(20);
+    expect(assigned.filter(({ UserID }) => UserID === MSP360_SEED_USER_IDS.UB)).toHaveLength(16);
     expect(all.filter(({ IsTrial }) => IsTrial)).toHaveLength(5);
     expect(available.map(({ ID }) => ID)).toEqual(['L37', 'L38', 'L39', 'L40']);
     expect(available.every(({ IsTrial, IsTaken, UserID }) => !IsTrial && !IsTaken && !UserID)).toBe(true);
     expect((await get('/api/Licenses?isAvailable=invalid', headers)).status).toBe(400);
     const fleet = await get(`${fleetPath}?pageSize=1`, rmmHeaders);
     expect(await fleet.json()).toMatchObject({ total: 25, items: [{ header: { computerName: 'H01' } }] });
+  });
+
+  it('serves storage by account type and month-keyed billing details without changing state', async () => {
+    const { UA, UA2, UB, UC } = MSP360_SEED_USER_IDS;
+    const headers = { Authorization: `Bearer ${await login()}` };
+    const put = async (path: string, body: object, status = 200) => {
+      const response = await fetch(`${vendor}${path}`, {
+        method: 'PUT',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(status);
+      return response.json();
+    };
+
+    const users: Array<{ ID: string; Company: string; SpaceUsed: number; DestinationList: Array<{ AccountID: string; CurrentVolume: number }> }> =
+      await (await get('/api/Users', headers)).json();
+    expect(users.map(({ ID, Company, SpaceUsed }) => [ID, Company, SpaceUsed])).toEqual([
+      [UA, 'Fixture A', 1_100_000_000],
+      [UA2, 'Fixture A', 400_000_000],
+      [UB, 'Fixture B', 2_000_000_001],
+      [UC, 'Fixture C', 3_000_000_000],
+    ]);
+    const accounts: Array<{ AccountID: string; StorageType: string }> = await (await get('/api/Accounts', headers)).json();
+    expect(accounts.map(({ AccountID, StorageType }) => `${AccountID}:${StorageType}`))
+      .toEqual(['ACC-B2:BackblazeB2', 'ACC-S3:AmazonS3', 'ACC-AZ:Azure', 'ACC-L:LocalFS']);
+    expect(await (await get('/api/Packages', headers)).json()).toHaveLength(2);
+
+    const december = await put('/api/Billing/Details', { UserID: UB, Date: '2026-12-01T00:00:00' });
+    expect(december).toMatchObject({ UserID: UB, TotalBackupBytes: 999_999_999 });
+    expect(december.UserDetailList).toEqual([
+      expect.objectContaining({ AccountID: 'ACC-B2', SizeBackup: 999_999_999 }),
+      expect.not.objectContaining({ SizeBackup: expect.anything() }),
+    ]);
+    expect((await put('/api/Billing/Details', { UserID: UA2, Date: '2026-12-01T00:00:00' })).UserDetailList).toEqual([]);
+    expect((await put('/api/Billing/Details', { UserID: UA, Date: '2026-11-01T00:00:00' })).UserDetailList).toEqual([]);
+    await put('/api/Billing/Details', { UserID: UA, Date: 'December' }, 400);
+    await put('/api/Billing/Details', { Date: '2026-12-01T00:00:00' }, 400);
+    await put('/api/Billing/Details', { UserID: '00000000-0000-4000-800c-000000000099' }, 404);
+
+    const report = await put('/api/Billing', { CompanyName: 'Fixture A', Date: '2026-12-01T00:00:00' });
+    expect(report).toMatchObject({ CurrentSpaceUsed: 1_500_000_000, AverageSpaceUsed: 1_200_000_000 });
+    expect(report.StatisticBilling.map(({ UserId }: { UserId: string }) => UserId)).toEqual([UA]);
+
+    await runControl('actions/set-user-destinations', {
+      userId: UA2,
+      destinations: [{ ID: 'dest-ua2-az', CurrentVolume: 7, AccountID: 'ACC-AZ' }],
+    });
+    host.clock.advance('400d');
+    const currentMonth = host.clock.now().toISOString().slice(0, 7);
+    await runControl('actions/set-billing-details', {
+      userId: UA2,
+      month: currentMonth,
+      rows: [{ AccountID: 'ACC-B2', SizeBackup: 5 }],
+    });
+    await runControl('actions/set-storage-accounts', { accounts: [{ AccountID: 'ACC-B2', StorageType: 'BackblazeB2' }] });
+    const storage = await readState('storage');
+    expect(storage).toMatchObject({ detailMonths: ['2026-12', currentMonth], accounts: [{ accountId: 'ACC-B2' }] });
+    expect(storage.users[1]).toEqual({ id: UA2, company: 'Fixture A', destinations: [{ accountId: 'ACC-AZ', bytes: 7 }] });
+    headers.Authorization = `Bearer ${await login()}`;
+    expect((await put('/api/Billing/Details', { UserID: UA2 })).TotalBackupBytes).toBe(5);
+
+    await runControl('reset');
+    expect((await readState('storage')).detailMonths).toEqual(['2026-12']);
   });
 
   it('rotates credentials, caps fleet pages and expires the RMM bearer', async () => {

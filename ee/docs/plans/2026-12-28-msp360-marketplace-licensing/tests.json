@@ -9,7 +9,7 @@
   {
     "id": "T002",
     "slice": "S1",
-    "description": "MF01/MF09: repeat setup against the tested shared MSP360 connection, with RMM absent, off and on. Verify one marketplace connection with the requested sources and Backup references only. Reject foreign or changed accounts. A credential change requires a Marketplace retest; disconnect leaves history intact and keeps the shared credentials while RMM is on.",
+    "description": "MF01/MF09: repeat setup against the shared MSP360 connection, with RMM absent, off and on. Verify one marketplace connection with the requested sources and Backup references only. Reject a changed login scope. A rotated password needs no separate retest; disconnect leaves history intact and keeps the shared credentials while RMM is on.",
     "implemented": false,
     "featureIds": ["F003", "F014"]
   },
@@ -208,5 +208,61 @@
     "description": "MF14: follow the runbook from a disabled tenant through two periods, inject drift, suspend application and recover. Verify retained invoices, independent RMM, parity ledger, redacted CI artifacts and sign-off per enabled measure.",
     "implemented": false,
     "featureIds": ["F011", "F012", "F026", "F027"]
+  },
+  {
+    "id": "T031",
+    "slice": "S8",
+    "description": "MF15: with masters off, discovery and sync allocate nothing; A/B show excluded by coverage and C unmapped. Enabling cells allocates A 20 / B 16; new company E takes the masters while existing rows do not change; turning A BackblazeB2 off affects January only. A stale second save is refused, billing-only users cannot save, and no connection row means setup-required.",
+    "implemented": false,
+    "featureIds": ["F028", "F031"]
+  },
+  {
+    "id": "T032",
+    "slice": "S8",
+    "description": "MF15: default columns are FixtureSeat, BackblazeB2, AmazonS3 and LocalFS, with Azure and FixtureServer hidden. A user's View menu column choice survives reload, does not affect another user, and switching it back restores the usage default. New Azure usage makes it visible by default; hidden columns keep their toggles. Check the picker ids.",
+    "implemented": false,
+    "featureIds": ["F029"]
+  },
+  {
+    "id": "T033",
+    "slice": "S9",
+    "description": "MF16: A BackblazeB2 current 1,100,000,000 (UA) + 400,000,000 (UA2) bytes allocates 2 GB (rounded once), explicit 0 stays 0, a missing monthly field is held, 999,999,999 bytes monthly allocates 1. UA2 with no December rows leaves A's monthly at 2, not held; UA's row on unlisted ACC-X shows once as unclassified and is never allocated; matching uses AccountID only although Destination strings differ. A storage_current binding applies 2 and a storage_monthly binding applies 1, never summed; a TB service is held as unit_mismatch.",
+    "implemented": false,
+    "featureIds": ["F030", "F031"]
+  },
+  {
+    "id": "T034",
+    "slice": "S9",
+    "description": "MF16: the December journal shows Billing/Details once each for UA, UA2 and UB and never for UC; zero calls with every storage toggle off; Accounts read once per snapshot; all calls share the RMM throttle.",
+    "implemented": false,
+    "featureIds": ["F030"]
+  },
+  {
+    "id": "T035",
+    "slice": "S10",
+    "description": "MF16 auto-bind branch: switch off binds nothing; on binds A's single BackblazeB2 line once with storage_monthly and boundBy msp360-auto-bind, binds B's single AmazonS3 line with storage_current and measureReason monthly_unavailable, lists B (two BackblazeB2 lines) and E (none), leaves a manual binding alone, does not re-bind after a manual end, keeps bindings when switched off, and refuses enabling without billing:update.",
+    "implemented": true,
+    "featureIds": ["F032"]
+  },
+  {
+    "id": "T036",
+    "slice": "S5a",
+    "description": "MF16 emulator: Users returns DestinationList, Accounts returns StorageType, Billing/Details takes UserID and Date and returns TotalBackupBytes, TotalRestoreBytes and UserDetailList, including rows on accounts Accounts does not list and Destination strings that differ from Users; the storage controls change only their route and reset restores the MF16 table.",
+    "implemented": false,
+    "featureIds": ["F007", "F030"]
+  },
+  {
+    "id": "T037",
+    "slice": "S6",
+    "description": "Consumption only: run reader and temporal conformance on migrated PostgreSQL, reject stale and unmapped coverage changes, verify a manual Assigned release adjusts once by -1600 cents, finalize at 60400 cents and retain the authorized client projection across correction, company remap and reconnection.",
+    "implemented": true,
+    "featureIds": ["F024", "F028", "F031"]
+  },
+  {
+    "id": "T038",
+    "slice": "S11",
+    "description": "Check exact tiers, missing and overridden quantities, localized card edits, authenticated caller scope, MCP schema discovery, concurrent product creation, real quote picker results, internal-only overhead, future versions and a tier change without modifying customer invoice totals.",
+    "implemented": true,
+    "featureIds": ["F033"]
   }
 ]

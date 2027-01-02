@@ -495,12 +495,31 @@ MSP360 account. No data from that account is stored in the emulator or tests.
   baseline includes 45 synthetic licenses, of which 4 are returned by
   `isAvailable=true`. That filter behavior does not prove that the live
   feed can be used as evidence of complete paid capacity.
+- Live, Backup storage (checked 2026-12-30 on the same account, read only;
+  only field names, type strings and ratios were kept):
+  - `GET /api/Accounts` `StorageType` strings are `BackblazeB2`, `AmazonS3`,
+    `Azure`, `AzureVM` and `LocalFS`. The seed uses four of them.
+  - `CurrentVolume`, `SpaceUsed` and Billing/Details `SizeBackup` are
+    bytes. `SpaceUsed` equals the sum of the user's `CurrentVolume`,
+    although the swagger labels it KB.
+  - Billing/Details `Destination` never matches the Users destination
+    strings, so the seed formats them differently and consumers join on
+    `AccountID`. A user can have rows on accounts that `GET /api/Accounts`
+    does not list; the seed's `ACC-X` row reproduces that.
+  - A user with no rows for a month has no `StatisticBilling` row either.
+- Seed choices, storage: every user, account, package, volume and month is
+  synthetic; the figures are the licensing plan's MF16 table. Billing costs
+  are zeros and `AverageSpace` sums the user's rows on listed accounts. The
+  Billing reports keep fixture rows by month and answer an empty list for
+  any other month.
 - Not yet covered:
   - the listing's `LastActivity` and `RemoteManagementAvailable` fields and
     its `Message` and `StatusCode` envelope keys;
   - the few live Windows HIDs published bare;
   - live error bodies, the live state vocabulary and per-kind sample cadence;
-  - supplier usage/cost and billing acceptance.
+  - whether `SizeBackup` is a monthly average or a month-end figure, and
+    what `ResellerAccountID` marks;
+  - supplier cost and billing acceptance.
 
 ## Salesbuildr
 

@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  MSP360_SYNC_STORAGE_MEASURES,
+  MSP360_SYNC_STREAM_KEYS,
+  MSP360_SYNC_WARNING_CODES,
+} from '../../../../components/settings/integrations/msp360/msp360CoverageModel';
 import { MSP360_CONNECTION_CONSUMERS } from '../../../../lib/integrations/msp360/connectionConsumers';
 import { MSP360_ALERT_SIGNAL_IDS } from '../../../../lib/integrations/msp360/rmmSettings';
 
@@ -8,7 +13,16 @@ const repoRoot = path.resolve(__dirname, '../../../../../../..');
 const read = (relativePath: string) => fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 
 /** One entry per MSP360 label group. Each integration's branch adds its own group here. */
-const BLOCKS: Array<{ name: string; path: string[]; source: string }> = [
+const BLOCKS: Array<{ name: string; path: string[]; source: string | string[] }> = [
+  {
+    name: 'Marketplace card',
+    path: ['integrations', 'marketplace', 'msp360'],
+    source: [
+      'ee/server/src/components/settings/integrations/Msp360MarketplaceSettings.tsx',
+      'ee/server/src/components/settings/integrations/Msp360CoverageTable.tsx',
+      'ee/server/src/components/settings/integrations/msp360/Msp360Pricing.tsx',
+    ],
+  },
   {
     name: 'shared connection',
     path: ['integrations', 'msp360', 'connection'],
@@ -78,15 +92,27 @@ describe.each(BLOCKS)('MSP360 locale keys: $name', ({ path: keyPath, source }) =
     }
   });
 
-  it('every label the page requests resolves in English', () => {
+  it.each(Array.isArray(source) ? source : [source])('every label %s requests resolves in English', source => {
     const prefix = `${keyPath.join('.')}.`;
-    const requested = [...read(source).matchAll(new RegExp(`'${prefix.replace(/\./g, '\\.')}([A-Za-z.]+)'`, 'g'))]
+    const requested = [...read(source).matchAll(new RegExp(`'${prefix.replace(/\./g, '\\.')}([A-Za-z_.]+)'`, 'g'))]
       .map(match => match[1]);
     expect(requested.length).toBeGreaterThan(0);
     const english = block('en', keyPath);
     for (const key of requested) {
       expect(valueAt(english, key) ?? valueAt(english, `${key}_other`), key).toBeTruthy();
     }
+  });
+});
+
+describe('MSP360 Marketplace sync labels', () => {
+  // The coverage table builds these keys from server codes, so no literal key names them.
+  const coverage = (locale: string) => block(locale, ['integrations', 'marketplace', 'msp360', 'coverage']);
+
+  it.each(locales)('%s labels every sync warning, stream and storage measure', locale => {
+    const labels = coverage(locale);
+    for (const code of MSP360_SYNC_WARNING_CODES) expect(valueAt(labels, `warnings.${code}`), code).toBeTruthy();
+    for (const stream of MSP360_SYNC_STREAM_KEYS) expect(valueAt(labels, `streams.${stream}`), stream).toBeTruthy();
+    for (const measure of MSP360_SYNC_STORAGE_MEASURES) expect(valueAt(labels, `measures.${measure}`), measure).toBeTruthy();
   });
 });
 

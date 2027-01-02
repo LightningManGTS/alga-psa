@@ -2,18 +2,31 @@ import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
 import {
   MSP360_SEED_STATES,
   companyRecord,
+  createSeedAccounts,
+  createSeedBillingDetails,
   createSeedCompanies,
   createSeedComputers,
+  createSeedLicenses,
+  createSeedPackages,
+  createSeedUsers,
   defaultSummary,
   isWindowsPlatform,
   seedAlert,
+  seedUser,
   type BackupListing,
   type Msp360AppId,
+  type Msp360SeedAccount,
   type Msp360SeedAlert,
+  type Msp360SeedBillingDetails,
   type Msp360SeedCompany,
   type Msp360SeedComputer,
+  type Msp360SeedDestination,
+  type Msp360SeedDetailRow,
+  type Msp360SeedLicense,
+  type Msp360SeedPackage,
   type Msp360SeedSoftware,
   type Msp360SeedSummary,
+  type Msp360SeedUser,
 } from './seed';
 
 export const MSP360_DEFAULT_CREDENTIALS = {
@@ -149,6 +162,11 @@ export class Msp360EmulatorCore implements EmulatorCore {
   readonly operationFaults: OperationFault[] = [];
   companies: Msp360SeedCompany[] = createSeedCompanies();
   computers: Msp360SeedComputer[] = createSeedComputers();
+  licenses: Msp360SeedLicense[] = createSeedLicenses();
+  users: Msp360SeedUser[] = createSeedUsers();
+  accounts: Msp360SeedAccount[] = createSeedAccounts();
+  packages: Msp360SeedPackage[] = createSeedPackages();
+  billingDetails: Msp360SeedBillingDetails = createSeedBillingDetails();
   private readonly backupSessions = new Map<string, number>();
   private counters = zeroCounters();
   private orderTurn = 0;
@@ -165,6 +183,11 @@ export class Msp360EmulatorCore implements EmulatorCore {
     this.operationFaults.length = 0;
     this.companies = createSeedCompanies();
     this.computers = createSeedComputers();
+    this.licenses = createSeedLicenses();
+    this.users = createSeedUsers();
+    this.accounts = createSeedAccounts();
+    this.packages = createSeedPackages();
+    this.billingDetails = createSeedBillingDetails();
     this.backupSessions.clear();
     this.counters = zeroCounters();
     this.rmmTokenConfiguredAt = this.now();
@@ -490,6 +513,126 @@ export class Msp360EmulatorCore implements EmulatorCore {
     return {
       Computers: this.faults.malformedPage ? 'malformed' : page,
       Count: rows.length + (offset > 0 ? this.faults.totalDrift : 0),
+    };
+  }
+
+  // ── Licensing and storage ─────────────────────────────────────────────
+
+  listLicenses(isAvailable: boolean): Msp360SeedLicense[] {
+    return isAvailable ? this.licenses.filter(({ IsTaken }) => !IsTaken) : this.licenses;
+  }
+
+  setLicenseRows(rows: Msp360SeedLicense[]): Msp360SeedLicense[] {
+    const ids = new Set(rows.map(({ ID }) => ID));
+    if (ids.size !== rows.length) throw new Msp360WireError(400, 'License ids must be unique.');
+    this.licenses = rows.map((row) => ({ ...row }));
+    return this.licenses;
+  }
+
+  user(id: string): Msp360SeedUser {
+    const user = this.users.find(({ ID }) => ID === id.toLowerCase());
+    if (!user) throw new Msp360WireError(404, `Unknown user ${id}.`);
+    return user;
+  }
+
+  /** `Company` is the company name, as the Backup API serves it. */
+  addUser(input: { id: string; company: string; alias: string; destinations?: Msp360SeedDestination[] }): Msp360SeedUser {
+    const id = input.id.toLowerCase();
+    if (this.users.some(({ ID }) => ID === id)) throw new Msp360WireError(409, `User ${id} already exists.`);
+    const user = seedUser(id, input.company, input.alias, input.destinations ?? []);
+    this.users.push(user);
+    return user;
+  }
+
+  /** `SpaceUsed` is the sum of the user's `CurrentVolume` bytes, as live, despite the swagger's "(KB)". */
+  listUsers() {
+    return this.users.map((user) => ({
+      ...user,
+      SpaceUsed: user.DestinationList.reduce((sum, { CurrentVolume }) => sum + CurrentVolume, 0),
+    }));
+  }
+
+  setStorageAccounts(accounts: Msp360SeedAccount[]): Msp360SeedAccount[] {
+    const ids = new Set(accounts.map(({ AccountID }) => AccountID));
+    if (ids.size !== accounts.length) throw new Msp360WireError(400, 'Account ids must be unique.');
+    this.accounts = accounts.map((account) => ({ ...account, Destinations: [...account.Destinations] }));
+    return this.accounts;
+  }
+
+  setUserDestinations(userId: string, destinations: Msp360SeedDestination[]): Msp360SeedUser {
+    const user = this.user(userId);
+    user.DestinationList = destinations.map((destination) => ({ ...destination }));
+    return user;
+  }
+
+  /** Replaces one user's rows for one `YYYY-MM`; `null` removes them, so the user has no rows that month. */
+  setBillingDetails(userId: string, month: string, rows: Msp360SeedDetailRow[] | null): Msp360SeedDetailRow[] | null {
+    const id = this.user(userId).ID;
+    const byUser = this.billingDetails[month] ?? {};
+    if (rows === null) delete byUser[id];
+    else byUser[id] = rows.map((row) => ({ ...row }));
+    this.billingDetails[month] = byUser;
+    return byUser[id] ?? null;
+  }
+
+  /** `Date` selects the month; empty or missing means the current UTC month, as the vendor documents. */
+  billingMonth(date: unknown): string {
+    if (date === undefined || date === null || date === '') return this.isoNow().slice(0, 7);
+    const match = typeof date === 'string' ? /^(\d{4})-(\d{2})-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/.exec(date) : null;
+    if (!match || Number.isNaN(Date.parse(date as string)) || Number(match[2]) < 1 || Number(match[2]) > 12) {
+      throw new Msp360WireError(400, 'Expected Date as yyyy-MM-ddTHH:mm:ss.');
+    }
+    return `${match[1]}-${match[2]}`;
+  }
+
+  billingDetailsFor(userId: unknown, date: unknown) {
+    if (typeof userId !== 'string' || !userId) throw new Msp360WireError(400, 'Expected UserID.');
+    const id = this.user(userId).ID;
+    const rows = this.billingDetails[this.billingMonth(date)]?.[id] ?? [];
+    return {
+      TotalBackupBytes: rows.reduce((sum, row) => sum + (row.SizeBackup ?? 0), 0),
+      TotalRestoreBytes: rows.reduce((sum, row) => sum + row.SizeRestore, 0),
+      UserID: id,
+      UserDetailList: rows.map((row) => ({ ...row })),
+    };
+  }
+
+  /**
+   * A filtered report: users of the named company (every user when the name is empty, as the vendor documents)
+   * with rows that month. A user without rows gets no `StatisticBilling` row, as live. Costs are synthetic zeros.
+   */
+  billingReport(companyName: unknown, date: unknown) {
+    if (companyName !== undefined && companyName !== null && typeof companyName !== 'string') {
+      throw new Msp360WireError(400, 'Expected CompanyName as a string.');
+    }
+    const month = this.billingMonth(date);
+    const users = companyName ? this.users.filter(({ Company }) => Company === companyName) : this.users;
+    const statistics = users.flatMap((user) => {
+      const rows = this.billingDetails[month]?.[user.ID];
+      if (!rows || rows.length === 0) return [];
+      const listed = rows.filter(({ AccountID }) => this.accounts.some((account) => account.AccountID === AccountID));
+      return [{
+        UserId: user.ID,
+        Email: user.Email,
+        FirstName: user.FirstName,
+        LastName: user.LastName,
+        CompanyName: user.Company,
+        AverageSpace: listed.reduce((sum, row) => sum + (row.SizeBackup ?? 0), 0),
+        TotalVolumeRestore: rows.reduce((sum, row) => sum + row.SizeRestore, 0),
+        PlanCost: 0,
+        StorageCost: 0,
+        RestoreCost: 0,
+        TotalCost: 0,
+      }];
+    });
+    return {
+      CurrentSpaceUsed: users.reduce(
+        (sum, user) => sum + user.DestinationList.reduce((total, { CurrentVolume }) => total + CurrentVolume, 0),
+        0,
+      ),
+      AverageSpaceUsed: statistics.reduce((sum, { AverageSpace }) => sum + AverageSpace, 0),
+      TotalRestore: statistics.reduce((sum, { TotalVolumeRestore }) => sum + TotalVolumeRestore, 0),
+      StatisticBilling: statistics,
     };
   }
 }
