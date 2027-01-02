@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import {
   actionError,
   permissionError,
@@ -74,7 +75,7 @@ export const upsertContractLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot configure prepaid blocks');
       }
       return upsertContractLinePrepaidBlockInTransaction(trx, tenant, contractLineId, config);
@@ -95,7 +96,7 @@ export const removeContractLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot configure prepaid blocks');
       }
       return removeContractLinePrepaidBlockInTransaction(trx, tenant, contractLineId);
@@ -122,7 +123,7 @@ export const getTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot view prepaid blocks');
       }
       const db = tenantDb(trx, tenant);
@@ -158,7 +159,7 @@ export const upsertTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot configure prepaid blocks');
       }
       await upsertTemplateLinePrepaidBlockInTransaction(trx, tenant, templateLineId, config);
@@ -179,7 +180,7 @@ export const removeTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot configure prepaid blocks');
       }
       return removeTemplateLinePrepaidBlockInTransaction(trx, tenant, templateLineId);
@@ -285,7 +286,7 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'read', trx)) {
+      if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot read prepaid blocks');
       }
       const db = tenantDb(trx, tenant);
@@ -431,7 +432,7 @@ export const issueNextPrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      if (!await hasPermission(user, 'billing', 'update', trx)) {
+      if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
         throw new Error('Permission denied: Cannot issue prepaid blocks');
       }
       const db = tenantDb(trx, tenant);

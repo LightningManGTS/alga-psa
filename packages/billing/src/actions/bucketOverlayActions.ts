@@ -14,6 +14,7 @@ import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from '../lib/billing/billingAreaPermission';
 import type { IUser } from '@alga-psa/types';
 import { authorizeMembershipWrite } from '../lib/billing/contractLineMembership';
 import {
@@ -208,7 +209,7 @@ export const upsertBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'update', trx)) {
+    if (!await hasPermission(user, 'billing', 'update', trx, CONTRACTS_BILLING_AREA)) {
       throw new Error('Permission denied: Cannot update bucket overlays');
     }
 
@@ -358,7 +359,7 @@ export const deleteBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   await withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'delete', trx)) {
+    if (!await hasPermission(user, 'billing', 'delete', trx, CONTRACTS_BILLING_AREA)) {
       throw new Error('Permission denied: Cannot delete bucket overlays');
     }
 
@@ -432,7 +433,7 @@ export const getBucketOverlay = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    if (!await hasPermission(user, 'billing', 'read', trx)) {
+    if (!await hasPermission(user, 'billing', 'read', trx, CONTRACTS_BILLING_AREA)) {
       throw new Error('Permission denied: Cannot read bucket overlays');
     }
 

@@ -10,6 +10,7 @@ import { lockTenantBilling } from './billingMutationLock';
 import { removeUnconfiguredLiveServiceMembership } from './removeUnconfiguredLiveServiceMembership';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { CONTRACTS_BILLING_AREA } from './billingAreaPermission';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import type {
@@ -520,7 +521,7 @@ async function authorizeLockedMembershipWrite(
   };
 
   const action = state.membershipExists && state.configurationExists ? 'update' : 'create';
-  if (!await hasPermission(user, 'billing', action, trx)) {
+  if (!await hasPermission(user, 'billing', action, trx, CONTRACTS_BILLING_AREA)) {
     const service = await tenantScopedTable(trx, tenant, 'service_catalog')
       .where({ service_id: serviceId })
       .first('service_name') as { service_name?: string } | undefined;
