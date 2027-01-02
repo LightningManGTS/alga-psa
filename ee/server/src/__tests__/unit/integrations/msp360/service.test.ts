@@ -35,13 +35,16 @@ vi.mock('@alga-psa/db', () => {
       const record = { tenant, table, filters: [] as Record<string, unknown>[], patch: undefined as any };
       h.queries.push(record);
       const notNull: string[] = [];
+      const isNull: string[] = [];
       const matches = () => rowsFor(table).filter((row) =>
         record.filters.every((filter) => Object.entries(filter).every(([key, value]) => row[key] === value)) &&
-        notNull.every((column) => row[column] != null));
+        notNull.every((column) => row[column] != null) &&
+        isNull.every((column) => row[column] == null));
       const query: any = {
         where: (filter: Record<string, unknown>) => { record.filters.push(filter); return query; },
         whereRaw: () => query,
         whereNotNull: (column: string) => { notNull.push(column); return query; },
+        whereNull: (column: string) => { isNull.push(column); return query; },
         forUpdate: () => query,
         select: async () => matches().map((row) => ({ ...row })),
         first: async () => { const [row] = matches(); return row ? { ...row } : undefined; },
@@ -398,6 +401,22 @@ describe('MSP360 service', () => {
     h.backup.listComputers.mockResolvedValue([{ ...computer, backupInstalled: false, vendorHid }]);
     await runMsp360DeviceSync('tenant-a', schedule);
     expect(h.ingest.mock.calls[2][0].snapshot.metadata.vendorHid).toBe(vendorHid);
+  });
+
+  it('re-ingests an unchanged computer whose mapping was unlinked instead of skipping it', async () => {
+    h.backup.listComputers.mockResolvedValue([{ hid: HID_A, vendorHid: HID_A, companyId: COMPANY_A, backupInstalled: true }]);
+    const schedule = { since: new Date('2026-12-02T00:00:00Z'), softwareLimit: 0 };
+    await runMsp360DeviceSync('tenant-a', schedule);
+    h.identities = [{
+      integration_type: 'msp360', alga_entity_type: 'asset', alga_entity_id: `asset-${HID_A}`,
+      external_entity_id: HID_A, metadata: h.ingest.mock.calls[0][0].snapshot.metadata,
+    }];
+    expect(await runMsp360DeviceSync('tenant-a', schedule)).toMatchObject({ skipped: 1, failed: 0 });
+    expect(h.ingest).toHaveBeenCalledTimes(1);
+
+    h.identities[0].deleted_at = '2027-01-01T00:00:00Z';
+    expect(await runMsp360DeviceSync('tenant-a', schedule)).toMatchObject({ skipped: 0, failed: 0 });
+    expect(h.ingest).toHaveBeenCalledTimes(2);
   });
 
   it('retires only confirmed Backup evidence without an RMM report and reuses the mapping on reinstall', async () => {

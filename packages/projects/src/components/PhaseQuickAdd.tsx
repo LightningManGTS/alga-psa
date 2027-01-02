@@ -13,6 +13,7 @@ import { getServices } from '../actions/serviceCatalogActions';
 import { timeEntryServiceChoices, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface PhaseQuickAddProps {
   projectId: string;
@@ -76,6 +77,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         handleError(newPhase);
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       onPhaseAdded(newPhase);
       onClose();
     } catch (error) {
@@ -127,14 +129,14 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                 value={phaseName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPhaseName(e.target.value)}
                 placeholder={t('projectPhases.phaseNamePlaceholder', 'Phase name... *')}
-                className={`w-full px-3 py-3 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] text-lg font-semibold ${hasAttemptedSubmit && !phaseName.trim() ? 'border-destructive' : 'border-gray-300'}`}
+                className={`w-full border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] text-lg font-semibold ${hasAttemptedSubmit && !phaseName.trim() ? 'border-destructive' : 'border-gray-300'}`}
                 rows={1}
               />
               <TextArea
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 placeholder={t('projectPhases.descriptionPlaceholder', 'Description')}
-                className="w-full p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+                className="w-full border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
                 rows={3}
               />
               <div className="grid grid-cols-2 gap-field">
@@ -143,7 +145,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
+                    label={t('startDate', 'Start date')}
                     clearable={true}
                   />
                 </div>
@@ -152,7 +154,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
-                    placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
+                    label={t('endDate', 'End date')}
                     clearable={true}
                   />
                 </div>

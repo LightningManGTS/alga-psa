@@ -752,7 +752,6 @@ export function PurchaseOrdersManager({
               <DatePicker
                 id="purchase-order-expected-date"
                 label={t('purchaseOrders.fields.expectedDate', 'Expected date')}
-                placeholder={t('purchaseOrders.fields.expectedDate', 'Expected date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_date)}
@@ -761,7 +760,7 @@ export function PurchaseOrdersManager({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('purchaseOrders.fields.items', 'Items')}</label>
               <CreateButton id="purchase-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('purchaseOrders.actions.addItem', 'Add item')} />
@@ -838,7 +837,7 @@ export function PurchaseOrdersManager({
           {received && (
             <div
               id="receive-print-labels-offer"
-              className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] p-inset"
             >
               <p className="text-sm text-[rgb(var(--color-primary-900))]">
                 {t('purchaseOrders.labels.offer', 'Received {{quantity}} × {{product}}. Print labels for it?', {
@@ -889,7 +888,7 @@ export function PurchaseOrdersManager({
                       {productName(line.service_id)}
                       {line.vendor_sku && (
                         // The distributor's part number — what the vendor's paperwork shows (F057).
-                        <span className="ml-2 text-xs text-gray-500 font-identifier">{line.vendor_sku}</span>
+                        <span className="ml-toolbar text-xs text-gray-500 font-identifier">{line.vendor_sku}</span>
                       )}
                     </span>
                     <span className="text-sm text-gray-600 tabular-nums">

@@ -5,7 +5,18 @@ const h = vi.hoisted(() => ({ rows: {} as Record<string, unknown> }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   tenantDb: () => ({
-    table: (table: string) => ({ where: () => ({ first: async () => h.rows[table] }) }),
+    table: (table: string) => {
+      const isNull: string[] = [];
+      const query: any = {
+        where: () => query,
+        whereNull: (column: string) => { isNull.push(column); return query; },
+        first: async () => {
+          const row = h.rows[table] as Record<string, unknown> | undefined;
+          return row && isNull.every((column) => row[column] == null) ? row : undefined;
+        },
+      };
+      return query;
+    },
   }),
 }));
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTenantTierAccess: vi.fn() }));
@@ -14,6 +25,7 @@ vi.mock('../../../../lib/integrations/msp360/service', () => ({
 }));
 
 import { msp360AssetDeviceActions as actions } from '../../../../lib/integrations/msp360/assetDeviceActions';
+import { buildMsp360Client, refreshMsp360Host } from '../../../../lib/integrations/msp360/service';
 
 const HID = '00000000-0000-4000-800a-000000000001';
 const PUBLISHED = `{${HID.toUpperCase()}}`;
@@ -60,6 +72,15 @@ describe('MSP360 console links', () => {
     h.rows.rmm_organization_mappings = { client_id: 'client-a', auto_sync_assets: true };
     h.rows.rmm_integrations = { integration_id: 'integration-1', is_active: false };
     expect(await actions.remoteControlUrl!(ref, 'console')).toBeNull();
+  });
+
+  it('offers nothing and refuses refresh once the computer mapping is unlinked', async () => {
+    (h.rows.tenant_external_entity_mappings as Record<string, unknown>).deleted_at = '2027-01-01T00:00:00Z';
+    expect(await actions.remoteControlTypes!(ref)).toEqual([]);
+    expect(await actions.remoteControlUrl!(ref, 'console')).toBeNull();
+    vi.mocked(buildMsp360Client).mockResolvedValue({ knex: {}, integration: { integration_id: 'integration-1' } } as never);
+    await expect(actions.refresh(ref)).rejects.toThrow('Re-sync this MSP360 asset before refreshing it.');
+    expect(refreshMsp360Host).not.toHaveBeenCalled();
   });
 
   it('offers nothing without the published HID of the same computer', async () => {

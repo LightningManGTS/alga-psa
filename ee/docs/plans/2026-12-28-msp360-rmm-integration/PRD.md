@@ -329,6 +329,14 @@ fits; there is no device browser.
   the mapped client. Keep its identity, inventory and RMM ownership intact.
 - Each company ingests in its own transaction, re-checking under lock that the
   mapping's client has not changed.
+- A computer with no identity mapping goes through the shared strong-key
+  matcher (`shared/rmm/strongKeyAssetMatcher.ts`, from #5365) inside that
+  transaction. The mapping's client is the only scope searched. MSP360 sends a
+  serial number and no asset tag, so only the serial can match. MSP360 is not
+  added to the matcher's `KNOWN_RMM_PROVIDERS`: every asset MSP360 syncs carries
+  `rmm_provider`/`rmm_device_id`, which already makes it ineligible. Identity
+  reads skip unlinked (tombstoned) mappings, as the shared pipeline does, so an
+  unlinked computer is re-ingested rather than skipped as unchanged.
 
 #### Endpoint mapping
 
