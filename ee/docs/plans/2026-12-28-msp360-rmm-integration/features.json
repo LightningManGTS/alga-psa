@@ -1,0 +1,273 @@
+[
+  {
+    "id": "F001",
+    "slice": "S0",
+    "description": "Phase 0: verify fleet envelopes, identity, stat times, units and pagination limits. Record field-level findings and synthetic examples only, distinguishing MCP projections from direct HTTP evidence.",
+    "implemented": false,
+    "prdRefs": [
+      "Phasing",
+      "Open questions",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F002",
+    "slice": "S0",
+    "description": "Phase 0: verify Backup token and header behavior. Check RMM discovery, field coverage and stable company joins separately on Windows, macOS and Linux, including RMM-only hosts and the per-HID read.",
+    "implemented": false,
+    "prdRefs": [
+      "Open questions",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F003",
+    "slice": "S0",
+    "description": "Phase 0: record the computerState enum meanings and the alert type/state vocabulary including what happens on recovery. The console URL formats were confirmed on 2026-12-30 (SCRATCHPAD \"Console URLs\")",
+    "implemented": false,
+    "prdRefs": [
+      "Open questions",
+      "What MSP360 exposes"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Register the msp360 provider in the RMM provider registry, provider unions and all per-provider lists, with requiresEnterprise true, so the tile exists in Enterprise and is absent in Community Edition. The settings screen renders on the shared provider-list layout: PROVIDER_MARKS entry, dynamic @enterprise import, component map, no bare h4-h6 headings outside dialogs (ui-settings-group lint), and auth rejections surface through the integration-status signal so the row shows Reconnect required.",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Requirements / Provider registration checklist",
+      "Edition and gating"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Enterprise settings card and server actions: Optional RMM API token plus Backup API username/password, presence-only reads, save makes no request, and activation only after the Backup test passes, and the Agent API test when an RMM token is saved. Every action is wrapped in the withAdvancedAssetsAccess pattern (system_settings permission plus assertTierAccess(TIER_FEATURES.ADVANCED_ASSETS), denials presented as not-found) as the hardened providers on main do.",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Connection and credentials",
+      "Users and primary flows"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Two-host client under ee/: deployment-level base-URL overrides, both credential models, per-tenant cached clients, one shared throttle with clamped configurable rate, 429/401 handling, sanitized errors that never leak secrets",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Connection and credentials",
+      "Design / Rate limiting",
+      "Requirements / Non-functional"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Company discovery from the Managed Backup API into rmm_organization_mappings keyed on the MSP360 company id, with rediscovery preserving mappings and never creating clients or enabling sync implicitly",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Company mapping"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Discover all RMM hosts independently of the Backup list. Join verified membership by normalized HID on all three platforms. Show unresolved host details to authorized account-wide operators without writing client assets.",
+    "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Company mapping",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "Device sync: host, hdd and Backup walks with pre-write validation (stable total, no duplicate hid, every page parsed), per-company transactions re-checking the mapping under lock, and hid normalization in the mapper",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Device sync"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "Map verified host and disk fields to the normalized snapshot, preserving missing values. Store confirmed Backup installation on mapping metadata, not the asset extension.",
+    "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Device sync / Endpoint mapping"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "Incremental sync: skip ingest when the stat timestamp and stored sync hash are unchanged; a host missing from a listing is left alone and never treated as deleted",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Device sync"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "Shared scheduled device sync support: strategy module plus the two registration lists, so the shared schedule refreshes MSP360 assets without manual action. The sessionless strategy calls assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS) before touching the vendor.",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Goals",
+      "Requirements / Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "Use paged fleet software reads for scheduled sync, budget oldest-first writes, cap inline work and use per-HID requests for targeted refresh. Preserve known inventory on incomplete coverage.",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Software inventory",
+      "Design / Rate limiting"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "Expose rate, software write budget and optional fleet update detail. Use the shared scheduler's default intervals and bounds unchanged, as the other providers do, without treating stale hourly stats as current evidence on each alert poll.",
+       "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Design / Rate limiting",
+      "Design / Device sync"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Remote Access provider links: for an active integration and a company mapped to the asset's client with Sync assets on, advertise the RMM console link when sync recorded the computer in the Agent API and the Backup console link when it recorded MSP360 Backup installed. Build HTTPS URLs locally from the published HID on the confirmed console origin and reauthorize at launch.",
+    "implemented": true,
+    "slice": "S2",
+    "prdRefs": [
+      "Design / Remote access",
+      "Users and primary flows / Technician"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "console and backup_console as known connection types with translated labels, plus the msp360 display-order hint in the core connection-type registry",
+        "implemented": true,
+    "slice": "S2",
+    "prdRefs": [
+      "Design / Remote access"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "Operator-authored template links continue to render for MSP360 assets alongside provider links, using rmm_device_id and client name, with the hid brace-encoding caveat documented",
+    "implemented": false,
+    "slice": "S2",
+    "prdRefs": [
+      "Design / Remote access",
+      "Users and primary flows / Technician"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "Alert reconciliation fetcher building condition observations for host-offline, pending-reboot, active-alert and critical-SMART from polled summary stats, with uncertain evidence on partial pages and no outbound reset adapter. Because it runs sessionless it calls assertTenantTierAccess(tenantId, TIER_FEATURES.ADVANCED_ASSETS) itself, as open PR #5142 requires.",
+        "implemented": true,
+    "slice": "S3",
+    "prdRefs": [
+      "Design / Alert tickets"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "Opt-in alert signal settings that derive the polling schedule: enabling any signal creates it, clearing the last retires it, and the rule editor hides the reset-when-closed switch for msp360",
+       "implemented": true,
+    "slice": "S3",
+    "prdRefs": [
+      "Design / Alert tickets"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "MSP360 emulator package serving both API surfaces on one port with deterministic seed data, configure/seed/state-change controls, and faults for rate limiting, paging drift, malformed pages, Windows-only backup listing and hid-shape mismatch",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "CI: the MSP360 emulator"
+    ]
+  },
+  {
+    "id": "F021",
+    "description": "Emulator CI registration: suite catalog entry with matching e2e workflow pin and emulator test list, a PROTOCOL_PARITY.md section stating documented versus assumed behaviour, a lifecycle scenario, and a package README with credentials and run command",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "CI: the MSP360 emulator"
+    ]
+  },
+  {
+    "id": "F022",
+    "description": "docs/integrations/msp360.md covering credential scopes, the two-host requirement, unmapped-host triage, and an explicit list of behaviours that are emulator-verified only",
+       "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Security and permissions",
+      "Phasing"
+    ]
+  },
+  {
+    "id": "F023",
+    "description": "Locale keys for the settings card, the shared connection form and alert signals in msp/integrations, and the two console link labels in msp/assets, including translated and pseudo locales",
+        "implemented": true,
+    "slice": "S1",
+    "prdRefs": [
+      "Requirements / Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F024",
+    "slice": "S1",
+    "description": "Publish the deterministic RF01 seed, isolated clock/reset and call journal to both suites. Keep marketplace extensions optional and expose the shared Backup transport and tenant-bound company resolver.",
+        "implemented": true,
+    "prdRefs": ["Seed acceptance", "CI: the MSP360 emulator"]
+  },
+  {
+    "id": "F025",
+    "slice": "S1",
+    "description": "Invalidate client generations on replacement or disconnect, stop schedules, guard queued jobs, recheck the active account before writes and require mapping review on account replacement.",
+    "implemented": true,
+    "prdRefs": ["Connection and credentials", "Security and permissions"]
+  },
+  {
+    "id": "F026",
+    "slice": "S1",
+    "description": "Single-asset refresh resolves authorized tenant, client, integration and normalized device locally before fetching host, disks and software. Reject mismatched identities and preserve the last good inventory on failure.",
+        "implemented": true,
+    "prdRefs": ["Requirements", "Software inventory"]
+  },
+  {
+    "id": "F027",
+    "slice": "S3",
+    "description": "Reconcile each enabled host condition in its own pass with its own grace threshold (the Action1 pattern), with explicit uncertainty, held outages and existing ticket policy, leaving the shared condition lifecycle unchanged.",
+        "implemented": true,
+    "prdRefs": ["Alert tickets", "Seed acceptance"]
+  },
+  {
+    "id": "F028",
+    "slice": "S1",
+    "description": "Shared MSP360 connection for every MSP360 integration: a registry of the integrations using it (APIs used, tier, on/off check), saves limited to each integration's credentials, a shared form and get/save actions any MSP360 page can use, independent on/off, re-test after a credential change, and Disconnect that removes the credentials only when every other MSP360 integration is off. A later integration such as Backup joins with one registry entry.",
+       "implemented": true,
+    "prdRefs": ["Connection and credentials", "Module layout", "Rate limiting"]
+  },
+  {
+    "id": "F029",
+    "slice": "S1",
+    "description": "Backup-only mode: the RMM token is optional. Without it, computers with MSP360 Backup installed sync from the Backup listing (name and OS only), refresh works from the Backup listing, and no Agent API, software inventory or condition-alert request is made. With it, Backup-only computers sync alongside RMM hosts and each records which agents were detected.",
+    "implemented": true,
+    "prdRefs": ["Connection and credentials", "Design / Remote access"]
+  },
+  {
+    "id": "F030",
+    "slice": "S1",
+    "description": "Backup agent link (branch feature/msp360-backup-asset-link): check the device mapping and Backup ID, then use assetMatchResolver defaults for unlinked Backup-only computers. Write the backup link and organization without replacing another RMM's inventory. Offer Backup Console alone or alongside the primary RMM actions under the same permissions.",
+    "implemented": true,
+    "prdRefs": ["Design / Remote access", "Device sync"]
+  }
+]

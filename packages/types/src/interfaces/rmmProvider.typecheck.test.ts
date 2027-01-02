@@ -26,6 +26,14 @@ describe('RmmProvider', () => {
     expect(asset.rmm_provider).toBe('action1');
   });
 
+  it('accepts msp360', () => {
+    const provider: RmmProvider = 'msp360';
+    expect(provider).toBe('msp360');
+
+    const asset: Partial<Asset> = { rmm_provider: provider };
+    expect(asset.rmm_provider).toBe('msp360');
+  });
+
   it('accepts tanium', () => {
     const provider: RmmProvider = 'tanium';
     expect(provider).toBe('tanium');

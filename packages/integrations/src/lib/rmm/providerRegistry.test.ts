@@ -20,6 +20,14 @@ describe('RMM provider registry', () => {
     expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('action1');
     expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('action1');
   });
+  it('exposes MSP360 only in EE with every capability flag', () => {
+    expect(getRmmProviderMetadata('msp360')).toMatchObject({
+      title: 'MSP360', icon: 'msp360', badge: { label: 'Enterprise', variant: 'secondary' },
+      requiresEnterprise: true, capabilities: { connection: true, scopeSync: true, deviceSync: true, events: true, remoteActions: true },
+    });
+    expect(getAvailableRmmProviderRegistry({ isEnterprise: false }).map(p => p.id)).not.toContain('msp360');
+    expect(getAvailableRmmProviderRegistry({ isEnterprise: true }).map(p => p.id)).toContain('msp360');
+  });
   it('T001: exposes Tanium metadata and capability flags', () => {
     const tanium = getRmmProviderMetadata('tanium');
     expect(tanium).toBeDefined();

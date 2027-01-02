@@ -24,7 +24,7 @@ export interface AssetRelationship {
 
 // RMM Provider types
 // LEVERAGE: pattern rmm-provider-union — RmmProvider is duplicated in three files; every new provider edits all of them
-export type RmmProvider = 'ninjaone' | 'tacticalrmm' | 'xcitium' | 'tanium' | 'levelio' | 'unifi' | 'datto' | 'connectwise_automate' | 'huntress' | 'action1';
+export type RmmProvider = 'ninjaone' | 'tacticalrmm' | 'xcitium' | 'tanium' | 'levelio' | 'unifi' | 'datto' | 'connectwise_automate' | 'huntress' | 'action1' | 'msp360';
 export type RmmAgentStatus = 'online' | 'offline' | 'overdue' | 'unknown';
 export interface AssetRemoteAccessLink {
   link_id: string;
@@ -180,6 +180,10 @@ export interface Asset {
   agent_status?: RmmAgentStatus;
   last_seen_at?: string;
   last_rmm_sync_at?: string;
+  // Backup agent link, kept apart from the RMM link so an asset no RMM manages still opens its backup console.
+  backup_provider?: string | null;
+  backup_device_id?: string | null;
+  backup_organization_id?: string | null;
   // Notes document (BlockNote format, like company notes)
   notes_document_id?: string;
   // Integration extras (namespaced jsonb, e.g. hudu_fields/hudu_synced_at)

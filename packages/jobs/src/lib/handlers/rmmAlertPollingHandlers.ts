@@ -49,7 +49,7 @@ export const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 export const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto', 'xcitium', 'action1'];
+const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto', 'xcitium', 'action1', 'msp360'];
 
 /**
  * Which providers get a recurring device sync. Deliberately NOT the alert
@@ -63,7 +63,7 @@ const RMM_ALERT_POLLING_PROVIDERS = ['ninjaone', 'tacticalrmm', 'unifi', 'datto'
  * action wrapper a scheduled run never passes through.
  */
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const RMM_DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium', 'action1'];
+const RMM_DEVICE_SYNC_PROVIDERS = ['ninjaone', 'levelio', 'tacticalrmm', 'datto', 'tanium', 'unifi', 'xcitium', 'action1', 'msp360'];
 
 const RMM_POLLING_RECONCILE_TENANT = '__rmm_polling_reconcile__';
 const RMM_POLLING_RECONCILE_REASON = 'RMM polling reconciler scans integration schedules across tenants';
@@ -135,6 +135,15 @@ async function ensureFetchersRegistered(): Promise<void> {
     }
   } catch {
     // CE build without the alias target — Action1 condition alerts unavailable.
+  }
+  // LEVERAGE: pattern rmm-provider-registration — hand-written dynamic-import registration block per provider
+  try {
+    const mod = await import('@enterprise/lib/integrations/msp360/alerts/reconciliationFetcher');
+    if (mod.msp360AlertFetcher) {
+      registerRmmAlertFetcher('msp360', mod.msp360AlertFetcher);
+    }
+  } catch {
+    // CE build without the alias target — MSP360 condition alerts unavailable.
   }
   fetchersEnsured = true;
 }
@@ -379,6 +388,14 @@ async function ensureDeviceSyncStrategiesRegistered(): Promise<void> {
     }
   } catch {
     // No Action1 strategy in Community Edition.
+  }
+  try {
+    const mod = await import('@enterprise/lib/integrations/msp360/deviceSyncStrategy');
+    if (mod.msp360DeviceSyncStrategy) {
+      registerRmmDeviceSyncStrategy('msp360', mod.msp360DeviceSyncStrategy);
+    }
+  } catch {
+    // No MSP360 strategy in Community Edition.
   }
   try {
     const mod = await import('@enterprise/lib/integrations/datto/deviceSyncStrategy');

@@ -4557,6 +4557,94 @@
         "alertsHelp": "I segnali relativi ad aggiornamenti e vulnerabilità richiedono i conteggi comunicati da Action1, che l’elenco degli endpoint raccoglie solo quando i conteggi delle patch sono attivi.",
         "capabilitiesHelp": "Gli endpoint delle organizzazioni mappate vengono sincronizzati con il software installato, un gruppo di endpoint per esecuzione. Desktop remoto apre una sessione Action1 nel browser per gli endpoint Windows.",
         "selectedClient": "il cliente selezionato"
+      },
+      "msp360": {
+        "loadError": "Impossibile caricare le impostazioni di MSP360.",
+        "operationError": "Operazione non riuscita. Riprova.",
+        "mappingSaved": "Associazione dell’azienda salvata.",
+        "companyColumn": "Azienda MSP360",
+        "companyId": "ID azienda: {{id}}",
+        "clientColumn": "Cliente Alga",
+        "selectClient": "Seleziona cliente",
+        "autoSyncColumn": "Sincronizza asset",
+        "syncCompanyAssets": "Sincronizza gli asset di {{company}}",
+        "userColumn": "Abbina utente al contatto",
+        "userForCompany": "Abbina gli utenti connessi ai contatti per {{company}}",
+        "lastSync": "Ultima sincronizzazione",
+        "never": "Mai",
+        "description": "Collega l’API di backup MSP360 e, se l’account include MSP360 RMM, l’API RMM, poi associa le aziende ai clienti Alga. Senza un token RMM vengono sincronizzati solo i computer con MSP360 Backup.",
+        "credentialsChanged": "Le credenziali MSP360 sono cambiate dall’ultimo test di RMM. Verifica la connessione per riprendere la sincronizzazione RMM e gli avvisi.",
+        "softwarePerRun": "Inventari software per esecuzione pianificata",
+        "includePatchCounts": "Includi il numero di aggiornamenti disponibili",
+        "patchCountHelp": "Raccoglie il numero di aggiornamenti disponibili dalle statistiche dell’host.",
+        "saved": "Configurazione salvata. Verifica la connessione per attivare MSP360.",
+        "settingsSaved": "Impostazioni salvate.",
+        "save": "Salva configurazione",
+        "tested": "Entrambe le API sono raggiungibili. Aziende trovate: {{count}}; l’integrazione è attiva.",
+        "tested_one": "Entrambe le API sono raggiungibili. {{count}} azienda trovata; l’integrazione è attiva.",
+        "tested_other": "Entrambe le API sono raggiungibili. {{count}} aziende trovate; l’integrazione è attiva.",
+        "test": "Verifica connessione",
+        "disconnected": "RMM disattivato e credenziali MSP360 salvate rimosse. Gli asset e le associazioni delle aziende esistenti vengono mantenuti.",
+        "disconnectedShared": "RMM disattivato. Le credenziali MSP360 sono state mantenute perché un’altra integrazione MSP360 le usa ancora.",
+        "disconnect": "Disconnetti",
+        "organizations": "Associazione delle aziende",
+        "mappingDescription": "Seleziona un cliente per ogni azienda MSP360. La sincronizzazione ignora le aziende non associate o in pausa.",
+        "discovered": "Aziende rilevate: {{count}}.",
+        "discovered_one": "{{count}} azienda rilevata.",
+        "discovered_other": "{{count}} aziende rilevate.",
+        "discover": "Rileva aziende",
+        "synced": "{{created}} creati, {{updated}} aggiornati, {{failed}} non riusciti; {{unmapped}} host non associati.",
+        "syncDevices": "Sincronizza subito i dispositivi",
+        "searchCompanies": "Cerca aziende",
+        "mappingStatus": "Stato dell’associazione",
+        "allCompanies": "Tutte le aziende",
+        "mapped": "Associate",
+        "unmapped": "Non associate",
+        "mappingCount": "Aziende associate: {{mapped}} su {{total}}",
+        "loading": "Caricamento aziende…",
+        "emptyCompanies": "Nessuna azienda trovata. Verifica la connessione, poi rileva le aziende.",
+        "noMatches": "Nessuna azienda corrisponde alla ricerca o al filtro.",
+        "conditions": "Avvisi di stato",
+        "conditionsDescription": "Gli stati derivano dal feed di riepilogo di MSP360. Gli stati del provider sconosciuti o obsoleti vengono considerati incerti, non integri.",
+        "graceMinutes": "Periodo di tolleranza (minuti)",
+        "alertsSaved": "Impostazioni degli stati salvate.",
+        "saveAlerts": "Salva impostazioni degli stati",
+        "alertsChecked": "Controllo degli stati completato: {{opened}} ticket aperti, {{resolved}} risolti.",
+        "alertsCheckedRecorded": "Stati registrati senza ticket perché nessuna regola di avviso li ha intercettati: {{count}}.",
+        "alertsCheckedRecorded_one": "{{count}} stato è stato registrato senza ticket perché nessuna regola di avviso lo ha intercettato.",
+        "alertsCheckedRecorded_other": "{{count}} stati sono stati registrati senza ticket perché nessuna regola di avviso li ha intercettati.",
+        "checkAlerts": "Controlla ora gli stati",
+        "selectedClient": "il cliente selezionato",
+        "signals": {
+          "HOST_OFFLINE": {
+            "label": "Host disconnesso",
+            "help": "Uno stato offline verificato persiste oltre il periodo di tolleranza."
+          },
+          "PENDING_REBOOT": {
+            "label": "Riavvio in sospeso",
+            "help": "MSP360 segnala che il computer è in attesa di un riavvio."
+          },
+          "ACTIVE_ALERT": {
+            "label": "Avviso MSP360 attivo",
+            "help": "Nel feed di riepilogo sono presenti uno o più avvisi attivi."
+          },
+          "CRITICAL_SMART": {
+            "label": "Stato SMART critico",
+            "help": "Uno stato SMART critico verificato persiste oltre il periodo di tolleranza."
+          }
+        },
+        "unresolvedHosts": "Host non associati",
+        "unresolvedHostsDescription": "Questi computer MSP360 non appartengono a un’azienda associata, quindi Alga non ha creato alcun asset per loro.",
+        "unresolvedDeviceColumn": "Dispositivo",
+        "unresolvedOsColumn": "Sistema operativo",
+        "unresolvedAvailableColumn": "Controllo remoto disponibile",
+        "unresolvedLastSeenColumn": "Ultima visualizzazione",
+        "unresolvedReasonColumn": "Motivo",
+        "unresolvedReasonNoBackup": "Il servizio backup non ha registrazioni per questo computer.",
+        "unresolvedReasonCompany": "La sua azienda MSP360 non è stata associata a un cliente.",
+        "unresolvedReasonClient": "La sua azienda non è associata o la sincronizzazione degli asset è disattivata per essa.",
+        "unresolvedTruncated": "L’elenco è limitato e potrebbe non mostrare tutti gli host non associati.",
+        "unresolvedHiddenDetails": "I dettagli degli host richiedono l’accesso a tutti i clienti."
       }
     },
     "sso": {
@@ -6289,6 +6377,27 @@
       "configure": "Configura",
       "overview": "Panoramica",
       "connection": "Connessione"
+    },
+    "msp360": {
+      "connection": {
+        "hideSecrets": "Nascondi credenziali",
+        "showSecrets": "Mostra credenziali",
+        "sharedNote": "Queste credenziali MSP360 sono condivise da tutte le integrazioni MSP360 in Alga. Modificarle qui le modifica ovunque.",
+        "inUseBy": "Utilizzate anche da {{integrations}}. Dopo aver modificato una credenziale, verifica di nuovo ciascuna integrazione dalle sue impostazioni.",
+        "rmmToken": "Token API RMM",
+        "tokenStored": "Un token è salvato. Lascia vuoto per mantenerlo.",
+        "backupUsername": "Nome utente API backup",
+        "usernameStored": "Un nome utente è salvato. Lascia vuoto per mantenerlo.",
+        "backupPassword": "Password API backup",
+        "passwordStored": "Una password è salvata. Lascia vuoto per mantenerla.",
+        "backupAuthHeader": "Intestazione token API backup",
+        "requestsPerMinute": "Richieste al minuto",
+        "requestsPerMinuteHelp": "Un unico limite condiviso da tutte le integrazioni MSP360 di questo tenant.",
+        "consumers": {
+          "rmm": "RMM",
+          "marketplace": "Licenze del mercato"
+        }
+      }
     }
   },
   "errors": {

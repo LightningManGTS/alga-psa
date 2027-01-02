@@ -14,6 +14,7 @@ import avalara from '@alga-psa/emulator-avalara';
 import salesbuildr from '@alga-psa/emulator-salesbuildr';
 import algapay from '@alga-psa/emulator-algapay';
 import zoomPhone from '@alga-psa/emulator-zoom-phone';
+import msp360 from '@alga-psa/emulator-msp360';
 import type { EmulatorPackage } from '@alga-psa/emulator-host';
 
 /**
@@ -36,6 +37,7 @@ export const DEFAULT_EMULATORS: EmulatorPackage[] = [
   action1 as EmulatorPackage,
   salesbuildr as EmulatorPackage,
   zoomPhone as EmulatorPackage,
+  msp360 as EmulatorPackage,
 ];
 
 /**

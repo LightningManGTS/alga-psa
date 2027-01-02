@@ -29,7 +29,7 @@ export interface RmmCommandResult {
 }
 
 /**
- * Datto commands and Xcitium/Datto/Action1 remote sessions allow remote
+ * Datto commands and Xcitium/Datto/Action1/MSP360 remote sessions allow remote
  * execution, so they need the dedicated RMM permission on top of asset update.
  * Other providers keep their existing asset-update gate.
  */
@@ -47,7 +47,7 @@ function dattoSafeMessage(error: unknown): string | null {
 }
 
 async function canExecuteCommands(user: unknown, provider: string | null | undefined): Promise<boolean> {
-  if (provider !== 'datto' && provider !== 'xcitium' && provider !== 'action1') return true;
+  if (provider !== 'datto' && provider !== 'xcitium' && provider !== 'action1' && provider !== 'msp360') return true;
   return hasPermission(user as any, 'rmm', 'execute_command');
 }
 

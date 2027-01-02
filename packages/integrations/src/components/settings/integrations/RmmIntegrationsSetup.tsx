@@ -30,10 +30,11 @@ type RmmIntegrationOption = {
 
 // LEVERAGE: pattern rmm-provider-registration — mark style, dynamic import and component map are hand-maintained per provider
 const PROVIDER_MARKS: Record<RmmProviderMetadata['icon'], { className: string; label: string }> = {
-  // Xcitium and Action1 take their colour as a value: a palette class more would grow the count
+  // Xcitium, Action1 and MSP360 take their colour as a value: a palette class more would grow the count
   // that themeContract.test.ts holds this file to.
   xcitium: { className: 'bg-[#164e63] text-base', label: 'X' },
   action1: { className: 'bg-[#f0541e] text-[9px] tracking-wider', label: 'A1' },
+  msp360: { className: 'bg-[#0b6bcb] text-[9px] tracking-wider', label: '360' },
   tacticalrmm: { className: 'bg-amber-500 text-[9px] tracking-wider', label: 'TRMM' },
   datto: { className: 'bg-sky-600 text-[9px] tracking-wider', label: 'DRMM' },
   ninjaone: { className: 'bg-slate-900 text-base', label: 'N' },
@@ -118,6 +119,11 @@ const Action1IntegrationSettings = dynamic(
   { loading: () => <ProviderLoading title="Action1" />, ssr: false }
 );
 
+const Msp360IntegrationSettings = dynamic(
+  () => import('@enterprise/components/settings/integrations/Msp360IntegrationSettings'),
+  { loading: () => <ProviderLoading title="MSP360" />, ssr: false }
+);
+
 const NinjaOneIntegrationSettings = dynamic(
   () => import('@enterprise/components/settings/integrations/NinjaOneIntegrationSettings'),
   {
@@ -170,6 +176,7 @@ const HuntressIntegrationSettings = dynamic(
 const providerSettingsComponents: Partial<Record<RmmProvider, RmmSettingsComponent>> = {
   xcitium: XcitiumIntegrationSettings,
   action1: Action1IntegrationSettings,
+  msp360: Msp360IntegrationSettings,
   tacticalrmm: TacticalRmmIntegrationSettings,
   datto: DattoRmmIntegrationSettings,
   ninjaone: NinjaOneIntegrationSettings,

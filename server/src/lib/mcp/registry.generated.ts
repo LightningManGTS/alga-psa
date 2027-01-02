@@ -8701,11 +8701,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "name": "type",
         "in": "query",
         "required": false,
-        "description": "Remote connection type id (default splashtop), matched case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp, shell, ninjaone_remote. The provider decides which types a device offers and may publish others; pass them as returned. Malformed ids are rejected with 400.",
+        "description": "Remote connection type id (default splashtop), matched case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp, shell, ninjaone_remote, console, backup_console. The provider decides which types a device offers and may publish others; pass them as returned. Malformed ids are rejected with 400.",
         "schema": {
           "type": "string",
           "maxLength": 64,
-          "description": "Remote connection type id (default splashtop), matched case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp, shell, ninjaone_remote. The provider decides which types a device offers and may publish others; pass them as returned. Malformed ids are rejected with 400."
+          "description": "Remote connection type id (default splashtop), matched case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp, shell, ninjaone_remote, console, backup_console. The provider decides which types a device offers and may publish others; pass them as returned. Malformed ids are rejected with 400."
         }
       }
     ],

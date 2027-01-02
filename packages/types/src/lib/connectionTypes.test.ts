@@ -62,11 +62,12 @@ describe('parseRmmConnectionType', () => {
 });
 
 describe('rmmConnectionTypesForProvider', () => {
-  it('returns an ordering hint for Tactical, Datto, Xcitium and Action1 and an empty hint otherwise', () => {
+  it('returns an ordering hint for Tactical, Datto, Xcitium, Action1, MSP360 and an empty hint otherwise', () => {
     expect(rmmConnectionTypesForProvider('tacticalrmm')).toEqual(['splashtop', 'shell']);
     expect(rmmConnectionTypesForProvider('datto')).toEqual(['splashtop']);
     expect(rmmConnectionTypesForProvider('xcitium')).toEqual(['splashtop']);
     expect(rmmConnectionTypesForProvider('action1')).toEqual(['splashtop']);
+    expect(rmmConnectionTypesForProvider('msp360')).toEqual(['console', 'backup_console']);
     expect(rmmConnectionTypesForProvider('ninjaone')).toEqual([]);
     expect(rmmConnectionTypesForProvider(null)).toEqual([]);
   });

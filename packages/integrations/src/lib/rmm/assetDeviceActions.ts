@@ -72,6 +72,14 @@ export async function resolveRmmAssetDeviceActions(
         return null;
       }
     }
+    case 'msp360': {
+      try {
+        const mod = await import('@enterprise/lib/integrations/msp360/assetDeviceActions');
+        return (mod.msp360AssetDeviceActions as RmmAssetDeviceActions | undefined) ?? null;
+      } catch {
+        return null;
+      }
+    }
     default:
       return null;
   }

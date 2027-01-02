@@ -11,6 +11,8 @@ export function getRmmProviderDisplayName(provider?: RmmProvider | string): stri
       return 'Xcitium';
     case 'action1':
       return 'Action1';
+    case 'msp360':
+      return 'MSP360';
     case 'tanium':
       return 'Tanium';
     case 'datto':
