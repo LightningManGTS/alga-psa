@@ -5,7 +5,7 @@ import { supportedCurrencyCodes } from '@alga-psa/core/formatters';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { getNumberSeparators } from '@alga-psa/ui/components/CurrencyInput';
+import { getNumberSeparators } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
